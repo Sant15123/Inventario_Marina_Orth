@@ -571,24 +571,10 @@ export default function InventarioView({
   const [papeleria, setPapeleria] = useState([]);
   const [loadingPapeleria, setLoadingPapeleria] = useState(false);
 
-  // Consulta directa a la tabla 'papeleria' de Supabase
+  // Consulta directa a la tabla 'papeleria' de Supabase (sin fallback ni caché en localStorage)
   const cargarPapeleria = async () => {
     try {
       setLoadingPapeleria(true);
-      // Purgar datos de prueba u obsoletos en localStorage
-      try {
-        const cached = localStorage.getItem('siga_papeleria');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          const sanitized = Array.isArray(parsed)
-            ? parsed.filter(p => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016') && !String(p.material || '').toLowerCase().includes('prueba'))
-            : [];
-          if (sanitized.length !== (Array.isArray(parsed) ? parsed.length : 0)) {
-            localStorage.setItem('siga_papeleria', JSON.stringify(sanitized));
-          }
-        }
-      } catch (_) {}
-
       const { data, error } = await supabase
         .from('papeleria')
         .select('*')
@@ -596,8 +582,7 @@ export default function InventarioView({
 
       if (error) {
         console.warn('Error consultando tabla papeleria en Supabase:', error.message);
-        // Fallback a DEFAULT_PAPELERIA depurado
-        setPapeleria(Array.isArray(DEFAULT_PAPELERIA) ? DEFAULT_PAPELERIA.filter(p => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016')) : []);
+        setPapeleria([]);
       } else if (Array.isArray(data) && data.length > 0) {
         // Excluir cualquier registro de prueba que pudiera filtrarse
         const cleanData = data.filter(p => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016') && !String(p.material || '').toLowerCase().includes('prueba'));
@@ -972,15 +957,6 @@ export default function InventarioView({
         } catch (e) {
           // OK si falla endpoint api secundario
         }
-        // Purgar de localStorage si estuviese almacenado
-        try {
-          const cached = localStorage.getItem('siga_papeleria');
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            const filtered = Array.isArray(parsed) ? parsed.filter((p) => p.id !== item.id) : [];
-            localStorage.setItem('siga_papeleria', JSON.stringify(filtered));
-          }
-        } catch (_) {}
       },
     });
   };
@@ -2378,22 +2354,12 @@ export default function InventarioView({
         observaciones: formDataEditar.observaciones?.trim() || null,
       };
 
-      // 1. Guardar permanentemente en localStorage para garantizar resistencia ante recargas
+      // 1. Mantener área personalizada solo si aplica
       try {
         const customAreas = JSON.parse(localStorage.getItem('siga_custom_areas') || '{}');
         customAreas[idOriginal] = areaAsignada;
         if (finalId) customAreas[finalId] = areaAsignada;
         localStorage.setItem('siga_custom_areas', JSON.stringify(customAreas));
-
-        if (esPapeleria) {
-          const cachedPape = JSON.parse(localStorage.getItem('siga_papeleria') || '[]');
-          const updatedPape = cachedPape.map(p =>
-            String(p.id).toLowerCase() === String(idOriginal).toLowerCase()
-              ? { ...p, ...payload, area: areaAsignada, area_asignada: areaAsignada }
-              : p
-          );
-          localStorage.setItem('siga_papeleria', JSON.stringify(updatedPape));
-        }
       } catch (_) {}
 
       // 2. Si el ítem es de papelería, actualizar en localPapeleria (aislado por ID estricto)

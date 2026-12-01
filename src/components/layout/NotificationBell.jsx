@@ -71,29 +71,25 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
     [isCoordinador, currentUser?.proyectos_asignados]
   );
 
-  // Carga inicial de solicitudes pendientes desde Supabase
+  // Carga inicial de solicitudes pendientes desde backend Express autenticado (evita bloqueos RLS)
   const cargarSolicitudes = async () => {
     try {
       setLoading(true);
 
-      // A. Para rol COORDINADOR: Conectar DIRECTA Y EXCLUSIVAMENTE a la tabla 'solicitudes_compra'
+      // A. Para rol COORDINADOR: Consultar solicitudes_compra vía backend Express autenticado
       if (isCoordinador) {
-        if (supabase) {
-          const { data: compData, error: compErr } = await supabase
-            .from('solicitudes_compra')
-            .select('*')
-            .or('estado.ilike.pendiente,estado.ilike.pendientes,estado.eq.Pendiente,estado.eq.PENDIENTE')
-            .order('creado_en', { ascending: false });
-
-          if (!compErr && Array.isArray(compData)) {
+        try {
+          const compData = await inventoryApi.getSolicitudesCompra();
+          if (Array.isArray(compData)) {
             const list = compData
+              .filter((sc) => String(sc.estado || '').toUpperCase().includes('PENDIENTE'))
               .filter(matchProyectoCoordinador)
               .map((sc) => ({
                 ...sc,
                 id: sc.id,
                 tipo_solicitud: 'SUGERENCIA_COMPRA',
                 tipo: 'SUGERENCIA_COMPRA',
-                nombre_item: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+                nombre_item: sc.nombre_producto || sc.items?.[0]?.nombre || sc.justificacion || 'Producto sugerido',
                 motivo: sc.justificacion || sc.motivo || 'Solicitud de compra pendiente',
                 fecha: sc.creado_en || sc.created_at,
                 creado_en: sc.creado_en || sc.created_at,
@@ -105,6 +101,8 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
             setContador(list.length);
             return;
           }
+        } catch (errC) {
+          console.warn('Error cargando compras para campana coordinador:', errC.message);
         }
         setSolicitudes([]);
         setContador(0);
@@ -114,8 +112,6 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
       // B. Para otros roles administrativos (Administrador / Operador):
       let inventarioList = [];
       let comprasList = [];
-      let invError = null;
-      let compError = null;
 
       try {
         const { data: invData, error: invErr } = await supabase
@@ -130,59 +126,39 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
             const t = String(s.tipo_solicitud || s.tipo || '').toUpperCase();
             return t !== 'SUGERENCIA_COMPRA' && t !== 'COMPRA';
           });
-        } else if (invErr) {
-          invError = invErr;
         }
       } catch (e1) {
-        invError = e1;
+        console.warn('Aviso inventario notificaciones:', e1.message);
       }
 
       try {
-        const { data: compData, error: compErr } = await supabase
-          .from('solicitudes_compra')
-          .select('*')
-          .or('estado.ilike.pendiente,estado.ilike.pendientes,estado.eq.Pendiente,estado.eq.PENDIENTE')
-          .order('creado_en', { ascending: false });
-
-        if (!compErr && Array.isArray(compData)) {
-          comprasList = compData.map((sc) => ({
-            ...sc,
-            id: sc.id,
-            tipo_solicitud: 'SUGERENCIA_COMPRA',
-            tipo: 'SUGERENCIA_COMPRA',
-            nombre_item: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
-            motivo: sc.justificacion || sc.motivo || 'Solicitud de compra pendiente',
-            fecha: sc.creado_en || sc.created_at,
-            creado_en: sc.creado_en || sc.created_at,
-            sede: sc.sede || sc.sede_destino || 'Medellín',
-            usuario_nombre: sc.solicitante_nombre || sc.usuario_nombre || 'Docente FMO',
-            is_solicitud_compra: true,
-          }));
-        } else if (compErr) {
-          compError = compErr;
+        const compData = await inventoryApi.getSolicitudesCompra();
+        if (Array.isArray(compData)) {
+          comprasList = compData
+            .filter((sc) => String(sc.estado || '').toUpperCase().includes('PENDIENTE'))
+            .map((sc) => ({
+              ...sc,
+              id: sc.id,
+              tipo_solicitud: 'SUGERENCIA_COMPRA',
+              tipo: 'SUGERENCIA_COMPRA',
+              nombre_item: sc.nombre_producto || sc.items?.[0]?.nombre || sc.justificacion || 'Producto sugerido',
+              motivo: sc.justificacion || sc.motivo || 'Solicitud de compra pendiente',
+              fecha: sc.creado_en || sc.created_at,
+              creado_en: sc.creado_en || sc.created_at,
+              sede: sc.sede || sc.sede_destino || 'Medellín',
+              usuario_nombre: sc.solicitante_nombre || sc.usuario_nombre || 'Docente FMO',
+              is_solicitud_compra: true,
+            }));
         }
       } catch (e2) {
-        compError = e2;
+        console.warn('Aviso compras notificaciones:', e2.message);
       }
 
-      if (!invError && !compError) {
-        const total = [...inventarioList, ...comprasList].sort(
-          (a, b) => new Date(b.creado_en || b.created_at || 0) - new Date(a.creado_en || a.created_at || 0)
-        );
-        setSolicitudes(total);
-        setContador(total.length);
-        return;
-      }
-
-      // Si sólo respondió la consulta de compras sin error
-      if (!compError && Array.isArray(comprasList)) {
-        setSolicitudes(comprasList);
-        setContador(comprasList.length);
-        return;
-      }
-
-      setSolicitudes([]);
-      setContador(0);
+      const total = [...inventarioList, ...comprasList].sort(
+        (a, b) => new Date(b.creado_en || b.created_at || 0) - new Date(a.creado_en || a.created_at || 0)
+      );
+      setSolicitudes(total);
+      setContador(total.length);
     } catch (err) {
       console.warn('Error al obtener solicitudes para notificaciones:', err);
     } finally {

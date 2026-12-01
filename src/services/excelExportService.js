@@ -1340,17 +1340,13 @@ export const exportarReporteExcelFMO = exportarLibroMaestroExcelFMO;
 export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null) {
   let itemsAExportar = Array.isArray(compras) ? compras : [];
 
-  // Si no se pasaron elementos o viene vacío, intentar cargar directamente de solicitudes_compra
+  // Si no se pasaron elementos o viene vacío, intentar cargar desde el backend autenticado
   if (itemsAExportar.length === 0) {
     try {
-      if (supabase) {
-        const { data, error } = await supabase
-          .from('solicitudes_compra')
-          .select('*')
-          .order('creado_en', { ascending: false });
-        if (!error && Array.isArray(data)) {
-          itemsAExportar = data;
-        }
+      const { inventoryApi } = await import('./inventoryApi');
+      const data = await inventoryApi.getSolicitudesCompra();
+      if (Array.isArray(data)) {
+        itemsAExportar = data;
       }
     } catch (_) {}
   }

@@ -262,19 +262,7 @@ export default function ModalGestionSolicitud({
         observaciones_admin: formGestion.observaciones_admin?.trim() || solicitud.observaciones_admin || null,
       };
 
-      // Si es una solicitud de compra en Supabase, actualizar directamente
-      if (supabase && solicitud?.id) {
-        try {
-          await supabase
-            .from('solicitudes_compra')
-            .update(patch)
-            .eq('id', solicitud.id);
-        } catch (eComp) {
-          console.warn('Aviso update directo solicitudes_compra:', eComp);
-        }
-      }
-
-      await inventoryApi.updateSolicitud(solicitud.id, patch);
+      await inventoryApi.updateSolicitudCompra(solicitud.id, patch);
       setEstadoCompra(nuevoEstado);
       const labelNuevo = ESTADOS_COMPRA_OPCIONES.find((op) => op.value === nuevoEstado)?.label || nuevoEstado;
       if (showSuccess) {
@@ -400,19 +388,14 @@ export default function ModalGestionSolicitud({
       const restantes = itemsDetalle.filter((it) => it.id !== item.id && !it.ingresado_inventario);
       if (restantes.length === 0 || resultado?.solicitud_completada) {
         setEstadoCompra('RECIBIDO_INVENTARIO');
-        if (supabase && solicitud?.id) {
-          try {
-            await supabase
-              .from('solicitudes_compra')
-              .update({
-                ingresado_inventario: true,
-                estado: 'RECIBIDO_INVENTARIO',
-                item_inventario_id: sku.trim(),
-              })
-              .eq('id', solicitud.id);
-          } catch (eComp) {
-            console.warn('Aviso update directo solicitudes_compra:', eComp);
-          }
+        try {
+          await inventoryApi.updateSolicitudCompra(solicitud.id, {
+            ingresado_inventario: true,
+            estado: 'RECIBIDO_INVENTARIO',
+            item_inventario_id: sku.trim(),
+          });
+        } catch (eComp) {
+          console.warn('Aviso update solicitudes_compra vía backend:', eComp);
         }
         if (onSolicitudResolved) {
           onSolicitudResolved({ ...solicitud, estado: 'RECIBIDO_INVENTARIO', ingresado_inventario: true, item_inventario_id: sku.trim() });

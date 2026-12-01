@@ -253,14 +253,6 @@ export default function ModalNuevoProyectoSteam({
 
         const itemToSave = creado || { id: `proj-${Date.now()}`, ...payloadInsert };
 
-        try {
-          const cached = JSON.parse(localStorage.getItem('siga_proyectos_steam') || '[]');
-          if (Array.isArray(cached)) {
-            const updated = [itemToSave, ...cached.filter((p) => p.id !== itemToSave.id && p.nombre !== itemToSave.nombre)];
-            localStorage.setItem('siga_proyectos_steam', JSON.stringify(updated));
-          }
-        } catch (e) {}
-
         if (refetchProyectos) {
           await refetchProyectos();
         }
@@ -316,19 +308,6 @@ export default function ModalNuevoProyectoSteam({
         }
 
         const finalItem = itemUpdated || { id: targetId, ...payloadUpdate };
-
-        // Sincronizar almacenamiento local
-        try {
-          const cached = JSON.parse(localStorage.getItem('siga_proyectos_steam') || '[]');
-          if (Array.isArray(cached)) {
-            const updatedList = cached.map((p) =>
-              (p.id && finalItem.id && p.id === finalItem.id) || p.nombre === proyectoOriginal?.nombre
-                ? { ...p, ...finalItem }
-                : p
-            );
-            localStorage.setItem('siga_proyectos_steam', JSON.stringify(updatedList));
-          }
-        } catch (e) {}
 
         // Recargar catálogo de proyectos STEAM
         if (refetchProyectos) {

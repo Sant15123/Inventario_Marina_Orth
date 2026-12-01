@@ -455,7 +455,7 @@ export const inventoryApi = {
       const cat = catalogoModule.default || catalogoModule;
       const found = Array.isArray(cat) && cat.find((p) => String(p.id || '').toLowerCase().trim() === normalizedId);
       if (found) return found;
-    } catch (_) {}
+    } catch (_) { }
 
     throw new Error(`No se encontró el material de papelería con código "${rawId}"`);
   },
@@ -1205,7 +1205,53 @@ export const inventoryApi = {
 
   // 5.0 Solicitudes de Inventario (Rol Custodio / Docente / Admin)
   getSolicitudes: async (params = {}) => {
-    // 1. Consulta directa con cliente Supabase (prioritaria para tiempo real y consistencia de tablas dedicadas)
+    // 1. Consulta prioritaria al backend Express autenticado (evita bloqueos RLS en solicitudes_compra/inventario)
+    try {
+      const qs = new URLSearchParams(params).toString();
+      const endpoint = qs ? `/solicitudes?${qs}` : '/solicitudes';
+      const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
+      const token = getAuthToken();
+      const res = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      if (res.status === 401) {
+        forceLogout('Tu sesión ha expirado o el token es inválido. Inicia sesión nuevamente para continuar.');
+        throw new Error('Sesión caducada (401 Unauthorized)');
+      }
+
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        const arrayResult = extraerArreglo(json) || [];
+        return arrayResult.map((s) => {
+          const items = Array.isArray(s.items_solicitud) && s.items_solicitud.length > 0
+            ? s.items_solicitud
+            : (Array.isArray(s.items) ? s.items : []);
+          const fechaRad = s.creado_en || s.fecha_radicado || s.created_at || '';
+          return {
+            ...s,
+            items: items,
+            items_solicitud: items,
+            tipo: s.tipo_solicitud || s.tipo || '',
+            tipo_solicitud: s.tipo_solicitud || s.tipo || '',
+            creado_en: fechaRad,
+            created_at: fechaRad,
+            fecha_radicado: fechaRad ? fechaRad.slice(0, 10) : '',
+            motivo_rechazo: s.motivo_rechazo || s.observaciones_admin || s.nota_rechazo || null,
+            nota_rechazo: s.nota_rechazo || s.observaciones_admin || s.motivo_rechazo || null,
+            observaciones_admin: s.observaciones_admin || s.motivo_rechazo || s.nota_rechazo || null,
+          };
+        });
+      }
+    } catch (err) {
+      if (err?.message?.includes('401')) throw err;
+      console.warn('Endpoint /api/solicitudes no disponible en backend, intentando Supabase:', err.message);
+    }
+
+    // 2. Fallback directo con cliente Supabase si Express no está alcanzable
     try {
       const { supabase } = await import('./supabase');
       if (supabase) {
@@ -1312,154 +1358,27 @@ export const inventoryApi = {
           console.warn('Aviso consulta solicitudes_inventario:', errInv.message);
         }
 
-        // B. Consultar tabla dedicada solicitudes_compra
+        // B. Consultar solicitudes_compra vía backend si disponible
         let dataCompras = [];
         try {
-          const { data: cData, error: cErr } = await supabase
-            .from('solicitudes_compra')
-            .select('*')
-            .order('creado_en', { ascending: false });
-
-          if (!cErr && Array.isArray(cData)) {
-            dataCompras = cData.map((sc) => {
-              const catDestino = String(sc.categoria_destino || sc.categoria || 'consumibles').toLowerCase();
-              let catNormalizada = 'consumibles';
-              if (catDestino.includes('electron') || catDestino.includes('electrónica')) {
-                catNormalizada = 'electronica';
-              } else if (catDestino.includes('papel') || catDestino.includes('papelería')) {
-                catNormalizada = 'papeleria';
-              }
-              const fRad = sc.creado_en || sc.created_at || '';
-              const proy = sc.proyecto_steam || sc.proyecto_steam_id || sc.proyecto || '';
-              const singleItem = {
-                id: sc.id,
-                solicitud_id: sc.id,
-                tipo_item: 'compra',
-                item_id: sc.item_inventario_id || null,
-                nombre_item: sc.nombre_producto || 'Producto sugerido',
-                nombre_sugerido: sc.nombre_producto || 'Producto sugerido',
-                categoria_sugerida: sc.categoria_destino || catNormalizada,
-                categoria_destino: sc.categoria_destino || catNormalizada,
-                url_compra: sc.url_compra || null,
-                precio_estimado: Number(sc.precio_estimado) || 0,
-                cantidad: Number(sc.cantidad || sc.cantidad_solicitada) || 1,
-                ingresado_inventario: Boolean(sc.ingresado_inventario),
-              };
-
-              let itemsList = [];
-              if (Array.isArray(sc.items) && sc.items.length > 0) {
-                itemsList = sc.items;
-              } else if (typeof sc.items === 'string') {
-                try {
-                  const parsed = JSON.parse(sc.items);
-                  if (Array.isArray(parsed) && parsed.length > 0) itemsList = parsed;
-                } catch (_) { }
-              }
-              if (itemsList.length === 0) {
-                itemsList = [singleItem];
-              }
-
-              return {
-                id: sc.id,
-                usuario_id: sc.usuario_id,
-                usuario_nombre: sc.usuario_nombre,
-                sede: sc.sede || 'Medellín',
-                tipo: 'SUGERENCIA_COMPRA',
-                tipo_solicitud: 'SUGERENCIA_COMPRA',
-                tipoSolicitud: 'SUGERENCIA_COMPRA',
-                categoria_destino: sc.categoria_destino || catNormalizada,
-                categoria: sc.categoria || sc.categoria_destino || catNormalizada,
-                proyecto_steam: proy,
-                proyecto_steam_id: sc.proyecto_steam_id || proy,
-                proyecto: proy,
-                fecha_requerida: sc.fecha_requerida,
-                fecha_devolucion_estimada: sc.fecha_requerida,
-                motivo: sc.justificacion || 'Sugerencia de compra',
-                justificacion: sc.justificacion || 'Sugerencia de compra',
-                estado: sc.estado || 'PENDIENTE',
-                prioridad: sc.prioridad || 'Media',
-                ingresado_inventario: Boolean(sc.ingresado_inventario),
-                item_inventario_id: sc.item_inventario_id || null,
-                observaciones_admin: sc.observaciones_admin || null,
-                creado_en: fRad,
-                created_at: fRad,
-                fecha_radicado: fRad ? String(fRad).slice(0, 10) : '',
-                is_solicitud_compra: true,
-                items: itemsList,
-                items_solicitud: itemsList,
-              };
-            });
-          }
+          dataCompras = await inventoryApi.getSolicitudesCompra();
         } catch (errComp) {
-          console.warn('Aviso consulta solicitudes_compra:', errComp.message);
+          console.warn('Aviso consulta solicitudes_compra en getSolicitudes:', errComp.message);
         }
 
-        const combinadas = [...dataInventario, ...dataCompras].sort((a, b) => {
+        const combinadas = [...dataInventario, ...(Array.isArray(dataCompras) ? dataCompras : [])].sort((a, b) => {
           const tA = a.creado_en ? new Date(a.creado_en).getTime() : 0;
           const tB = b.creado_en ? new Date(b.creado_en).getTime() : 0;
           return tB - tA;
         });
 
-        if (combinadas.length > 0) {
-          return combinadas;
-        }
+        return combinadas;
       }
     } catch (e) {
-      console.warn('Aviso Supabase solicitudes principal:', e.message);
+      console.warn('Aviso Supabase solicitudes fallback:', e.message);
     }
 
-    // 2. Fallback secundario a REST backend
-    try {
-      const qs = new URLSearchParams(params).toString();
-      const endpoint = qs ? `/solicitudes?${qs}` : '/solicitudes';
-      const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
-      const token = getAuthToken();
-      const res = await fetch(url, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-
-      if (res.status === 401) {
-        forceLogout('Tu sesión ha expirado o el token es inválido. Inicia sesión nuevamente para continuar.');
-        throw new Error('Sesión caducada (401 Unauthorized)');
-      }
-
-      if (res.ok) {
-        const json = await res.json().catch(() => null);
-        const arrayResult = extraerArreglo(json) || [];
-        return arrayResult.map((s) => {
-          const items = Array.isArray(s.items_solicitud) && s.items_solicitud.length > 0
-            ? s.items_solicitud
-            : (Array.isArray(s.items) ? s.items : []);
-          const fechaRad = s.creado_en || s.fecha_radicado || s.created_at || '';
-          return {
-            ...s,
-            items: items,
-            items_solicitud: items,
-            tipo: s.tipo_solicitud || s.tipo || '',
-            tipo_solicitud: s.tipo_solicitud || s.tipo || '',
-            creado_en: fechaRad,
-            created_at: fechaRad,
-            fecha_radicado: fechaRad ? fechaRad.slice(0, 10) : '',
-            motivo_rechazo: s.motivo_rechazo || s.observaciones_admin || s.nota_rechazo || null,
-            nota_rechazo: s.nota_rechazo || s.observaciones_admin || s.motivo_rechazo || null,
-            observaciones_admin: s.observaciones_admin || s.motivo_rechazo || s.nota_rechazo || null,
-          };
-        });
-      }
-    } catch (err) {
-      console.warn('Endpoint /api/solicitudes no disponible en backend, intentando fallback:', err.message);
-    }
-
-    // Fallback a almacenamiento local tolerante
-    try {
-      const local = localStorage.getItem('siga_solicitudes_inventario');
-      return local ? JSON.parse(local) : [];
-    } catch {
-      return [];
-    }
+    return [];
   },
 
   createSolicitud: async (data) => {
@@ -1500,7 +1419,7 @@ export const inventoryApi = {
       }),
     };
 
-    // Si es sugerencia de compra, insertar directamente en la tabla dedicada 'solicitudes_compra'
+    // Si es sugerencia de compra, registrar vía backend Express autenticado (/api/solicitudes-compra)
     if (esCompraReq) {
       const comprasPayload = itemsList.map((it) => {
         const catDestino = String(it.categoria_sugerida || it.categoria || it.categoria_destino || '').toLowerCase().trim();
@@ -1508,7 +1427,7 @@ export const inventoryApi = {
           usuario_id: data.usuario_id || null,
           usuario_nombre: data.usuario_nombre || 'Docente / Custodio',
           sede: data.sede || 'Medellín',
-          categoria_destino: catDestino === 'papeleria' ? 'papeleria' : 'consumibles',
+          categoria_destino: catDestino === 'papeleria' ? 'papeleria' : (catDestino.includes('electron') ? 'electronica' : 'consumibles'),
           nombre_producto: it.nombre_sugerido || it.nombre_item || it.nombre || 'Producto sugerido',
           url_compra: it.url_compra || it.url || it.link_compra || null,
           cantidad: Number(it.cantidad) || 1,
@@ -1516,29 +1435,17 @@ export const inventoryApi = {
           fecha_requerida: data.fecha_devolucion_estimada || data.fecha_requerida || null,
           justificacion: data.motivo || data.justificacion || 'Sugerencia de compra',
           prioridad: data.prioridad || 'Media',
-          estado: data.estado || 'PENDIENTE',
+          estado: data.estado || 'Pendiente',
           ingresado_inventario: false,
           creado_en: data.creado_en || new Date().toISOString(),
         };
       });
 
-      try {
-        const { supabase } = await import('./supabase');
-        if (supabase) {
-          const { data: cCreated, error: cErr } = await supabase
-            .from('solicitudes_compra')
-            .insert(comprasPayload)
-            .select();
-          if (!cErr && cCreated) {
-            return {
-              status: 201,
-              data: cCreated[0] || comprasPayload[0],
-            };
-          }
-        }
-      } catch (errC) {
-        console.warn('Error insertando en solicitudes_compra vía Supabase:', errC);
-      }
+      const createdCompras = await inventoryApi.createSolicitudesCompra(comprasPayload);
+      return {
+        status: 201,
+        data: createdCompras[0],
+      };
     }
 
     // 1. Inserción directa en Supabase PRIMERO (garantiza persistencia exacta sin intermediarios)
@@ -1604,15 +1511,6 @@ export const inventoryApi = {
           items_solicitud: itemsFinal,
         };
 
-        try {
-          const local = localStorage.getItem('siga_solicitudes_inventario');
-          const list = local ? JSON.parse(local) : [];
-          list.unshift(solicitudCompleta);
-          localStorage.setItem('siga_solicitudes_inventario', JSON.stringify(list));
-        } catch (e) {
-          console.warn('Error al sincronizar cache local de solicitudes:', e);
-        }
-
         return {
           status: 201,
           data: solicitudCompleta,
@@ -1623,58 +1521,42 @@ export const inventoryApi = {
     }
 
     // 2. Fallback secundario a REST
-    try {
-      const sessionCheck = validateActiveSession();
-      if (!sessionCheck.isValid) {
-        forceLogout(sessionCheck.message);
-        throw new Error('Operación bloqueada: Sesión caducada por inactividad o token vencido.');
-      }
+    const sessionCheck = validateActiveSession();
+    if (!sessionCheck.isValid) {
+      forceLogout(sessionCheck.message);
+      throw new Error('Operación bloqueada: Sesión caducada por inactividad o token vencido.');
+    }
 
-      const url = `${API_BASE}/solicitudes`;
-      const token = getAuthToken();
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(payloadNormalizado),
-      });
+    const url = `${API_BASE}/solicitudes`;
+    const token = getAuthToken();
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payloadNormalizado),
+    });
 
-      if (res.status === 401) {
-        forceLogout('Tu sesión ha expirado o el token es inválido. Inicia sesión nuevamente para continuar.');
-        throw new Error('Sesión caducada (401 Unauthorized)');
-      }
+    if (res.status === 401) {
+      forceLogout('Tu sesión ha expirado o el token es inválido. Inicia sesión nuevamente para continuar.');
+      throw new Error('Sesión caducada (401 Unauthorized)');
+    }
 
-      if (res.ok) {
-        const json = await res.json().catch(() => null);
-        let createdData = json?.data !== undefined ? json.data : json;
-        if (createdData && typeof createdData === 'object') {
-          createdData.tipo_solicitud = tipoSolicitudFinal;
-          createdData.tipo = tipoSolicitudFinal;
-        }
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(json?.error || json?.message || `Error HTTP ${res.status} al registrar solicitud.`);
+    }
 
-        try {
-          const local = localStorage.getItem('siga_solicitudes_inventario');
-          const list = local ? JSON.parse(local) : [];
-          list.unshift(createdData);
-          localStorage.setItem('siga_solicitudes_inventario', JSON.stringify(list));
-        } catch (e) {
-          console.warn('Error al sincronizar cache local de solicitudes:', e);
-        }
-
-        return {
-          status: res.status,
-          data: createdData,
-        };
-      }
-    } catch (apiErr) {
-      console.warn('Backend REST /api/solicitudes falló:', apiErr.message);
+    let createdData = json?.data !== undefined ? json.data : json;
+    if (createdData && typeof createdData === 'object') {
+      createdData.tipo_solicitud = tipoSolicitudFinal;
+      createdData.tipo = tipoSolicitudFinal;
     }
 
     return {
-      status: 201,
-      data: payloadNormalizado,
+      status: res.status,
+      data: createdData,
     };
   },
 
@@ -1687,15 +1569,11 @@ export const inventoryApi = {
       });
       apiSuccess = json?.data !== undefined ? json.data : json;
     } catch (err) {
-      try {
-        const jsonPut = await request(`/solicitudes/${encodeURIComponent(id)}`, {
-          method: 'PUT',
-          body: JSON.stringify(patch),
-        });
-        apiSuccess = jsonPut?.data !== undefined ? jsonPut.data : jsonPut;
-      } catch (errPut) {
-        console.warn(`API /solicitudes/${id} no disponible, actualizando local:`, errPut.message);
-      }
+      const jsonPut = await request(`/solicitudes/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(patch),
+      });
+      apiSuccess = jsonPut?.data !== undefined ? jsonPut.data : jsonPut;
     }
 
     // Actualizar también en Supabase si está disponible
@@ -1706,165 +1584,23 @@ export const inventoryApi = {
           .from('solicitudes_inventario')
           .update(patch)
           .eq('id', id);
-
-        await supabase
-          .from('solicitudes_compra')
-          .update(patch)
-          .eq('id', id);
       }
     } catch (e) {
       console.warn('Aviso updateSolicitud Supabase:', e.message);
     }
 
-    try {
-      const local = localStorage.getItem('siga_solicitudes_inventario');
-      if (local) {
-        const list = JSON.parse(local);
-        const idx = list.findIndex((s) => String(s.id) === String(id));
-        if (idx !== -1) {
-          list[idx] = { ...list[idx], ...patch, updated_at: new Date().toISOString() };
-          localStorage.setItem('siga_solicitudes_inventario', JSON.stringify(list));
-          return list[idx];
-        }
-      }
-    } catch (e) {
-      console.warn('Error al actualizar localStorage de solicitudes:', e);
-    }
     return apiSuccess || { id, ...patch };
   },
 
   ingresarArticuloInventario: async (datos) => {
-    // 1. Intentar endpoint backend dedicado
-    try {
-      const json = await request('/solicitudes/ingreso-inventario', {
-        method: 'POST',
-        body: JSON.stringify(datos),
-      });
-      if (json?.success) {
-        return json;
-      }
-    } catch (errApi) {
-      console.warn('Endpoint /api/solicitudes/ingreso-inventario fallback a Supabase:', errApi.message);
+    const json = await request('/solicitudes/ingreso-inventario', {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+    if (!json?.success) {
+      throw new Error(json?.error || 'No se pudo ingresar el artículo al inventario en el backend.');
     }
-
-    // 2. Fallback con Supabase directo
-    const { supabase } = await import('./supabase');
-    if (!supabase) throw new Error('Cliente de base de datos no disponible');
-
-    const {
-      solicitud_id,
-      item_solicitud_id,
-      tabla_destino = 'consumibles',
-      sku,
-      nombre,
-      cantidad = 1,
-      sede = 'Medellín',
-      stock_minimo = 5,
-      ubicacion_estante = 'Recepción',
-    } = datos;
-
-    let itemInsertado = null;
-    const cantNum = parseInt(cantidad, 10) || 1;
-    const minNum = parseInt(stock_minimo, 10) || 5;
-
-    if (tabla_destino === 'consumibles') {
-      const { data, error } = await supabase
-        .from('consumibles')
-        .insert({
-          id: sku,
-          material: nombre,
-          categoria: datos.categoria || 'Robótica y Consumibles',
-          disponible: cantNum,
-          minimo: minNum,
-          ubicacion: sede,
-          ubicacion_estante: ubicacion_estante || 'Recepción / Bodega',
-          estado: datos.estado || 'Disponible',
-          condicion: datos.condicion || 'Nuevo',
-          observaciones: datos.observaciones || `Ingreso desde Sugerencia de Compra #${solicitud_id || 'N/A'}`,
-          valor_compra: datos.valor_compra ? String(datos.valor_compra) : null,
-          caracteristicas: datos.marca ? `Marca/Ref: ${datos.marca} · Unidad: ${datos.unidad || 'und'}` : (datos.unidad ? `Unidad: ${datos.unidad}` : null),
-          area: 'Tecnología y STEAM',
-          tipo_inventario: 'consumible',
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      itemInsertado = data;
-    } else {
-      const { data, error } = await supabase
-        .from('papeleria')
-        .insert({
-          id: sku,
-          material: nombre,
-          descripcion: datos.marca ? `Marca/Ref: ${datos.marca}` : `Material ingresado desde sugerencia de compra #${solicitud_id || 'N/A'}`,
-          disponible: cantNum,
-          minimo: minNum,
-          sede: sede,
-          ubicacion_estante: ubicacion_estante || 'Recepción / Bodega',
-          condicion: datos.condicion || 'Nuevo',
-          estado: datos.estado || 'Disponible',
-          observaciones: datos.observaciones || `Ingreso desde Sugerencia de Compra #${solicitud_id || 'N/A'}`,
-          responsable: 'Bodega Central',
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      itemInsertado = data;
-    }
-
-    // Actualizar items_solicitud
-    if (item_solicitud_id) {
-      await supabase
-        .from('items_solicitud')
-        .update({
-          ingresado_inventario: true,
-          item_id: sku,
-        })
-        .eq('id', item_solicitud_id);
-    }
-
-    // Actualizar también en la tabla dedicada solicitudes_compra si coincide el item o la solicitud
-    try {
-      const matchId = item_solicitud_id || solicitud_id;
-      if (matchId) {
-        await supabase
-          .from('solicitudes_compra')
-          .update({
-            ingresado_inventario: true,
-            estado: 'RECIBIDO_INVENTARIO',
-            item_inventario_id: sku,
-          })
-          .or(`id.eq.${matchId},id.eq.${solicitud_id}`);
-      }
-    } catch (eComp) {
-      console.warn('Aviso ingreso inventario en solicitudes_compra:', eComp.message);
-    }
-
-    // Verificar si todos los ítems fueron ingresados
-    let solicitudCompletada = false;
-    if (solicitud_id) {
-      const { data: pendientes } = await supabase
-        .from('items_solicitud')
-        .select('id')
-        .eq('solicitud_id', solicitud_id)
-        .eq('ingresado_inventario', false);
-
-      if (!pendientes || pendientes.length === 0) {
-        await supabase
-          .from('solicitudes_inventario')
-          .update({
-            estado: 'Completada / En Inventario',
-          })
-          .eq('id', solicitud_id);
-        solicitudCompletada = true;
-      }
-    }
-
-    return {
-      success: true,
-      item: itemInsertado,
-      solicitud_completada: solicitudCompletada,
-    };
+    return json;
   },
 
   rechazarSolicitud: async (id, motivo = 'Rechazado por administración') => {
@@ -1884,27 +1620,7 @@ export const inventoryApi = {
       });
       apiSuccess = json?.data !== undefined ? json.data : json;
     } catch {
-      // Fallback a PATCH/PUT general
-      try {
-        apiSuccess = await inventoryApi.updateSolicitud(id, payload);
-      } catch (errPatch) {
-        console.warn(`Error al rechazar solicitud ${id}:`, errPatch.message);
-      }
-    }
-
-    try {
-      const local = localStorage.getItem('siga_solicitudes_inventario');
-      if (local) {
-        const list = JSON.parse(local);
-        const idx = list.findIndex((s) => String(s.id) === String(id));
-        if (idx !== -1) {
-          list[idx] = { ...list[idx], ...payload, updated_at: new Date().toISOString() };
-          localStorage.setItem('siga_solicitudes_inventario', JSON.stringify(list));
-          return list[idx];
-        }
-      }
-    } catch (e) {
-      console.warn('Error al sincronizar cache local de solicitud rechazada:', e);
+      apiSuccess = await inventoryApi.updateSolicitud(id, payload);
     }
 
     return apiSuccess || { id, ...payload };
@@ -2129,25 +1845,16 @@ export const inventoryApi = {
     return json?.data;
   },
 
-  // 11.1 Métodos Dedicados para solicitudes_compra
-  getSolicitudesCompra: async () => {
-    try {
-      const { supabase } = await import('./supabase');
-      if (supabase) {
-        const { data, error } = await supabase
-          .from('solicitudes_compra')
-          .select('*')
-          .order('creado_en', { ascending: false });
-        if (!error && Array.isArray(data)) return data;
-      }
-    } catch (_) { }
-    return [];
+  // 11.1 Métodos Dedicados para Gestión de Compras vía Backend Express autenticado (siga_token)
+  getSolicitudesCompra: async (options = {}) => {
+    const json = await request('/solicitudes-compra', options);
+    return extraerArreglo(json);
   },
 
   createSolicitudesCompra: async (registros) => {
     const arr = Array.isArray(registros) ? registros : [registros];
 
-    // Sanitizar y mapear estrictamente los campos al esquema oficial de Supabase
+    // Sanitizar y mapear estrictamente los campos hacia Express PostgreSQL
     const sanitized = arr.map((r) => {
       const cant = Number(r.cantidad || r.cantidad_solicitada) || 1;
       const nowIso = new Date().toISOString();
@@ -2184,79 +1891,59 @@ export const inventoryApi = {
       };
 
       if (r.radicado) payload.radicado = r.radicado;
-      if (r.id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(r.id)) {
-        payload.id = r.id;
-      }
       return payload;
     });
 
-    let created = null;
-    const { supabase } = await import('./supabase');
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('solicitudes_compra')
-        .insert(sanitized)
-        .select();
-
-      if (error) {
-        console.error('[inventoryApi.createSolicitudesCompra] Error Supabase insert solicitudes_compra:', {
-          mensaje: error.message,
-          detalles: error.details,
-          pista: error.hint,
-          codigo: error.code,
-        });
-        throw error;
-      }
-
-      if (data && Array.isArray(data) && data.length > 0) {
-        try {
-          const cached = localStorage.getItem('siga_solicitudes_compra');
-          const list = cached ? JSON.parse(cached) : [];
-          localStorage.setItem('siga_solicitudes_compra', JSON.stringify([...data, ...list]));
-        } catch (e) { }
-        return data;
-      }
+    const json = await request('/solicitudes-compra', {
+      method: 'POST',
+      body: JSON.stringify({ registros: sanitized }),
+    });
+    const createdList = extraerArreglo(json);
+    if (!createdList || createdList.length === 0) {
+      throw new Error(json?.error || 'El servidor no devolvió el registro creado en PostgreSQL.');
     }
-
-    throw new Error('No se pudo establecer conexión con Supabase para registrar la solicitud de compra.');
+    return createdList;
   },
 
   updateSolicitudCompra: async (id, patch) => {
-    let updated = null;
-    const rawId = String(id || '');
+    const rawId = String(id || '').trim();
     const uuidMatch = rawId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-    const targetId = uuidMatch ? uuidMatch[0] : id;
+    const targetId = uuidMatch ? uuidMatch[0] : rawId;
 
-    try {
-      const { supabase } = await import('./supabase');
-      if (supabase) {
-        const { data, error } = await supabase
-          .from('solicitudes_compra')
-          .update(patch)
-          .eq('id', targetId)
-          .select();
-        if (error) throw error;
-        if (!data || data.length === 0) {
-          throw new Error(`No se encontró registro con ID ${targetId} en solicitudes_compra`);
-        }
-        updated = data[0];
-      }
-    } catch (e) {
-      console.error('Error updateSolicitudCompra:', e);
-      throw e;
+    if (!targetId) {
+      throw new Error('Identificador inválido para actualizar la solicitud de compra.');
     }
-    try {
-      const cached = localStorage.getItem('siga_solicitudes_compra');
-      if (cached) {
-        const list = JSON.parse(cached);
-        const idx = list.findIndex((s) => String(s.id) === String(id) || s.radicado === id);
-        if (idx !== -1) {
-          list[idx] = { ...list[idx], ...patch, updated_at: new Date().toISOString() };
-          localStorage.setItem('siga_solicitudes_compra', JSON.stringify(list));
-        }
-      }
-    } catch (e) { }
-    return updated || { id, ...patch };
+
+    const json = await request(`/solicitudes-compra/${encodeURIComponent(targetId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+
+    const updated = json?.data !== undefined ? json.data : json;
+    if (!updated || !updated.id) {
+      throw new Error(json?.error || `No se recibió confirmación actualizada para la solicitud ${targetId}.`);
+    }
+    return updated;
+  },
+
+  ingresarCompraInventario: async (id, datos = {}) => {
+    const rawId = String(id || '').trim();
+    const uuidMatch = rawId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    const targetId = uuidMatch ? uuidMatch[0] : rawId;
+
+    if (!targetId) {
+      throw new Error('Identificador inválido para ingresar la compra al inventario.');
+    }
+
+    const json = await request(`/solicitudes-compra/${encodeURIComponent(targetId)}/ingresar-inventario`, {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    });
+
+    if (!json?.success) {
+      throw new Error(json?.error || 'No se pudo completar el ingreso al inventario en el backend.');
+    }
+    return json;
   },
 
   // 12. KPIs y Métricas Ligeras del Dashboard (< 2s, conteo en servidor)

@@ -41,123 +41,6 @@ import ModalProveedoresRecomendados from '../components/modals/ModalProveedoresR
 import { registrarAuditoria } from '../services/historyAuditService';
 import { exportarGestionComprasExcel } from '../services/comprasExcelExportService';
 
-// Muestras de prueba para el flujo de compras en caso de arranque sin datos en Supabase
-const SOLICITUDES_COMPRA_DEMO = [
-  {
-    id: 'SC-2026-001',
-    radicado: 'SC-2026-001',
-    solicitante_nombre: 'Santiago Suárez Durán',
-    solicitante_documento: '1038648135',
-    solicitante_correo: 'santiago.suarez@fundaorth.org',
-    solicitante_telefono: '300 123 4567',
-    sede_destino: 'Medellín',
-    proyecto_steam: 'Semilleros de Robótica Educativa',
-    fecha_requerida: '2026-11-25',
-    justificacion: 'Requerido para taller de programación de microcontroladores y sensores con jóvenes de secundaria.',
-    items: [
-      {
-        nombre: 'Kit de Sensores 37 en 1 Arduino',
-        categoria_sugerida: 'Consumibles de Robótica',
-        cantidad_solicitada: 6,
-        cantidad_aprobada: 6,
-        precio_estimado_unitario: 85000,
-        url_compra: 'https://articulo.mercadolibre.com.co/sensor-37-in-1',
-      },
-      {
-        nombre: 'Cables Jumper Macho-Hembra 20cm (Paq x 40)',
-        categoria_sugerida: 'Consumibles de Robótica',
-        cantidad_solicitada: 12,
-        cantidad_aprobada: 12,
-        precio_estimado_unitario: 12000,
-        url_compra: 'https://articulo.mercadolibre.com.co/jumper-cables',
-      },
-    ],
-    estado: 'Pendiente',
-    evaluado_por: null,
-    fecha_evaluacion: null,
-    observaciones_coordinador: '',
-    valor_estimado_compra: 654000,
-    proveedor: '',
-    numero_factura_orden: '',
-    fecha_compra: null,
-    ingresado_inventario: false,
-    creado_en: '2026-11-18T10:30:00Z',
-  },
-  {
-    id: 'SC-2026-002',
-    radicado: 'SC-2026-002',
-    solicitante_nombre: 'Carolina Gómez',
-    solicitante_documento: '43987123',
-    solicitante_correo: 'carolina.gomez@fundaorth.org',
-    solicitante_telefono: '312 987 6543',
-    sede_destino: 'El Carmen de Viboral',
-    proyecto_steam: 'Aulas Conectadas STEAM',
-    fecha_requerida: '2026-11-28',
-    justificacion: 'Materiales didácticos de papelería e insumos para el arranque del ciclo de laboratorios TeachLabs.',
-    items: [
-      {
-        nombre: 'Resma de Papel Bond Carta 75g (Caja x 5)',
-        categoria_sugerida: 'Papelería',
-        cantidad_solicitada: 4,
-        cantidad_aprobada: 4,
-        precio_estimado_unitario: 95000,
-        url_compra: 'https://panamericana.com.co/resma-bond',
-      },
-      {
-        nombre: 'Marcadores Borrables para Tablero (Caja x 12 surtidos)',
-        categoria_sugerida: 'Papelería',
-        cantidad_solicitada: 6,
-        cantidad_aprobada: 6,
-        precio_estimado_unitario: 38000,
-        url_compra: 'https://panamericana.com.co/marcadores-tablero',
-      },
-    ],
-    estado: 'Aprobada',
-    evaluado_por: 'Carolina Gómez (Coordinadora)',
-    fecha_evaluacion: '2026-11-19T14:15:00Z',
-    observaciones_coordinador: 'Aprobado 100% de los insumos según cupo presupuestal asignado a TeachLabs sede Carmen.',
-    valor_estimado_compra: 608000,
-    proveedor: 'Panamericana Librería y Papelería S.A.',
-    numero_factura_orden: '',
-    fecha_compra: null,
-    ingresado_inventario: false,
-    creado_en: '2026-11-17T09:00:00Z',
-  },
-  {
-    id: 'SC-2026-003',
-    radicado: 'SC-2026-003',
-    solicitante_nombre: 'Juan Camilo Pérez',
-    solicitante_documento: '1017234567',
-    solicitante_correo: 'juan.perez@fundaorth.org',
-    solicitante_telefono: '315 444 8899',
-    sede_destino: 'Medellín',
-    proyecto_steam: 'Clubes de Innovación y Electrónica',
-    fecha_requerida: '2026-11-20',
-    justificacion: 'Adquisición de hubs USB multipuerto tipo C para salas de cómputo y formación docente.',
-    items: [
-      {
-        nombre: 'Hub USB-C 7 en 1 HDMI 4K',
-        categoria_sugerida: 'Equipos de Electrónica',
-        cantidad_solicitada: 3,
-        cantidad_aprobada: 3,
-        precio_estimado_unitario: 110000,
-        url_compra: 'https://amazon.com/usb-c-hub',
-      },
-    ],
-    estado: 'Comprada',
-    evaluado_por: 'Carolina Gómez (Coordinadora)',
-    fecha_evaluacion: '2026-11-15T11:00:00Z',
-    observaciones_coordinador: 'Aprobado para dotación de portátiles institucionales.',
-    valor_estimado_compra: 330000,
-    valor_final_compra: 325000,
-    proveedor: 'Tecnología Global Medellín SAS',
-    numero_factura_orden: 'FAC-2026-8819',
-    fecha_compra: '2026-11-18',
-    ingresado_inventario: true,
-    creado_en: '2026-11-14T08:20:00Z',
-  },
-];
-
 // Normalizar estado crudo de la BD para pestañas y conteos
 export const normalizeEstado = (st) => {
   const s = String(st || '').trim().toUpperCase();
@@ -172,7 +55,7 @@ export const normalizeEstado = (st) => {
 export const formatRadicado = (id, radicado) => {
   const val = String(radicado || id || '').trim();
   if (!val) return 'SC-FMO';
-  // Formatos ya humanizados de catálogo o series (ej. SC-2026-001 o #001)
+  // Formatos ya humanizados de catálogo o series (ej. #001)
   if (/^SC-\d{4}-\d+/i.test(val)) return val.toUpperCase();
   if (/^#?[A-Z]{2,4}-\d{3,4}$/i.test(val)) return val.toUpperCase();
   // Limpiar prefijos para recortar hash/UUID a 8 caracteres legibles
@@ -504,322 +387,145 @@ export default function GestionComprasView({
   const [compraNotas, setCompraNotas] = useState('');
   const [compraSubmitting, setCompraSubmitting] = useState(false);
 
-  // Identificador estricto de solicitudes de compra (compatible con solicitudes_compra y solicitudes_inventario)
-  const esSolicitudCompra = (s) => {
-    if (!s) return false;
-    const tipo = String(s.tipo_solicitud || s.tipo || s.tipoSolicitud || '').toUpperCase().trim();
-    const items = Array.isArray(s.items_solicitud) && s.items_solicitud.length > 0
-      ? s.items_solicitud
-      : (Array.isArray(s.items) && s.items.length > 0 ? s.items : []);
-    return (
-      tipo === 'SUGERENCIA_COMPRA' ||
-      tipo === 'COMPRA' ||
-      tipo.includes('COMPRA') ||
-      Boolean(s.is_solicitud_compra) ||
-      items.some((i) => i.categoria_sugerida || i.url_compra || i.nombre_sugerido || String(i.tipo_item || '').toLowerCase() === 'compra') ||
-      (s.motivo && (
-        s.motivo.toLowerCase().includes('compra') ||
-        s.motivo.toLowerCase().includes('batería') ||
-        s.motivo.toLowerCase().includes('bateria') ||
-        s.motivo.toLowerCase().includes('lipo')
-      )) ||
-      (s.justificacion && s.justificacion.toLowerCase().includes('compra'))
-    );
+  // Normalizador para filas devueltas por el backend Express (/api/solicitudes-compra)
+  const mapCompraBackendRow = (sc) => {
+    const catDestinoSlug = getCategoriaSlug(sc.categoria_destino || sc.categoria);
+    const catDestinoNombre = formatCategoriaDestino(sc.categoria_destino || sc.categoria || catDestinoSlug);
+    const singleItem = {
+      id: sc.id,
+      solicitud_id: sc.id,
+      tipo_item: 'compra',
+      item_id: sc.item_inventario_id || null,
+      nombre: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+      nombre_item: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+      nombre_sugerido: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+      categoria_sugerida: catDestinoNombre,
+      categoria_destino: catDestinoSlug,
+      url_compra: sc.url_compra || '',
+      precio_estimado_unitario: Number(sc.precio_estimado) || 0,
+      precio_estimado: Number(sc.precio_estimado) || 0,
+      cantidad_solicitada: Number(sc.cantidad_solicitada || sc.cantidad) || 1,
+      cantidad_aprobada: sc.cantidad_aprobada !== undefined ? Number(sc.cantidad_aprobada) : Number(sc.cantidad_solicitada || sc.cantidad) || 1,
+      cantidad: Number(sc.cantidad_solicitada || sc.cantidad) || 1,
+      ingresado_inventario: Boolean(sc.ingresado_inventario),
+    };
+
+    let itemsList = [];
+    if (Array.isArray(sc.items) && sc.items.length > 0) {
+      itemsList = sc.items.map((it, idx) => ({
+        id: it.id || `${sc.id}-${idx}`,
+        nombre: it.nombre || it.nombre_sugerido || it.nombre_producto || it.nombre_item || sc.nombre_producto || 'Producto sugerido',
+        nombre_sugerido: it.nombre_sugerido || it.nombre || it.nombre_producto || sc.nombre_producto || 'Producto sugerido',
+        cantidad_solicitada: Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
+        cantidad_aprobada: it.cantidad_aprobada !== undefined ? Number(it.cantidad_aprobada) : Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
+        precio_estimado_unitario: Number(it.precio_estimado_unitario || it.precio_estimado || sc.precio_estimado) || 0,
+        categoria_sugerida: formatCategoriaDestino(it.categoria_sugerida || it.categoria_destino || sc.categoria_destino),
+        categoria_destino: getCategoriaSlug(it.categoria_destino || it.categoria_sugerida || sc.categoria_destino),
+        url_compra: it.url_compra || sc.url_compra || '',
+        ingresado_inventario: Boolean(it.ingresado_inventario || sc.ingresado_inventario),
+      }));
+    } else if (typeof sc.items === 'string') {
+      try {
+        const parsed = JSON.parse(sc.items);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          itemsList = parsed.map((it, idx) => ({
+            id: it.id || `${sc.id}-${idx}`,
+            nombre: it.nombre || it.nombre_sugerido || it.nombre_producto || it.nombre_item || sc.nombre_producto || 'Producto sugerido',
+            nombre_sugerido: it.nombre_sugerido || it.nombre || it.nombre_producto || sc.nombre_producto || 'Producto sugerido',
+            cantidad_solicitada: Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
+            cantidad_aprobada: it.cantidad_aprobada !== undefined ? Number(it.cantidad_aprobada) : Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
+            precio_estimado_unitario: Number(it.precio_estimado_unitario || it.precio_estimado || sc.precio_estimado) || 0,
+            categoria_sugerida: formatCategoriaDestino(it.categoria_sugerida || it.categoria_destino || sc.categoria_destino),
+            categoria_destino: getCategoriaSlug(it.categoria_destino || it.categoria_sugerida || sc.categoria_destino),
+            url_compra: it.url_compra || sc.url_compra || '',
+            ingresado_inventario: Boolean(it.ingresado_inventario || sc.ingresado_inventario),
+          }));
+        }
+      } catch (_) {}
+    }
+
+    if (itemsList.length === 0) {
+      itemsList = [singleItem];
+    }
+
+    return {
+      ...sc,
+      id: sc.id,
+      radicado: sc.radicado || sc.numero_orden || sc.id,
+      usuario_id: sc.usuario_id,
+      usuario_nombre: sc.usuario_nombre || sc.solicitante_nombre || 'Docente FMO',
+      solicitante_nombre: sc.solicitante_nombre || sc.usuario_nombre || 'Docente FMO',
+      solicitante_correo: sc.solicitante_correo || sc.usuario_correo || sc.correo || '',
+      solicitante_documento: sc.solicitante_documento || '',
+      solicitante_telefono: sc.solicitante_telefono || '',
+      sede: sc.sede || sc.sede_destino || 'Medellín',
+      sede_destino: sc.sede_destino || sc.sede || 'Medellín',
+      proyecto_steam: sc.proyecto_steam || sc.proyecto_steam_id || sc.proyecto || 'Robótica',
+      tipo: 'SUGERENCIA_COMPRA',
+      tipo_solicitud: 'SUGERENCIA_COMPRA',
+      tipoSolicitud: 'SUGERENCIA_COMPRA',
+      categoria_destino: catDestinoSlug,
+      categoria_nombre: catDestinoNombre,
+      fecha_requerida: sc.fecha_requerida || sc.creado_en || today(),
+      fecha_devolucion_estimada: sc.fecha_requerida || sc.creado_en || today(),
+      motivo: sc.justificacion || sc.motivo || 'Sugerencia de compra',
+      justificacion: sc.justificacion || sc.motivo || 'Sugerencia de compra',
+      estado: sc.estado || 'Pendiente',
+      prioridad: sc.prioridad || 'Media',
+      ingresado_inventario: Boolean(sc.ingresado_inventario),
+      item_inventario_id: sc.item_inventario_id || null,
+      observaciones_admin: sc.observaciones_admin || null,
+      observaciones_coordinador: sc.observaciones_coordinador || null,
+      evaluado_por: sc.evaluado_por || null,
+      fecha_evaluacion: sc.fecha_evaluacion || null,
+      proveedor: sc.proveedor || '',
+      numero_factura_orden: sc.numero_factura_orden || '',
+      fecha_compra: sc.fecha_compra || null,
+      valor_final_compra: Number(sc.valor_final_compra || sc.valor_total_compra) || 0,
+      valor_estimado_compra: Number(sc.valor_estimado_compra) || (Number(sc.precio_estimado) * Number(sc.cantidad || 1)) || 0,
+      observaciones_compra: sc.observaciones_compra || '',
+      creado_en: sc.creado_en || sc.created_at,
+      created_at: sc.creado_en || sc.created_at,
+      fecha_radicado: sc.creado_en ? String(sc.creado_en).slice(0, 10) : '',
+      is_solicitud_compra: true,
+      items: itemsList,
+      items_solicitud: itemsList,
+    };
   };
 
-  // 1. Carga unificada de compras desde Supabase (solicitudes_compra + solicitudes_inventario con items)
+  // 1. Carga directa desde backend Express autenticado (PostgreSQL solicitudes_compra, sin mocks ni localStorage)
   const cargarSolicitudes = async () => {
     try {
       setLoading(true);
-      let dataFinal = [];
-
-      try {
-        const { supabase } = await import('../services/supabase');
-        if (supabase) {
-          let invList = [];
-          let compList = [];
-
-          // 1.1 Consultar solicitudes_inventario con sus items_solicitud
-          try {
-            const { data: invData, error: invErr } = await supabase
-              .from('solicitudes_inventario')
-              .select(`
-                *,
-                items_solicitud (
-                  id,
-                  cantidad,
-                  item_id,
-                  nombre_sugerido,
-                  categoria_sugerida,
-                  url_compra,
-                  precio_estimado,
-                  ingresado_inventario
-                )
-              `)
-              .order('creado_en', { ascending: false });
-
-            if (!invErr && Array.isArray(invData)) {
-              invList = invData
-                .filter(esSolicitudCompra)
-                .map((s) => {
-                  const solItems = (s.items_solicitud || []).map((it) => {
-                    const cDest = getCategoriaSlug(it.categoria_sugerida || it.categoria_destino || s.categoria_destino);
-                    const cNom = formatCategoriaDestino(it.categoria_sugerida || it.categoria_destino || s.categoria_destino);
-                    return {
-                      id: it.id,
-                      nombre: it.nombre_sugerido || it.nombre_item || it.nombre || 'Producto sugerido',
-                      nombre_sugerido: it.nombre_sugerido || it.nombre_item || it.nombre || 'Producto sugerido',
-                      cantidad_solicitada: Number(it.cantidad) || 1,
-                      cantidad: Number(it.cantidad) || 1,
-                      cantidad_aprobada: it.cantidad_aprobada !== undefined ? it.cantidad_aprobada : Number(it.cantidad) || 1,
-                      categoria_sugerida: cNom,
-                      categoria_destino: cDest,
-                      precio_estimado_unitario: Number(it.precio_estimado) || 0,
-                      precio_estimado: Number(it.precio_estimado) || 0,
-                      url_compra: it.url_compra || '',
-                      ingresado_inventario: Boolean(it.ingresado_inventario),
-                    };
-                  });
-
-                  const itemsFinales = solItems.length > 0 ? solItems : (
-                    s.motivo || s.justificacion ? [{
-                      id: `${s.id}-item`,
-                      nombre: s.motivo || s.justificacion || 'Insumo pedagógico sugerido',
-                      nombre_sugerido: s.motivo || s.justificacion || 'Insumo pedagógico sugerido',
-                      cantidad_solicitada: 1,
-                      cantidad_aprobada: 1,
-                      precio_estimado_unitario: 0,
-                      categoria_sugerida: formatCategoriaDestino(s.categoria_destino || 'consumibles'),
-                      categoria_destino: getCategoriaSlug(s.categoria_destino || 'consumibles'),
-                      url_compra: '',
-                      ingresado_inventario: false,
-                    }] : []
-                  );
-
-                  return {
-                    ...s,
-                    is_solicitud_compra: false,
-                    radicado: s.radicado || s.id,
-                    solicitante_nombre: s.solicitante_nombre || s.usuario_nombre || s.nombre || 'Docente FMO',
-                    usuario_nombre: s.usuario_nombre || s.solicitante_nombre || s.nombre || 'Docente FMO',
-                    solicitante_correo: s.solicitante_correo || s.usuario_correo || s.correo || '',
-                    solicitante_documento: s.solicitante_documento || s.usuario_documento || s.documento || '',
-                    solicitante_telefono: s.solicitante_telefono || s.usuario_telefono || s.telefono || '',
-                    sede: s.sede_destino || s.sede || 'Medellín',
-                    sede_destino: s.sede_destino || s.sede || 'Medellín',
-                    proyecto_steam: s.proyecto_steam || s.proyecto_steam_id || s.proyecto || 'Robótica',
-                    categoria_destino: getCategoriaSlug(s.categoria_destino || itemsFinales[0]?.categoria_destino),
-                    categoria_nombre: formatCategoriaDestino(s.categoria_destino || itemsFinales[0]?.categoria_sugerida),
-                    justificacion: s.justificacion || s.motivo || 'Requerimiento pedagógico institucional STEAM',
-                    motivo: s.motivo || s.justificacion || 'Requerimiento pedagógico institucional STEAM',
-                    fecha_requerida: s.fecha_requerida || s.fecha_devolucion_estimada || s.creado_en || today(),
-                    items: itemsFinales,
-                    items_solicitud: itemsFinales,
-                    tipo: s.tipo_solicitud || 'SUGERENCIA_COMPRA',
-                    tipo_solicitud: s.tipo_solicitud || 'SUGERENCIA_COMPRA',
-                  };
-                });
-            }
-          } catch (eInv) {
-            console.warn('Aviso consulta solicitudes_inventario en GestionCompras:', eInv.message);
-          }
-
-          // 1.2 Consultar tabla dedicada solicitudes_compra
-          try {
-            const { data: cData, error: cErr } = await supabase
-              .from('solicitudes_compra')
-              .select('*')
-              .order('creado_en', { ascending: false });
-
-            if (!cErr && Array.isArray(cData)) {
-              compList = cData.map((sc) => {
-                const catDestinoSlug = getCategoriaSlug(sc.categoria_destino);
-                const catDestinoNombre = formatCategoriaDestino(sc.categoria_destino);
-                const singleItem = {
-                  id: sc.id,
-                  solicitud_id: sc.id,
-                  tipo_item: 'compra',
-                  item_id: sc.item_inventario_id || null,
-                  nombre: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
-                  nombre_item: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
-                  nombre_sugerido: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
-                  categoria_sugerida: catDestinoNombre,
-                  categoria_destino: catDestinoSlug,
-                  url_compra: sc.url_compra || '',
-                  precio_estimado_unitario: Number(sc.precio_estimado) || 0,
-                  precio_estimado: Number(sc.precio_estimado) || 0,
-                  cantidad_solicitada: Number(sc.cantidad) || 1,
-                  cantidad_aprobada: sc.cantidad_aprobada !== undefined ? sc.cantidad_aprobada : Number(sc.cantidad) || 1,
-                  cantidad: Number(sc.cantidad) || 1,
-                  ingresado_inventario: Boolean(sc.ingresado_inventario),
-                };
-
-                let itemsList = [];
-                if (Array.isArray(sc.items) && sc.items.length > 0) {
-                  itemsList = sc.items.map((it, idx) => ({
-                    id: it.id || `${sc.id}-${idx}`,
-                    nombre: it.nombre || it.nombre_sugerido || it.nombre_producto || it.nombre_item || sc.nombre_producto || 'Producto sugerido',
-                    nombre_sugerido: it.nombre_sugerido || it.nombre || it.nombre_producto || sc.nombre_producto || 'Producto sugerido',
-                    cantidad_solicitada: Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
-                    cantidad_aprobada: it.cantidad_aprobada !== undefined ? Number(it.cantidad_aprobada) : Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
-                    precio_estimado_unitario: Number(it.precio_estimado_unitario || it.precio_estimado || sc.precio_estimado) || 0,
-                    categoria_sugerida: formatCategoriaDestino(it.categoria_sugerida || it.categoria_destino || sc.categoria_destino),
-                    categoria_destino: getCategoriaSlug(it.categoria_destino || it.categoria_sugerida || sc.categoria_destino),
-                    url_compra: it.url_compra || sc.url_compra || '',
-                    ingresado_inventario: Boolean(it.ingresado_inventario || sc.ingresado_inventario),
-                  }));
-                } else if (typeof sc.items === 'string') {
-                  try {
-                    const parsed = JSON.parse(sc.items);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                      itemsList = parsed.map((it, idx) => ({
-                        id: it.id || `${sc.id}-${idx}`,
-                        nombre: it.nombre || it.nombre_sugerido || it.nombre_producto || it.nombre_item || sc.nombre_producto || 'Producto sugerido',
-                        nombre_sugerido: it.nombre_sugerido || it.nombre || it.nombre_producto || sc.nombre_producto || 'Producto sugerido',
-                        cantidad_solicitada: Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
-                        cantidad_aprobada: it.cantidad_aprobada !== undefined ? Number(it.cantidad_aprobada) : Number(it.cantidad_solicitada || it.cantidad || sc.cantidad) || 1,
-                        precio_estimado_unitario: Number(it.precio_estimado_unitario || it.precio_estimado || sc.precio_estimado) || 0,
-                        categoria_sugerida: formatCategoriaDestino(it.categoria_sugerida || it.categoria_destino || sc.categoria_destino),
-                        categoria_destino: getCategoriaSlug(it.categoria_destino || it.categoria_sugerida || sc.categoria_destino),
-                        url_compra: it.url_compra || sc.url_compra || '',
-                        ingresado_inventario: Boolean(it.ingresado_inventario || sc.ingresado_inventario),
-                      }));
-                    }
-                  } catch (_) { }
-                }
-
-                if (itemsList.length === 0) {
-                  itemsList = [singleItem];
-                }
-
-                return {
-                  id: sc.id,
-                  radicado: sc.radicado || sc.numero_orden || sc.id,
-                  usuario_id: sc.usuario_id,
-                  usuario_nombre: sc.usuario_nombre || sc.solicitante_nombre || 'Docente FMO',
-                  solicitante_nombre: sc.solicitante_nombre || sc.usuario_nombre || 'Docente FMO',
-                  solicitante_correo: sc.solicitante_correo || sc.usuario_correo || sc.correo || '',
-                  solicitante_documento: sc.solicitante_documento || '',
-                  solicitante_telefono: sc.solicitante_telefono || '',
-                  sede: sc.sede || sc.sede_destino || 'Medellín',
-                  sede_destino: sc.sede_destino || sc.sede || 'Medellín',
-                  proyecto_steam: sc.proyecto_steam || sc.proyecto_steam_id || sc.proyecto || 'Robótica',
-                  tipo: 'SUGERENCIA_COMPRA',
-                  tipo_solicitud: 'SUGERENCIA_COMPRA',
-                  tipoSolicitud: 'SUGERENCIA_COMPRA',
-                  categoria_destino: catDestinoSlug,
-                  categoria_nombre: catDestinoNombre,
-                  fecha_requerida: sc.fecha_requerida || sc.creado_en || today(),
-                  fecha_devolucion_estimada: sc.fecha_requerida || sc.creado_en || today(),
-                  motivo: sc.justificacion || 'Sugerencia de compra',
-                  justificacion: sc.justificacion || 'Sugerencia de compra',
-                  estado: sc.estado || 'PENDIENTE',
-                  prioridad: sc.prioridad || 'Media',
-                  ingresado_inventario: Boolean(sc.ingresado_inventario),
-                  item_inventario_id: sc.item_inventario_id || null,
-                  observaciones_admin: sc.observaciones_admin || null,
-                  observaciones_coordinador: sc.observaciones_coordinador || null,
-                  evaluado_por: sc.evaluado_por || null,
-                  fecha_evaluacion: sc.fecha_evaluacion || null,
-                  proveedor: sc.proveedor || '',
-                  numero_factura_orden: sc.numero_factura_orden || '',
-                  fecha_compra: sc.fecha_compra || null,
-                  valor_final_compra: Number(sc.valor_final_compra || sc.valor_total_compra) || 0,
-                  valor_estimado_compra: Number(sc.valor_estimado_compra) || (Number(sc.precio_estimado) * Number(sc.cantidad)) || 0,
-                  observaciones_compra: sc.observaciones_compra || '',
-                  creado_en: sc.creado_en,
-                  created_at: sc.creado_en,
-                  fecha_radicado: sc.creado_en ? String(sc.creado_en).slice(0, 10) : '',
-                  is_solicitud_compra: true,
-                  items: itemsList,
-                  items_solicitud: itemsList,
-                };
-              });
-            }
-          } catch (eComp) {
-            console.warn('Aviso consulta solicitudes_compra en GestionCompras:', eComp.message);
-          }
-
-          dataFinal = [...compList, ...invList].sort(
-            (a, b) => new Date(b.creado_en || 0) - new Date(a.creado_en || 0)
-          );
-        }
-      } catch (errSup) {
-        console.warn('Aviso consulta directa Supabase en GestionComprasView:', errSup.message);
-      }
-
-      if (dataFinal.length > 0) {
-        setSolicitudes(dataFinal);
-        syncLocal(dataFinal);
-      } else {
-        // Fallback a API o localStorage o DEMO
-        const apiData = await inventoryApi.getSolicitudesCompra();
-        if (Array.isArray(apiData) && apiData.length > 0) {
-          setSolicitudes(apiData);
-        } else {
-          const cached = localStorage.getItem('siga_solicitudes_compra');
-          if (cached) {
-            try {
-              setSolicitudes(JSON.parse(cached));
-            } catch {
-              setSolicitudes(SOLICITUDES_COMPRA_DEMO);
-            }
-          } else {
-            setSolicitudes(SOLICITUDES_COMPRA_DEMO);
-            localStorage.setItem('siga_solicitudes_compra', JSON.stringify(SOLICITUDES_COMPRA_DEMO));
-          }
-        }
-      }
+      const apiData = await inventoryApi.getSolicitudesCompra();
+      const mapped = (Array.isArray(apiData) ? apiData : []).map(mapCompraBackendRow);
+      setSolicitudes(mapped);
     } catch (err) {
-      console.warn('Fallback al cargar solicitudes de compra:', err.message);
-      setSolicitudes(SOLICITUDES_COMPRA_DEMO);
+      console.error('[GestionComprasView] Error al cargar solicitudes de compra:', err);
+      setSolicitudes([]);
+      if (typeof showError === 'function') {
+        showError('Error al cargar compras', err?.message || 'No se pudieron obtener las solicitudes desde el servidor.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  // Suscripción Realtime a cambios en solicitudes para sincronización inmediata
+  // Recarga por eventos de dominio y foco de ventana (sin lecturas directas de Supabase ni localStorage)
   useEffect(() => {
     cargarSolicitudes();
-
-    let canal = null;
-    (async () => {
-      try {
-        const { supabase } = await import('../services/supabase');
-        if (supabase) {
-          canal = supabase
-            .channel('cambios-compras-realtime')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_compra' }, () => {
-              cargarSolicitudes();
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_inventario' }, () => {
-              cargarSolicitudes();
-            })
-            .subscribe();
-        }
-      } catch (e) {
-        console.warn('Aviso suscripción Realtime en compras:', e);
-      }
-    })();
 
     const handleSolicitudCambio = () => cargarSolicitudes();
     window.addEventListener('siga:solicitud_creada', handleSolicitudCambio);
     window.addEventListener('siga:solicitud_resuelta', handleSolicitudCambio);
 
     return () => {
-      if (canal) {
-        import('../services/supabase')
-          .then(({ supabase }) => {
-            if (supabase) supabase.removeChannel(canal);
-          })
-          .catch(() => { });
-      }
       window.removeEventListener('siga:solicitud_creada', handleSolicitudCambio);
       window.removeEventListener('siga:solicitud_resuelta', handleSolicitudCambio);
     };
   }, []);
 
-  // Extraer UUID puro (36 caracteres) para evitar colisiones con radicados formateados
+  // Extraer UUID / ID puro para evitar colisiones con radicados formateados
   const getCleanUuid = (val) => {
     if (!val) return '';
     const str = String(val).trim();
@@ -827,77 +533,14 @@ export default function GestionComprasView({
     return match ? match[0] : str;
   };
 
-  // Persistir actualización en la tabla adecuada de Supabase (solicitudes_compra o solicitudes_inventario)
+  // Persistir evaluación o registro de compra vía backend Express autenticado
   const persistirCambioSolicitud = async (sol, patch) => {
-    const targetUuid = getCleanUuid(sol.id || sol.solicitud_id);
-    if (!targetUuid) {
-      throw new Error('Identificador único inválido para actualizar la solicitud en Supabase.');
+    const targetId = getCleanUuid(sol?.id || sol?.solicitud_id);
+    if (!targetId) {
+      throw new Error('Identificador único inválido para actualizar la solicitud de compra.');
     }
-
-    const { supabase } = await import('../services/supabase');
-    if (!supabase) {
-      throw new Error('No se pudo inicializar la conexión con Supabase.');
-    }
-
-    if (sol.is_solicitud_compra !== false) {
-      const { data, error } = await supabase
-        .from('solicitudes_compra')
-        .update(patch)
-        .eq('id', targetUuid)
-        .select();
-
-      if (error) {
-        console.error('[GestionCompras] Error persistencia solicitudes_compra:', error);
-        throw new Error(error.message || 'Error al persistir cambios en Supabase');
-      }
-
-      if (!data || data.length === 0) {
-        console.error('[GestionCompras] 0 filas afectadas en solicitudes_compra para id:', targetUuid);
-        throw new Error(`No se encontró el registro con ID ${targetUuid} en Supabase o no hubo cambios aplicados.`);
-      }
-
-      try {
-        await inventoryApi.updateSolicitudCompra(targetUuid, patch);
-      } catch (_) { }
-
-      return data[0];
-    } else {
-      const invPatch = {
-        estado: patch.estado,
-        observaciones_admin: patch.observaciones_coordinador || patch.observaciones_compra || null,
-      };
-      const { data, error } = await supabase
-        .from('solicitudes_inventario')
-        .update(invPatch)
-        .eq('id', targetUuid)
-        .select();
-
-      if (error) {
-        console.error('[GestionCompras] Error persistencia solicitudes_inventario:', error);
-        throw new Error(error.message || 'Error al persistir cambios en solicitudes_inventario');
-      }
-
-      if (!data || data.length === 0) {
-        console.error('[GestionCompras] 0 filas afectadas en solicitudes_inventario para id:', targetUuid);
-        throw new Error(`No se encontró el registro con ID ${targetUuid} en solicitudes_inventario.`);
-      }
-
-      try {
-        await inventoryApi.updateSolicitudCompra(targetUuid, patch);
-      } catch (_) { }
-
-      return data[0];
-    }
-  };
-
-  // Guardar en caché local ante cada cambio
-  const syncLocal = (nuevas) => {
-    setSolicitudes(nuevas);
-    try {
-      localStorage.setItem('siga_solicitudes_compra', JSON.stringify(nuevas));
-    } catch (e) {
-      console.warn('Error al guardar cache compras:', e);
-    }
+    const updatedRow = await inventoryApi.updateSolicitudCompra(targetId, patch);
+    return mapCompraBackendRow(updatedRow);
   };
 
   // Efecto resiliente para verificar y cargar proyectos asignados al Coordinador desde Supabase
@@ -1197,12 +840,11 @@ export default function GestionComprasView({
         items: itemsActualizados,
       };
 
-      // 1. Persistir estrictamente en Supabase primero (blindado con .select() y verificación de filas afectadas)
+      // 1. Persistir en PostgreSQL vía backend Express autenticado
       const filaActualizada = await persistirCambioSolicitud(solicitudAEvaluar, patch);
 
-      // 2. Solo tras confirmación de éxito en Supabase (data.length > 0) se actualiza el estado local
-      const actualizadas = solicitudes.map((s) => (s.id === solicitudAEvaluar.id ? { ...s, ...patch, ...filaActualizada } : s));
-      syncLocal(actualizadas);
+      // 2. Actualizar estado en memoria solo con confirmación del servidor (sin localStorage)
+      setSolicitudes((prev) => prev.map((s) => (s.id === solicitudAEvaluar.id ? { ...s, ...patch, ...filaActualizada } : s)));
 
       const tipoAuditoria = decisionFinal === 'Aprobada' || decisionFinal === 'Aprobada para Compra'
         ? 'Compra Aprobada'
@@ -1283,12 +925,11 @@ export default function GestionComprasView({
         observaciones_compra: compraNotas.trim(),
       };
 
-      // 1. Persistir estrictamente en Supabase primero (blindado con .select() y verificación de filas afectadas)
+      // 1. Persistir en PostgreSQL vía backend Express autenticado
       const filaActualizada = await persistirCambioSolicitud(solicitudAComprar, patch);
 
-      // 2. Solo tras confirmación de éxito en Supabase (data.length > 0) se actualiza el estado local
-      const actualizadas = solicitudes.map((s) => (s.id === solicitudAComprar.id ? { ...s, ...patch, ...filaActualizada } : s));
-      syncLocal(actualizadas);
+      // 2. Actualizar estado en memoria solo con confirmación del servidor (sin localStorage)
+      setSolicitudes((prev) => prev.map((s) => (s.id === solicitudAComprar.id ? { ...s, ...patch, ...filaActualizada } : s)));
 
       const rad = formatRadicado(solicitudAComprar.id, solicitudAComprar.radicado);
       const primerItem = getSolItems(solicitudAComprar)[0] || {};
@@ -1328,11 +969,16 @@ export default function GestionComprasView({
   // Acción rápida: Ingresar Ítems Comprados a la Bodega / Inventario Oficial
   const handleIngresarAInventario = async (sol) => {
     try {
-      const patch = { ingresado_inventario: true };
-      await persistirCambioSolicitud(sol, patch);
+      const targetId = getCleanUuid(sol?.id || sol?.solicitud_id);
+      if (!targetId) {
+        throw new Error('Identificador inválido para ingresar la compra al inventario.');
+      }
+      const resp = await inventoryApi.ingresarCompraInventario(targetId, { ingresado_inventario: true });
+      const filaActualizada = resp?.data ? mapCompraBackendRow(resp.data) : { ...sol, ingresado_inventario: true };
 
-      const actualizadas = solicitudes.map((s) => (s.id === sol.id ? { ...s, ingresado_inventario: true } : s));
-      syncLocal(actualizadas);
+      setSolicitudes((prev) =>
+        prev.map((s) => (s.id === sol.id ? { ...s, ...filaActualizada, ingresado_inventario: true } : s))
+      );
 
       const primerItem = getSolItems(sol)[0];
       const catSlug = getCategoriaSlug(primerItem?.categoria_destino || sol.categoria_destino || primerItem?.categoria_sugerida);

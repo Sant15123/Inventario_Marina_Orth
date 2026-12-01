@@ -93,90 +93,9 @@ export default function CoordinadorMisSolicitudesSection({
       setLoadingSolicitudes(true);
       let dataFinal = [];
 
-      try {
-        if (supabase) {
-          let invList = [];
-          let compList = [];
-
-          try {
-            const { data: invData, error: invErr } = await supabase
-              .from('solicitudes_inventario')
-              .select(`
-                *,
-                items_solicitud (
-                  id,
-                  tipo_item,
-                  cantidad,
-                  item_id,
-                  nombre_item,
-                  nombre_sugerido,
-                  categoria_sugerida,
-                  url_compra,
-                  precio_estimado,
-                  ingresado_inventario
-                )
-              `)
-              .order('creado_en', { ascending: false });
-
-            if (!invErr && Array.isArray(invData)) {
-              invList = invData.map((s) => ({
-                ...s,
-                items: s.items_solicitud || [],
-                tipo: s.tipo_solicitud || 'PRESTAMO_EQUIPO',
-                proyecto_steam: s.proyecto_steam || s.proyecto_steam_id || s.proyecto || '',
-              }));
-            }
-          } catch {
-            // Fallback handled below
-          }
-
-          try {
-            const { data: cData, error: cErr } = await supabase
-              .from('solicitudes_compra')
-              .select('*')
-              .order('creado_en', { ascending: false });
-
-            if (!cErr && Array.isArray(cData)) {
-              compList = cData.map((sc) => {
-                const itemsArr =
-                  Array.isArray(sc.items) && sc.items.length > 0
-                    ? sc.items
-                    : [
-                        {
-                          id: sc.id,
-                          nombre_item: sc.nombre_producto || 'Producto sugerido',
-                          nombre_sugerido: sc.nombre_producto || 'Producto sugerido',
-                          cantidad: Number(sc.cantidad || sc.cantidad_solicitada) || 1,
-                        },
-                      ];
-                return {
-                  ...sc,
-                  tipo: 'SUGERENCIA_COMPRA',
-                  tipo_solicitud: 'SUGERENCIA_COMPRA',
-                  motivo: sc.justificacion || 'Sugerencia de compra',
-                  items: itemsArr,
-                  items_solicitud: itemsArr,
-                  is_solicitud_compra: true,
-                };
-              });
-            }
-          } catch {
-            // Fallback handled below
-          }
-
-          dataFinal = [...invList, ...compList].sort(
-            (a, b) => new Date(b.creado_en || 0) - new Date(a.creado_en || 0)
-          );
-        }
-      } catch {
-        // Fallback to backend API
-      }
-
-      if (dataFinal.length === 0) {
-        const apiData = await inventoryApi.getSolicitudes();
-        if (Array.isArray(apiData)) {
-          dataFinal = apiData;
-        }
+      const apiData = await inventoryApi.getSolicitudes();
+      if (Array.isArray(apiData)) {
+        dataFinal = apiData;
       }
 
       const misSols = (Array.isArray(dataFinal) ? dataFinal : []).filter(matchesCurrentUser);

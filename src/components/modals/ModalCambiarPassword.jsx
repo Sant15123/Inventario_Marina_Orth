@@ -112,20 +112,6 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
       }
 
       if (responseOk) {
-        // Actualizar en localStorage si existe el usuario guardado
-        try {
-          const storedUsers = JSON.parse(localStorage.getItem('siga_usuarios') || '[]');
-          const updatedUsers = storedUsers.map((u) => {
-            if (u.id === currentUser?.id || u.documento === currentUser?.documento || u.email === currentUser?.email) {
-              return { ...u, password: nuevaPassword };
-            }
-            return u;
-          });
-          localStorage.setItem('siga_usuarios', JSON.stringify(updatedUsers));
-        } catch (e) {
-          console.warn('Error sincronizando localStorage:', e);
-        }
-
         // Éxito: cerrar modal, limpiar y notificar toast
         setPasswordActual('');
         setNuevaPassword('');

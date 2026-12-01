@@ -27,6 +27,20 @@ import inventoryApi from './services/inventoryApi';
 import { exportarLibroMaestroExcelFMO } from './services/excelExportService';
 
 function App() {
+  // Limpieza automática de cachés heredadas en localStorage (conservar solo sesión y preferencias UI)
+  useEffect(() => {
+    try {
+      [
+        'siga_solicitudes_compra',
+        'siga_solicitudes_inventario',
+        'siga_usuarios',
+        'siga_papeleria',
+        'siga_proyectos_steam',
+        'siga_mobiliario',
+      ].forEach((k) => localStorage.removeItem(k));
+    } catch (_) {}
+  }, []);
+
   // Observador y control estricto de inactividad de 2 horas e intercepción de sesión
   useSessionGuard();
 

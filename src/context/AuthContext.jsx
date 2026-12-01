@@ -370,38 +370,8 @@ const USUARIOS_INICIALES = [
 ];
 
 export function AuthProvider({ children }) {
-  // Lista de usuarios persistente en localStorage, sincronizada con USUARIOS_INICIALES
-  const [usuarios, setUsuarios] = useState(() => {
-    try {
-      const saved = localStorage.getItem('siga_usuarios');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const userMap = new Map();
-          parsed.forEach((u) => {
-            const key = (u.email || u.id || '').toLowerCase();
-            userMap.set(key, u);
-          });
-          USUARIOS_INICIALES.forEach((initUser) => {
-            const key = initUser.email.toLowerCase();
-            const existing = userMap.get(key);
-            if (!existing) {
-              userMap.set(key, initUser);
-            } else {
-              userMap.set(key, {
-                ...initUser,
-                ...existing,
-              });
-            }
-          });
-          return Array.from(userMap.values());
-        }
-      }
-    } catch (e) {
-      console.warn('Error al leer usuarios de localStorage:', e);
-    }
-    return USUARIOS_INICIALES;
-  });
+  // Lista de usuarios hidratada exclusivamente desde backend PostgreSQL / Supabase (sin localStorage)
+  const [usuarios, setUsuarios] = useState([]);
 
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState(() => {
     try {
@@ -488,44 +458,39 @@ export function AuthProvider({ children }) {
 
   const [authLoading, setAuthLoading] = useState(false);
 
-  // Sincronizar catálogo de usuarios en localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem('siga_usuarios', JSON.stringify(usuarios));
-    } catch (e) {
-      console.warn('Error al guardar usuarios en localStorage:', e);
-    }
-  }, [usuarios]);
-
-  // Recargar usuarios desde la API PostgreSQL / Supabase
+  // Recargar usuarios desde la API PostgreSQL / Supabase (sin almacenar catálogo en localStorage)
   const refetchUsuarios = useCallback(async () => {
     try {
       let rawData = null;
 
-      // 1. Consulta directa a Supabase sobre la tabla física oficial 'perfiles'
+      // 1. Consulta prioritaria al backend Express (/api/usuarios con pool PostgreSQL sin bloqueo RLS)
       try {
-        const { supabase } = await import('../services/supabase');
-        if (supabase) {
-          const { data: pData, error: pError } = await supabase
-            .from('perfiles')
-            .select('*')
-            .order('nombre_completo', { ascending: true });
-          if (!pError && Array.isArray(pData) && pData.length > 0) {
-            rawData = pData;
-          }
-        }
-      } catch (e) {
-        console.warn('Consulta directa a Supabase perfiles:', e.message);
-      }
-
-      // 2. Si no respondió Supabase, intentar backend API
-      if (!rawData) {
         const res = await fetch(`${API_BASE}/usuarios`);
         if (res.ok) {
           const json = await res.json();
           if (json?.success && Array.isArray(json?.data) && json.data.length > 0) {
             rawData = json.data;
           }
+        }
+      } catch (eApi) {
+        console.warn('Consulta a /api/usuarios no disponible, intentando Supabase:', eApi.message);
+      }
+
+      // 2. Respaldo a Supabase sobre tabla oficial 'perfiles' si Express no respondió
+      if (!rawData) {
+        try {
+          const { supabase } = await import('../services/supabase');
+          if (supabase) {
+            const { data: pData, error: pError } = await supabase
+              .from('perfiles')
+              .select('*')
+              .order('nombre_completo', { ascending: true });
+            if (!pError && Array.isArray(pData) && pData.length > 0) {
+              rawData = pData;
+            }
+          }
+        } catch (e) {
+          console.warn('Consulta directa a Supabase perfiles:', e.message);
         }
       }
 
@@ -566,19 +531,7 @@ export function AuthProvider({ children }) {
           proyectos_asignados: parseProyectosAsignados(u.proyectos_asignados),
         }));
 
-        setUsuarios((prev) => {
-          const map = new Map();
-          // Mantener usuarios locales/demo existentes
-          prev.forEach((usr) => map.set(String(usr.email || usr.documento || usr.id).toLowerCase(), usr));
-          // Actualizar o añadir desde Supabase/API
-          apiUsers.forEach((usr) => {
-            const key = String(usr.email || usr.documento || usr.id).toLowerCase();
-            const existing = map.get(key) || {};
-            map.set(key, { ...existing, ...usr });
-          });
-
-          return Array.from(map.values());
-        });
+        setUsuarios(apiUsers);
 
         // Sincronizar reactivamente telefono, avatar_url y proyectos_asignados del usuario en sesión activa
         setCurrentUser((curr) => {
@@ -1204,12 +1157,6 @@ export function AuthProvider({ children }) {
           return u;
         });
 
-        try {
-          localStorage.setItem('siga_usuarios', JSON.stringify(updated));
-        } catch (e) {
-          console.warn('Error guardando en localStorage:', e);
-        }
-
         return updated;
       });
 
@@ -1304,7 +1251,7 @@ export function AuthProvider({ children }) {
       setToken(newToken);
       setCurrentUser(updatedUser);
 
-      // 4. Actualizar lista de usuarios en memoria y localStorage
+      // 4. Actualizar lista de usuarios en memoria
       setUsuarios((prev) => {
         const updated = (prev || []).map((u) => {
           if (
@@ -1316,9 +1263,6 @@ export function AuthProvider({ children }) {
           }
           return u;
         });
-        try {
-          localStorage.setItem('siga_usuarios', JSON.stringify(updated));
-        } catch (_) {}
         return updated;
       });
 

@@ -32,18 +32,21 @@ export default function ResumenView({
   useEffect(() => {
     const fetchComprasCounts = async () => {
       try {
-        let list = await inventoryApi.getSolicitudesCompra();
-        if (!Array.isArray(list) || list.length === 0) {
-          const cached = localStorage.getItem('siga_solicitudes_compra');
-          if (cached) list = JSON.parse(cached);
-        }
+        const list = await inventoryApi.getSolicitudesCompra();
         if (Array.isArray(list)) {
           const currentMonth = new Date().getMonth();
           const currentYear = new Date().getFullYear();
-          const pendientes = list.filter((s) => s.estado === 'Pendiente' || s.estado === 'En Evaluación').length;
-          const aprobadas = list.filter((s) => s.estado === 'Aprobada').length;
+          const pendientes = list.filter((s) => {
+            const est = String(s.estado || '').trim().toUpperCase();
+            return est === 'PENDIENTE' || est === 'EN EVALUACIÓN' || est === 'EN EVALUACION' || est === 'EN_EVALUACION';
+          }).length;
+          const aprobadas = list.filter((s) => {
+            const est = String(s.estado || '').trim().toUpperCase();
+            return est === 'APROBADA' || est === 'APROBADO' || est === 'APROBADO_COMPRA' || est === 'APROBADA PARA COMPRA';
+          }).length;
           const compradasMes = list.filter((s) => {
-            if (s.estado !== 'Comprada') return false;
+            const est = String(s.estado || '').trim().toUpperCase();
+            if (est !== 'COMPRADA' && est !== 'COMPRADO') return false;
             const f = new Date(s.fecha_compra || s.creado_en || Date.now());
             return f.getMonth() === currentMonth && f.getFullYear() === currentYear;
           }).length;

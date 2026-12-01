@@ -760,15 +760,6 @@ export default function ModalSolicitudMaterial({
             items: itemsFinales,
             items_solicitud: itemsFinales,
           };
-
-          try {
-            const local = localStorage.getItem('siga_solicitudes_inventario');
-            const list = local ? JSON.parse(local) : [];
-            list.unshift(solicitudCreada);
-            localStorage.setItem('siga_solicitudes_inventario', JSON.stringify(list));
-          } catch (e) {
-            console.warn('Sync cache local error:', e);
-          }
         }
       } catch (errSupabase) {
         console.warn('Inserción directa a Supabase falló, recurriendo a inventoryApi:', errSupabase);
