@@ -702,6 +702,12 @@ app.post('/api/consumibles/entregas', async (req, res) => {
 
 // Helpers de autorización por rol para rutas de solicitudes (soporta JWT institucional Base64URL)
 const normalizeRole = (raw) => String(raw || '').toLowerCase().trim();
+const normalizeTextMatch = (raw) =>
+  String(raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
 
 const decodeCallerFromRequest = async (req) => {
   const authHeader = String(req.headers?.authorization || '');
@@ -719,26 +725,37 @@ const decodeCallerFromRequest = async (req) => {
       return { expired: true };
     }
     let resolvedRole = normalizeRole(payload.rol || payload.role);
-    // Verificar rol autoritativo en DB si existe id o email
-    if (payload.id || payload.email) {
+    let dbProfile = null;
+    // Verificar perfil autoritativo en DB si existe id, email o documento
+    if (payload.id || payload.email || payload.documento) {
       try {
         const dbRes = await pool.query(
-          `SELECT rol FROM perfiles WHERE id::text = $1 OR LOWER(email) = LOWER($2) LIMIT 1`,
-          [String(payload.id || ''), String(payload.email || '')]
+          `SELECT id, documento, nombre_completo, email, rol, proyectos_asignados
+           FROM perfiles
+           WHERE id::text = $1
+              OR LOWER(email) = LOWER($2)
+              OR (documento IS NOT NULL AND documento <> '' AND documento = $3)
+           LIMIT 1`,
+          [String(payload.id || ''), String(payload.email || ''), String(payload.documento || '')]
         );
-        if (dbRes.rows[0]?.rol) {
-          resolvedRole = normalizeRole(dbRes.rows[0].rol);
+        if (dbRes.rows[0]) {
+          dbProfile = dbRes.rows[0];
+          if (dbProfile.rol) {
+            resolvedRole = normalizeRole(dbProfile.rol);
+          }
         }
       } catch {
-        // Fallback al rol del token si perfiles no está disponible
+        // Fallback al perfil del token si perfiles no está disponible
       }
     }
     return {
-      id: payload.id || null,
-      documento: payload.documento || null,
-      nombre: payload.nombre || payload.nombre_completo || '',
-      email: payload.email || '',
+      id: payload.id || dbProfile?.id || null,
+      dbId: dbProfile?.id || null,
+      documento: payload.documento || dbProfile?.documento || null,
+      nombre: payload.nombre || payload.nombre_completo || dbProfile?.nombre_completo || '',
+      email: payload.email || dbProfile?.email || '',
       rol: resolvedRole || 'usuario',
+      proyectos_asignados: dbProfile?.proyectos_asignados ?? payload.proyectos_asignados ?? null,
     };
   } catch {
     return { invalid: true };
@@ -747,11 +764,23 @@ const decodeCallerFromRequest = async (req) => {
 
 const matchesCallerSolicitud = (sol, caller) => {
   if (!sol || !caller) return false;
-  const ids = [caller.id, caller.documento].filter(Boolean).map(String);
-  if (sol.usuario_id && ids.includes(String(sol.usuario_id))) return true;
-  const solNom = String(sol.usuario_nombre || '').toLowerCase().trim();
-  const calNom = String(caller.nombre || '').toLowerCase().trim();
-  return Boolean(solNom && calNom && (solNom.includes(calNom) || calNom.includes(solNom)));
+  const callerIds = [caller.id, caller.dbId, caller.documento]
+    .filter((v) => v !== null && v !== undefined && String(v).trim() !== '')
+    .map((v) => String(v).trim());
+
+  const solIds = [sol.usuario_id, sol.solicitante_id, sol.solicitante_documento]
+    .filter((v) => v !== null && v !== undefined && String(v).trim() !== '')
+    .map((v) => String(v).trim());
+
+  if (solIds.some((sid) => callerIds.includes(sid))) return true;
+
+  const calEmail = String(caller.email || '').toLowerCase().trim();
+  const solEmail = String(sol.solicitante_correo || sol.correo || sol.email || '').toLowerCase().trim();
+  if (calEmail && solEmail && calEmail === solEmail) return true;
+
+  const calNom = normalizeTextMatch(caller.nombre);
+  const solNoms = [sol.usuario_nombre, sol.solicitante_nombre].map(normalizeTextMatch).filter(Boolean);
+  return Boolean(calNom && solNoms.some((sn) => sn === calNom || sn.includes(calNom) || calNom.includes(sn)));
 };
 
 const ROLES_RADICACION_SOLICITUD = ['administrador', 'supervisor', 'operador', 'coordinador', 'usuario'];
@@ -812,64 +841,16 @@ app.get('/api/solicitudes', async (req, res) => {
       GROUP BY s.id
       ORDER BY s.creado_en DESC
     `);
-    // También consultar solicitudes_compra
+    // También consultar solicitudes_compra con esquema completo para evitar pérdida de campos
     let comprasRows = [];
     try {
+      await ensureComprasSchema();
       const compRes = await pool.query(`
-        SELECT 
-          id,
-          usuario_id,
-          usuario_nombre,
-          sede,
-          'SUGERENCIA_COMPRA' as tipo_solicitud,
-          'SUGERENCIA_COMPRA' as tipo,
-          justificacion as motivo,
-          justificacion,
-          fecha_requerida as fecha_devolucion_estimada,
-          fecha_requerida,
-          estado,
-          prioridad,
-          observaciones_admin,
-          ingresado_inventario,
-          item_inventario_id,
-          creado_en,
-          categoria_destino,
-          json_build_array(
-            json_build_object(
-              'id', id,
-              'solicitud_id', id,
-              'tipo_item', 'compra',
-              'item_id', item_inventario_id,
-              'nombre_item', nombre_producto,
-              'nombre_sugerido', nombre_producto,
-              'categoria_sugerida', categoria_destino,
-              'categoria_destino', categoria_destino,
-              'url_compra', url_compra,
-              'cantidad', cantidad,
-              'precio_estimado', precio_estimado,
-              'ingresado_inventario', ingresado_inventario
-            )
-          ) as items,
-          json_build_array(
-            json_build_object(
-              'id', id,
-              'solicitud_id', id,
-              'tipo_item', 'compra',
-              'item_id', item_inventario_id,
-              'nombre_item', nombre_producto,
-              'nombre_sugerido', nombre_producto,
-              'categoria_sugerida', categoria_destino,
-              'categoria_destino', categoria_destino,
-              'url_compra', url_compra,
-              'cantidad', cantidad,
-              'precio_estimado', precio_estimado,
-              'ingresado_inventario', ingresado_inventario
-            )
-          ) as items_solicitud
+        SELECT *
         FROM solicitudes_compra
-        ORDER BY creado_en DESC
+        ORDER BY COALESCE(creado_en, created_at, NOW()) DESC
       `);
-      comprasRows = compRes.rows || [];
+      comprasRows = (compRes.rows || []).map(formatSolicitudCompraRow);
     } catch (eC) {
       console.warn('Aviso consulta solicitudes_compra en backend:', eC.message);
     }

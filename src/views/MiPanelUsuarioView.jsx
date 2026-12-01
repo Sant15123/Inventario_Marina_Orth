@@ -59,26 +59,113 @@ const formatFechaCompacta = (d) => {
   return d;
 };
 
+const normalizeTextMatch = (val) =>
+  String(val || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+const formatRadicadoCorto = (id, radicado) => {
+  if (radicado && String(radicado).trim()) return String(radicado).trim().toUpperCase();
+  if (!id) return '';
+  const clean = String(id).replace(/^#|^SC-|^SOL-/i, '').replace(/-/g, '').trim();
+  return clean ? `SC-${clean.slice(0, 8).toUpperCase()}` : '';
+};
+
+const esCompraSolicitud = (solicitud) => {
+  if (!solicitud) return false;
+  const tipo = String(solicitud.tipo_solicitud || solicitud.tipo || solicitud.tipoSolicitud || '').toUpperCase().trim();
+  const items = (Array.isArray(solicitud.items_solicitud) && solicitud.items_solicitud.length > 0)
+    ? solicitud.items_solicitud
+    : (Array.isArray(solicitud.items) && solicitud.items.length > 0 ? solicitud.items : []);
+
+  return Boolean(
+    solicitud.is_solicitud_compra ||
+    tipo === 'SUGERENCIA_COMPRA' ||
+    tipo === 'COMPRA' ||
+    tipo.includes('COMPRA') ||
+    items.some((i) => i.categoria_sugerida || i.url_compra || i.nombre_sugerido || String(i.tipo_item || '').toLowerCase() === 'compra') ||
+    (solicitud.motivo && (
+      solicitud.motivo.toLowerCase().includes('compra') ||
+      solicitud.motivo.toLowerCase().includes('batería') ||
+      solicitud.motivo.toLowerCase().includes('bateria') ||
+      solicitud.motivo.toLowerCase().includes('lipo')
+    ))
+  );
+};
+
+const normalizeCompraParaPanel = (sc) => {
+  if (!sc) return null;
+  const rawItems = Array.isArray(sc.items_solicitud) && sc.items_solicitud.length > 0
+    ? sc.items_solicitud
+    : (Array.isArray(sc.items) && sc.items.length > 0 ? sc.items : null);
+
+  let itemsList = [];
+  if (rawItems) {
+    itemsList = rawItems.map((it, idx) => ({
+      ...it,
+      id: it.id || `${sc.id}-${idx}`,
+      tipo_item: 'compra',
+      nombre: it.nombre || it.nombre_sugerido || it.nombre_item || sc.nombre_producto || 'Producto sugerido',
+      nombre_item: it.nombre_item || it.nombre_sugerido || it.nombre || sc.nombre_producto || 'Producto sugerido',
+      nombre_sugerido: it.nombre_sugerido || it.nombre || it.nombre_item || sc.nombre_producto || 'Producto sugerido',
+      cantidad: Number(it.cantidad_solicitada ?? it.cantidad ?? sc.cantidad_solicitada ?? sc.cantidad) || 1,
+      cantidad_solicitada: Number(it.cantidad_solicitada ?? it.cantidad ?? sc.cantidad_solicitada ?? sc.cantidad) || 1,
+      categoria_sugerida: it.categoria_sugerida || it.categoria_destino || sc.categoria_destino || 'consumibles',
+      url_compra: it.url_compra || sc.url_compra || '',
+    }));
+  } else {
+    const cant = Number(sc.cantidad_solicitada ?? sc.cantidad) || 1;
+    itemsList = [{
+      id: sc.id,
+      solicitud_id: sc.id,
+      tipo_item: 'compra',
+      nombre: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+      nombre_item: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+      nombre_sugerido: sc.nombre_producto || sc.justificacion || 'Producto sugerido',
+      cantidad: cant,
+      cantidad_solicitada: cant,
+      categoria_sugerida: sc.categoria_destino || sc.categoria || 'consumibles',
+      url_compra: sc.url_compra || '',
+    }];
+  }
+
+  const fechaCreacion = sc.creado_en || sc.created_at || sc.fecha_radicado || '';
+  const fechaReq = sc.fecha_requerida || sc.fecha_devolucion_estimada || null;
+  const justif = sc.justificacion || sc.motivo || 'Sugerencia de compra institucional';
+
+  return {
+    ...sc,
+    id: sc.id,
+    radicado: formatRadicadoCorto(sc.id, sc.radicado),
+    is_solicitud_compra: true,
+    tipo: 'SUGERENCIA_COMPRA',
+    tipo_solicitud: 'SUGERENCIA_COMPRA',
+    sede: sc.sede || sc.sede_destino || 'Medellín',
+    proyecto_steam: sc.proyecto_steam || sc.proyecto_steam_id || sc.proyecto || '',
+    motivo: justif,
+    justificacion: justif,
+    observaciones_coordinador: sc.observaciones_coordinador || null,
+    observaciones_admin: sc.observaciones_admin || null,
+    fecha_requerida: fechaReq,
+    fecha_devolucion_estimada: fechaReq,
+    creado_en: fechaCreacion,
+    created_at: fechaCreacion,
+    fecha_radicado: fechaCreacion ? String(fechaCreacion).slice(0, 10) : '',
+    estado: sc.estado || 'Pendiente',
+    items: itemsList,
+    items_solicitud: itemsList,
+  };
+};
+
 const renderTipoSolicitud = (solicitud) => {
   const tipo = String(solicitud.tipo_solicitud || solicitud.tipo || solicitud.tipoSolicitud || '').toUpperCase();
   const items = (Array.isArray(solicitud.items_solicitud) && solicitud.items_solicitud.length > 0)
     ? solicitud.items_solicitud
     : (Array.isArray(solicitud.items) && solicitud.items.length > 0 ? solicitud.items : []);
 
-  // Detección exhaustiva de solicitud de compra: por tipo, por campos de ítems o por texto del motivo
-  const esCompra =
-    solicitud.is_solicitud_compra ||
-    tipo === 'SUGERENCIA_COMPRA' ||
-    tipo.includes('COMPRA') ||
-    items.some((i) => i.categoria_sugerida || i.url_compra || i.nombre_sugerido || i.tipo_item === 'compra') ||
-    (solicitud.motivo && (
-      solicitud.motivo.toLowerCase().includes('compra') ||
-      solicitud.motivo.toLowerCase().includes('batería') ||
-      solicitud.motivo.toLowerCase().includes('bateria') ||
-      solicitud.motivo.toLowerCase().includes('lipo')
-    ));
-
-  if (esCompra) {
+  if (esCompraSolicitud(solicitud)) {
     const rawCategories = [
       solicitud.categoria_destino,
       solicitud.categoria,
@@ -97,7 +184,6 @@ const renderTipoSolicitud = (solicitud) => {
 
     const textoCompleto = `${nombresItems} ${solicitud.motivo || ''} ${solicitud.justificacion || ''}`.toLowerCase();
 
-    // 1. Equipos de Electrónica
     const esElectronica =
       rawCategories.some((c) => c.includes('electron') || c.includes('electrónica')) ||
       (!rawCategories.some((c) => c.includes('papel')) && (
@@ -111,7 +197,6 @@ const renderTipoSolicitud = (solicitud) => {
         textoCompleto.includes('protoboard')
       ));
 
-    // 2. Papelería
     const esPapeleria = !esElectronica && (
       rawCategories.some((c) => c.includes('papel') || c.includes('papelería')) ||
       textoCompleto.includes('papel') ||
@@ -126,16 +211,8 @@ const renderTipoSolicitud = (solicitud) => {
       textoCompleto.includes('vinilo')
     );
 
-    if (esElectronica) {
-      return <ProgramBadgeIcon program="tecnologia" variant="badge" label="🛒 Compra: Electrónica" />;
-    }
-
-    if (esPapeleria) {
-      return <ProgramBadgeIcon program="teachlabs" variant="badge" label="🛒 Compra: Papelería" />;
-    }
-
-    // 3. Consumibles de Robótica (por defecto)
-    return <ProgramBadgeIcon program="robotica" variant="badge" label="🛒 Compra: Robótica / Cons." />;
+    const programBadge = esElectronica ? 'tecnologia' : (esPapeleria ? 'teachlabs' : 'robotica');
+    return <ProgramBadgeIcon program={programBadge} variant="badge" label="🛒 Sugerencia de Compra" />;
   }
 
   if (tipo.includes('CONSUMIBLE')) {
@@ -190,14 +267,17 @@ export default function MiPanelUsuarioView({
   const onRefreshRef = useRef(onRefresh);
   onRefreshRef.current = onRefresh;
 
-  const formatEstadoLabel = useCallback((estado) => {
+  const formatEstadoLabel = useCallback((estado, sol = null) => {
     const est = String(estado || 'PENDIENTE').toUpperCase().trim();
+    const isCompra = sol ? esCompraSolicitud(sol) : false;
     if (est === 'DEVUELTA' || est === 'DEVUELTO') return 'Devuelta';
-    if (est === 'COMPRADA' || est === 'COMPRADO') return 'Comprada';
-    if (est === 'APROBADA' || est === 'APROBADO' || est === 'DESPACHADA' || est === 'ENTREGADA') return 'Aprobada';
+    if (est === 'COMPRADA' || est === 'COMPRADO' || est === 'ENTREGADA' || est === 'ENTREGADO_DIRECTO') return 'Comprada';
+    if (est === 'APROBADA' || est === 'APROBADO' || est === 'APROBADA PARA COMPRA' || est === 'APROBADO_COMPRA' || est === 'DESPACHADA') {
+      return isCompra ? 'Aprobada (Compra)' : 'Aprobada';
+    }
     if (est === 'EN EVALUACION' || est === 'EN EVALUACIÓN' || est === 'EN_EVALUACION') return 'En Evaluación';
     if (est === 'RECHAZADA' || est === 'RECHAZADO') return 'Rechazada';
-    return 'Solicitada / Pendiente';
+    return isCompra ? 'En Evaluación' : 'Solicitada / Pendiente';
   }, []);
 
   const marcarFilaResaltada = useCallback((solId) => {
@@ -236,62 +316,98 @@ export default function MiPanelUsuarioView({
     setSolicitudesPage(1);
   }, [activeTab]);
 
-  // Cargar solicitudes del usuario (con soporte de recarga silenciosa en tiempo real)
+  // Cargar solicitudes del usuario en paralelo (/api/solicitudes + /api/solicitudes-compra) con soporte silencioso
   const fetchSolicitudes = useCallback(async ({ silent = false } = {}) => {
     try {
       if (!silent) {
         setSolicitudesLoading(true);
       }
-      let dataFinal = [];
 
-      try {
-        const apiData = await inventoryApi.getSolicitudes();
-        if (Array.isArray(apiData)) {
-          dataFinal = apiData;
-        }
-      } catch (errApi) {
-        console.warn('Aviso consulta /api/solicitudes en MiPanelUsuarioView:', errApi?.message);
+      const [resSolicitudes, resCompras] = await Promise.allSettled([
+        inventoryApi.getSolicitudes(),
+        inventoryApi.getSolicitudesCompra(),
+      ]);
+
+      const invList = resSolicitudes.status === 'fulfilled' && Array.isArray(resSolicitudes.value)
+        ? resSolicitudes.value
+        : [];
+      const compList = resCompras.status === 'fulfilled' && Array.isArray(resCompras.value)
+        ? resCompras.value
+        : [];
+
+      if (resSolicitudes.status === 'rejected') {
+        console.warn('Aviso consulta /api/solicitudes en MiPanelUsuarioView:', resSolicitudes.reason?.message);
+      }
+      if (resCompras.status === 'rejected') {
+        console.warn('Aviso consulta /api/solicitudes-compra en MiPanelUsuarioView:', resCompras.reason?.message);
       }
 
-      if (Array.isArray(dataFinal)) {
-        const userId = currentUser?.id || currentUser?.documento;
-        const nombreNorm = (currentUser?.nombre || '').toLowerCase().trim();
-        const misSols = dataFinal.filter((s) => {
-          if (userId && (s.usuario_id === userId || String(s.usuario_id) === String(userId))) return true;
-          const sNombre = (s.usuario_nombre || '').toLowerCase().trim();
-          return sNombre && nombreNorm && (sNombre.includes(nombreNorm) || nombreNorm.includes(sNombre));
+      // Unificar y deduplicar por ID priorizando los datos completos de /api/solicitudes-compra
+      const mergedMap = new Map();
+      invList.forEach((item) => {
+        if (!item || item.id === undefined || item.id === null) return;
+        const normalized = esCompraSolicitud(item) ? normalizeCompraParaPanel(item) : item;
+        mergedMap.set(String(item.id), normalized);
+      });
+      compList.forEach((sc) => {
+        if (!sc || sc.id === undefined || sc.id === null) return;
+        mergedMap.set(String(sc.id), normalizeCompraParaPanel(sc));
+      });
+
+      const combinedAll = Array.from(mergedMap.values());
+
+      const userIds = [currentUser?.id, currentUser?.documento]
+        .filter((v) => v !== null && v !== undefined && String(v).trim() !== '')
+        .map((v) => String(v).trim());
+      const userEmail = String(currentUser?.email || '').toLowerCase().trim();
+      const nombreNorm = normalizeTextMatch(currentUser?.nombre || currentUser?.nombre_completo);
+
+      const misSols = combinedAll
+        .filter((s) => {
+          const solIds = [s.usuario_id, s.solicitante_id, s.solicitante_documento]
+            .filter((v) => v !== null && v !== undefined && String(v).trim() !== '')
+            .map((v) => String(v).trim());
+          if (solIds.some((sid) => userIds.includes(sid))) return true;
+
+          const solEmail = String(s.solicitante_correo || s.correo || s.email || '').toLowerCase().trim();
+          if (userEmail && solEmail && userEmail === solEmail) return true;
+
+          const solNoms = [s.usuario_nombre, s.solicitante_nombre].map(normalizeTextMatch).filter(Boolean);
+          return Boolean(nombreNorm && solNoms.some((sn) => sn === nombreNorm || sn.includes(nombreNorm) || nombreNorm.includes(sn)));
+        })
+        .sort((a, b) => {
+          const tA = new Date(a.creado_en || a.created_at || a.fecha_radicado || 0).getTime();
+          const tB = new Date(b.creado_en || b.created_at || b.fecha_radicado || 0).getTime();
+          return (Number.isFinite(tB) ? tB : 0) - (Number.isFinite(tA) ? tA : 0);
         });
 
-        // Detectar cambios de estado respecto al snapshot previo para feedback visual y toast discreto
-        const nextEstados = new Map();
-        const cambiosDetectados = [];
-        misSols.forEach((sol) => {
-          const estUpper = String(sol.estado || 'PENDIENTE').toUpperCase().trim();
-          nextEstados.set(sol.id, estUpper);
-          if (hasLoadedSolicitudesRef.current) {
-            const prevEst = prevEstadosRef.current.get(sol.id);
-            if (prevEst && prevEst !== estUpper) {
-              cambiosDetectados.push({ id: sol.id, estado: sol.estado });
-            }
-          }
-        });
-        prevEstadosRef.current = nextEstados;
-        hasLoadedSolicitudesRef.current = true;
-
-        setSolicitudes(misSols);
-
-        if (cambiosDetectados.length > 0) {
-          cambiosDetectados.forEach((c) => marcarFilaResaltada(c.id));
-          const ultimo = cambiosDetectados[0];
-          const label = formatEstadoLabel(ultimo.estado);
-          if (typeof showInfo === 'function') {
-            showInfo('Estado actualizado', `Tu solicitud cambió a: ${label}`);
-          } else if (typeof showSuccess === 'function') {
-            showSuccess('Estado actualizado', `Tu solicitud cambió a: ${label}`);
+      // Detectar cambios de estado respecto al snapshot previo para feedback visual y toast discreto
+      const nextEstados = new Map();
+      const cambiosDetectados = [];
+      misSols.forEach((sol) => {
+        const estUpper = String(sol.estado || 'PENDIENTE').toUpperCase().trim();
+        nextEstados.set(sol.id, estUpper);
+        if (hasLoadedSolicitudesRef.current) {
+          const prevEst = prevEstadosRef.current.get(sol.id);
+          if (prevEst && prevEst !== estUpper) {
+            cambiosDetectados.push({ id: sol.id, estado: sol.estado, sol });
           }
         }
-      } else if (!silent) {
-        setSolicitudes([]);
+      });
+      prevEstadosRef.current = nextEstados;
+      hasLoadedSolicitudesRef.current = true;
+
+      setSolicitudes(misSols);
+
+      if (cambiosDetectados.length > 0) {
+        cambiosDetectados.forEach((c) => marcarFilaResaltada(c.id));
+        const ultimo = cambiosDetectados[0];
+        const label = formatEstadoLabel(ultimo.estado, ultimo.sol);
+        if (typeof showInfo === 'function') {
+          showInfo('Estado actualizado', `Tu solicitud cambió a: ${label}`);
+        } else if (typeof showSuccess === 'function') {
+          showSuccess('Estado actualizado', `Tu solicitud cambió a: ${label}`);
+        }
       }
     } catch (err) {
       console.warn('Aviso: no se pudieron cargar solicitudes desde API:', err.message);
@@ -1184,8 +1300,8 @@ export default function MiPanelUsuarioView({
           </div>
 
           <div
-            className="panel table-responsive"
-            style={{ minHeight: '340px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+            className="panel"
+            style={{ minHeight: '340px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', overflow: 'hidden', paddingBottom: 0 }}
           >
             {solicitudesLoading ? (
               <TableLoader
@@ -1195,7 +1311,7 @@ export default function MiPanelUsuarioView({
                 showSkeleton={false}
               />
             ) : solicitudes.length === 0 ? (
-              <div className="empty" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+              <div className="empty" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '32px 16px' }}>
                 <span>📋</span>
                 <p>Aún no has radicado solicitudes. Usa el botón '+ Nueva Solicitud' cuando necesites equipos o materiales para tus talleres.</p>
                 <button
@@ -1230,283 +1346,304 @@ export default function MiPanelUsuarioView({
                 </button>
               </div>
             ) : (
-              <table style={{ width: '100%', tableLayout: 'auto' }}>
-                <thead>
-                  <tr>
-                    <th style={{ width: '120px', minWidth: '110px' }}>Fecha Radicado</th>
-                    <th style={{ width: '210px', minWidth: '200px' }}>Tipo de Solicitud</th>
-                    <th style={{ minWidth: '200px' }}>Ítems Solicitados (Resumen)</th>
-                    <th style={{ width: '120px' }}>Sede</th>
-                    <th style={{ minWidth: '150px' }}>Motivo / Justificación</th>
-                    <th style={{ width: '140px', textAlign: 'center' }}>Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {solicitudes
-                    .slice((solicitudesPage - 1) * SOLICITUDES_PER_PAGE, solicitudesPage * SOLICITUDES_PER_PAGE)
-                    .map((sol) => {
-                      const estadoUpper = String(sol.estado || 'PENDIENTE').toUpperCase();
-                      const rawTipo = (sol.tipo_solicitud || sol.tipo || '').toUpperCase();
-                      const solItems = (Array.isArray(sol.items_solicitud) && sol.items_solicitud.length > 0)
-                        ? sol.items_solicitud
-                        : (Array.isArray(sol.items) ? sol.items : []);
-                      const esCompra =
-                        rawTipo === 'SUGERENCIA_COMPRA' ||
-                        rawTipo.includes('COMPRA') ||
-                        solItems.some((i) => i.categoria_sugerida || i.url_compra || i.nombre_sugerido || String(i.tipo_item || '').toLowerCase() === 'compra') ||
-                        (sol.motivo && (
-                          sol.motivo.toLowerCase().includes('compra') ||
-                          sol.motivo.toLowerCase().includes('batería') ||
-                          sol.motivo.toLowerCase().includes('bateria') ||
-                          sol.motivo.toLowerCase().includes('lipo')
-                        ));
-                      const esConsumible = !esCompra && rawTipo.includes('CONSUMIB');
-                      const esPrestamo = !esCompra && !esConsumible;
-                      const fechaRad = sol.creado_en || sol.fecha_radicado || sol.created_at || '';
+              <div className="table-responsive w-full overflow-x-auto" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                <table style={{ width: '100%', minWidth: '860px', tableLayout: 'auto' }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '125px', minWidth: '115px' }}>Fecha Radicado</th>
+                      <th style={{ width: '210px', minWidth: '195px' }}>Tipo de Solicitud</th>
+                      <th style={{ minWidth: '210px' }}>Ítems Solicitados (Resumen)</th>
+                      <th style={{ width: '120px', minWidth: '110px' }}>Sede</th>
+                      <th style={{ minWidth: '185px' }}>Motivo / Justificación</th>
+                      <th style={{ width: '165px', minWidth: '155px', textAlign: 'center', paddingRight: '14px' }}>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {solicitudes
+                      .slice((solicitudesPage - 1) * SOLICITUDES_PER_PAGE, solicitudesPage * SOLICITUDES_PER_PAGE)
+                      .map((sol) => {
+                        const estadoUpper = String(sol.estado || 'PENDIENTE').toUpperCase().trim();
+                        const rawTipo = (sol.tipo_solicitud || sol.tipo || '').toUpperCase();
+                        const esCompra = esCompraSolicitud(sol);
+                        const esConsumible = !esCompra && rawTipo.includes('CONSUMIB');
+                        const fechaRad = sol.creado_en || sol.fecha_radicado || sol.created_at || '';
+                        const radicadoCompra = esCompra ? formatRadicadoCorto(sol.id, sol.radicado) : '';
+                        const itemsMostrar = Array.isArray(sol.items_solicitud) && sol.items_solicitud.length > 0
+                          ? sol.items_solicitud
+                          : (Array.isArray(sol.items) ? sol.items : []);
+                        const obsCoordinador = sol.observaciones_coordinador || sol.observaciones_admin || '';
 
-                      return (
-                        <tr
-                          key={sol.id}
-                          className={highlightedSolIds.has(sol.id) ? 'solicitud-row-highlight bg-[#ABD037]/15 transition-colors duration-1000' : 'transition-colors duration-1000'}
-                          style={{ height: '52px' }}
-                        >
-                          <td className="mono-num" style={{ whiteSpace: 'nowrap', padding: '10px 12px' }}>
-                            {fmtDate(fechaRad)}
-                          </td>
-                          <td style={{ padding: '10px 12px', width: '210px', minWidth: '200px', maxWidth: '220px', overflow: 'hidden' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px', maxWidth: '100%', overflow: 'hidden' }}>
-                              {renderTipoSolicitud(sol)}
-                              {(() => {
-                                const rawProy = sol.proyecto_steam || sol.proyecto_steam_id || sol.proyecto;
-                                const nomProy = normalizeProyectoNombre(rawProy);
-                                if (!nomProy) return null;
-                                return (
-                                  <span
-                                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100/90 dark:bg-slate-800 text-[#013a52] dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 shadow-2xs max-w-full overflow-hidden"
-                                    title={`Proyecto STEAM vinculado: ${nomProy}`}
-                                    style={{
-                                      maxWidth: '190px',
-                                      boxSizing: 'border-box',
-                                      fontFamily: "'Poppins', sans-serif",
-                                    }}
-                                  >
-                                    <span style={{ color: '#abd037', fontWeight: 800, fontSize: '13px', lineHeight: 1, flexShrink: 0 }}>•</span>
+                        return (
+                          <tr
+                            key={sol.id}
+                            className={highlightedSolIds.has(sol.id) ? 'solicitud-row-highlight bg-[#ABD037]/15 transition-colors duration-1000' : 'transition-colors duration-1000'}
+                            style={{ height: '52px' }}
+                          >
+                            <td className="mono-num" style={{ whiteSpace: 'nowrap', padding: '10px 12px', verticalAlign: 'middle' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                <span>{fmtDate(fechaRad)}</span>
+                                {radicadoCompra && (
+                                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-dim, #64748b)' }}>
+                                    {radicadoCompra}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td style={{ padding: '10px 12px', width: '210px', minWidth: '195px', maxWidth: '220px', overflow: 'hidden' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px', maxWidth: '100%', overflow: 'hidden' }}>
+                                {renderTipoSolicitud(sol)}
+                                {(() => {
+                                  const rawProy = sol.proyecto_steam || sol.proyecto_steam_id || sol.proyecto;
+                                  const nomProy = normalizeProyectoNombre(rawProy);
+                                  if (!nomProy) return null;
+                                  return (
                                     <span
-                                      className="truncate block flex-1 min-w-0"
+                                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100/90 dark:bg-slate-800 text-[#013a52] dark:text-slate-200 border border-slate-200/90 dark:border-slate-700 shadow-2xs max-w-full overflow-hidden"
+                                      title={`Proyecto STEAM vinculado: ${nomProy}`}
                                       style={{
-                                        display: 'block',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                        whiteSpace: 'nowrap',
-                                        minWidth: 0,
-                                        maxWidth: '160px',
+                                        maxWidth: '190px',
+                                        boxSizing: 'border-box',
+                                        fontFamily: "'Poppins', sans-serif",
                                       }}
                                     >
-                                      {nomProy}
-                                    </span>
-                                  </span>
-                                );
-                              })()}
-                            </div>
-                          </td>
-                          <td style={{ padding: '10px 12px' }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                              {Array.isArray(sol.items) && sol.items.length > 0 ? (
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                  {sol.items.map((it, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11.5px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-sm"
-                                    >
-                                      <span style={{ color: 'var(--text, #f8fafc)' }}>{it.nombre_sugerido || it.nombre_item || it.nombre}</span>
-                                      <strong style={{ color: '#84CC16', fontWeight: 800 }}>x{it.cantidad}</strong>
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span style={{ color: 'var(--text-dim, #94a3b8)', fontSize: '12px' }}>Sin ítems detallados</span>
-                              )}
-                              {(() => {
-                                const fDev = sol.fecha_devolucion_estimada || sol.fecha_devolucion_esperada || sol.fecha_devolucion || sol.fecha_retorno || sol.fecha_limite;
-                                if (esCompra) {
-                                  if (!fDev) return null;
-                                  return (
-                                    <span style={{ fontSize: '11px', color: '#16a34a', fontWeight: 600 }}>
-                                      Requerido para: <strong className="mono-num" style={{ color: '#15803d', fontWeight: 800 }}>{formatearFechaSegura(sol.fecha_requerida || fDev)}</strong>
+                                      <span style={{ color: '#abd037', fontWeight: 800, fontSize: '13px', lineHeight: 1, flexShrink: 0 }}>•</span>
+                                      <span
+                                        className="truncate block flex-1 min-w-0"
+                                        style={{
+                                          display: 'block',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis',
+                                          whiteSpace: 'nowrap',
+                                          minWidth: 0,
+                                          maxWidth: '160px',
+                                        }}
+                                      >
+                                        {nomProy}
+                                      </span>
                                     </span>
                                   );
+                                })()}
+                              </div>
+                            </td>
+                            <td style={{ padding: '10px 12px' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                {itemsMostrar.length > 0 ? (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                                    {itemsMostrar.map((it, idx) => (
+                                      <span
+                                        key={idx}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11.5px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-sm"
+                                      >
+                                        <span style={{ color: 'var(--text, #f8fafc)' }}>{it.nombre_sugerido || it.nombre_item || it.nombre || sol.nombre_producto || 'Producto'}</span>
+                                        <strong style={{ color: '#84CC16', fontWeight: 800 }}>x{it.cantidad ?? it.cantidad_solicitada ?? sol.cantidad ?? 1}</strong>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span style={{ color: 'var(--text-dim, #94a3b8)', fontSize: '12px' }}>Sin ítems detallados</span>
+                                )}
+                                {(() => {
+                                  const fDev = sol.fecha_requerida || sol.fecha_devolucion_estimada || sol.fecha_devolucion_esperada || sol.fecha_devolucion || sol.fecha_retorno || sol.fecha_limite;
+                                  if (esCompra) {
+                                    const fechaReqFormatted = fDev ? formatearFechaSegura(fDev) : '';
+                                    return (
+                                      <span style={{ fontSize: '11px', color: 'var(--text-dim, #64748b)', fontWeight: 600 }}>
+                                        Fecha requerida:{' '}
+                                        {fechaReqFormatted ? (
+                                          <strong className="mono-num" style={{ color: '#16a34a', fontWeight: 800 }}>{fechaReqFormatted}</strong>
+                                        ) : (
+                                          <span style={{ fontStyle: 'italic' }}>Por definir</span>
+                                        )}
+                                      </span>
+                                    );
+                                  }
+                                  if (esConsumible) return null;
+                                  const fechaFormateada = fDev ? formatearFechaSegura(fDev) : '';
+                                  return (
+                                    <span style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)' }}>
+                                      Retorno pactado:{' '}
+                                      {fechaFormateada ? (
+                                        <strong className="mono-num" style={{ color: 'var(--text, #f8fafc)' }}>{fechaFormateada}</strong>
+                                      ) : (
+                                        <span style={{ color: 'var(--text-dim, #94a3b8)', fontStyle: 'italic' }}>Sin fecha pactada</span>
+                                      )}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                            </td>
+                            <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                              <span className="sede-badge municipal" style={{ padding: '2px 8px', fontSize: '11px' }}>
+                                {sol.sede || 'Medellín'}
+                              </span>
+                            </td>
+                            <td className="wrap" title={sol.justificacion || sol.motivo} style={{ padding: '10px 12px', fontSize: '12.5px', color: 'var(--text, #f8fafc)' }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                                <div style={{ maxHeight: '42px', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text, #f8fafc)' }}>
+                                  {sol.justificacion || sol.motivo || '—'}
+                                </div>
+                                {esCompra && obsCoordinador && (
+                                  <div
+                                    style={{
+                                      fontSize: '11px',
+                                      color: estadoUpper.includes('RECHAZ') ? '#dc2626' : '#0284c7',
+                                      fontWeight: 600,
+                                      lineHeight: 1.3,
+                                    }}
+                                    title={`Observaciones de evaluación: ${obsCoordinador}`}
+                                  >
+                                    Obs.: {obsCoordinador}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                            <td style={{ padding: '10px 14px 10px 10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                              {(() => {
+                                const est = estadoUpper;
+                                const obsCoord = sol.observaciones_coordinador || sol.observaciones_admin || sol.motivo_rechazo || '';
+
+                                // 1. COMPRADA
+                                if (est === 'COMPRADA' || est === 'COMPRADO' || est === 'ENTREGADA' || est === 'ENTREGADO_DIRECTO') {
+                                  return (
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                      <span
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-400 dark:bg-cyan-950/40 dark:text-cyan-300"
+                                        title="Adquisición efectuada por la Fundación. Ítems en proceso de entrega o ingreso a inventario."
+                                      >
+                                        <CheckCircle2 size={13} className="text-cyan-600 dark:text-cyan-400" />
+                                        <span>Comprada</span>
+                                      </span>
+                                      <span style={{ fontSize: '10.5px', color: '#0284c7', fontWeight: 600 }}>
+                                        {sol.ingresado_inventario ? 'En inventario FMO' : 'En camino / Bodega'}
+                                      </span>
+                                    </div>
+                                  );
                                 }
-                                if (esConsumible) return null;
-                                const fechaFormateada = fDev ? formatearFechaSegura(fDev) : '';
+
+                                // 2. APROBADA (COMPRA) / APROBADA
+                                if (est === 'APROBADA' || est === 'APROBADO' || est === 'APROBADA PARA COMPRA' || est === 'APROBADO_COMPRA' || est === 'DESPACHADA') {
+                                  return (
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                      <span
+                                        className="badge-estado-aprobado"
+                                        title={esCompra ? 'Aprobada por la Coordinación STEAM para adquisición.' : 'Solicitud aprobada'}
+                                      >
+                                        <CheckCircle2 size={13} />
+                                        <span>{esCompra ? 'Aprobada (Compra)' : 'Aprobada'}</span>
+                                      </span>
+                                      {obsCoord && (
+                                        <span
+                                          style={{
+                                            fontSize: '10.5px',
+                                            color: 'var(--text-dim, #6d6e71)',
+                                            maxWidth: '150px',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                            whiteSpace: 'nowrap',
+                                          }}
+                                          title={`Observación Coordinador: ${obsCoord}`}
+                                        >
+                                          Coord: {obsCoord}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                }
+
+                                // 3. EN EVALUACIÓN (también para Pendiente en compras)
+                                if (est === 'EN EVALUACION' || est === 'EN EVALUACIÓN' || est === 'EN_EVALUACION' || (esCompra && (est === 'PENDIENTE' || est === 'PENDIENTES'))) {
+                                  return (
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                      <span
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
+                                        title="En revisión técnica por el Coordinador STEAM y cruce con bodega."
+                                      >
+                                        <Hourglass size={13} className="text-purple-600 dark:text-purple-400" />
+                                        <span>En Evaluación</span>
+                                      </span>
+                                      <span style={{ fontSize: '10.5px', color: '#7b2cbf', fontWeight: 600 }}>
+                                        Revisión técnica
+                                      </span>
+                                    </div>
+                                  );
+                                }
+
+                                // 4. RECHAZADA
+                                if (est === 'RECHAZADO' || est === 'RECHAZADA') {
+                                  const textoRechazo =
+                                    obsCoord ||
+                                    sol.nota_rechazo ||
+                                    sol.justificacion_rechazo ||
+                                    '';
+                                  return (
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                      <span
+                                        className="badge-estado-rechazado"
+                                        style={{ cursor: textoRechazo ? 'pointer' : 'default' }}
+                                        onClick={() => {
+                                          if (textoRechazo) setModalMotivoRechazo({ solicitud: sol, motivo: textoRechazo });
+                                        }}
+                                        title={textoRechazo ? `Motivo: ${textoRechazo} (Click para leer completo)` : 'Solicitud no autorizada por Coordinación'}
+                                      >
+                                        <XCircle size={13} />
+                                        <span>Rechazada</span>
+                                        {textoRechazo && <Info size={11} style={{ marginLeft: '2px', opacity: 0.9 }} />}
+                                      </span>
+                                      {textoRechazo ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => setModalMotivoRechazo({ solicitud: sol, motivo: textoRechazo })}
+                                          style={{
+                                            background: 'none',
+                                            border: 'none',
+                                            padding: '1px 4px',
+                                            color: '#ef4444',
+                                            fontSize: '11px',
+                                            fontWeight: 600,
+                                            maxWidth: '150px',
+                                            overflow: 'hidden',
+                                            textOverflow: 'ellipsis',
+                                            whiteSpace: 'nowrap',
+                                            cursor: 'pointer',
+                                            textDecoration: 'underline dotted',
+                                            lineHeight: 1.2,
+                                          }}
+                                          title={`Motivo: ${textoRechazo} (Click para ver completo)`}
+                                        >
+                                          Motivo: {textoRechazo}
+                                        </button>
+                                      ) : (
+                                        <span style={{ fontSize: '10.5px', color: 'var(--text-dim, #94a3b8)', fontStyle: 'italic' }}>
+                                          Sin motivo registrado
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                }
+
+                                // 5. SOLICITADA / PENDIENTE (Préstamos / Consumibles)
                                 return (
-                                  <span style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)' }}>
-                                    Retorno pactado:{' '}
-                                    {fechaFormateada ? (
-                                      <strong className="mono-num" style={{ color: 'var(--text, #f8fafc)' }}>{fechaFormateada}</strong>
-                                    ) : (
-                                      <span style={{ color: 'var(--text-dim, #94a3b8)', fontStyle: 'italic' }}>Sin fecha pactada</span>
-                                    )}
-                                  </span>
+                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                    <span
+                                      className="badge-estado-pendiente"
+                                      title="Solicitud radicada, pendiente de revisión por el Coordinador."
+                                    >
+                                      <Hourglass size={13} />
+                                      <span>Solicitada</span>
+                                    </span>
+                                    <span style={{ fontSize: '10.5px', color: '#b45309', fontWeight: 600 }}>
+                                      Pendiente Coord.
+                                    </span>
+                                  </div>
                                 );
                               })()}
-                            </div>
-                          </td>
-                          <td style={{ padding: '10px 12px' }}>
-                            <span className="sede-badge municipal" style={{ padding: '2px 8px', fontSize: '11px' }}>
-                              {sol.sede || 'Medellín'}
-                            </span>
-                          </td>
-                          <td className="wrap" title={sol.motivo} style={{ padding: '10px 12px', fontSize: '12.5px', color: 'var(--text, #f8fafc)' }}>
-                            <div style={{ maxHeight: '42px', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text, #f8fafc)' }}>
-                              {sol.motivo || '—'}
-                            </div>
-                          </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                            {(() => {
-                              const est = estadoUpper;
-                              const obsCoord = sol.observaciones_coordinador || sol.observaciones_admin || sol.motivo_rechazo || '';
-
-                              // 1. COMPRADA (Etapa 4 final)
-                              if (est === 'COMPRADA' || est === 'COMPRADO') {
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                                    <span
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-100 text-cyan-900 border border-cyan-400 dark:bg-cyan-950/40 dark:text-cyan-300"
-                                      title="Adquisición efectuada por la Fundación. Ítems en proceso de entrega o ingreso a inventario."
-                                    >
-                                      <CheckCircle2 size={13} className="text-cyan-600 dark:text-cyan-400" />
-                                      <span>Comprada</span>
-                                    </span>
-                                    <span style={{ fontSize: '10.5px', color: '#0284c7', fontWeight: 600 }}>
-                                      En camino / Bodega
-                                    </span>
-                                  </div>
-                                );
-                              }
-
-                              // 2. APROBADA PARA COMPRA (Etapa 3)
-                              if (est === 'APROBADA' || est === 'APROBADO') {
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                                    <span
-                                      className="badge-estado-aprobado"
-                                      title="Aprobada por la Coordinación STEAM para adquisición."
-                                    >
-                                      <CheckCircle2 size={13} />
-                                      <span>Aprobada para Compra</span>
-                                    </span>
-                                    {obsCoord && (
-                                      <span
-                                        style={{
-                                          fontSize: '10.5px',
-                                          color: 'var(--text-dim, #6d6e71)',
-                                          maxWidth: '160px',
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                          whiteSpace: 'nowrap',
-                                        }}
-                                        title={`Observación Coordinador: ${obsCoord}`}
-                                      >
-                                        Coord: {obsCoord}
-                                      </span>
-                                    )}
-                                  </div>
-                                );
-                              }
-
-                              // 3. EN EVALUACIÓN (Etapa 2)
-                              if (est === 'EN EVALUACION' || est === 'EN EVALUACIÓN') {
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                                    <span
-                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
-                                      title="En revisión técnica por el Coordinador STEAM y cruce con bodega."
-                                    >
-                                      <Hourglass size={13} className="text-purple-600 dark:text-purple-400" />
-                                      <span>En Evaluación</span>
-                                    </span>
-                                    <span style={{ fontSize: '10.5px', color: '#7b2cbf', fontWeight: 600 }}>
-                                      Revisión técnica
-                                    </span>
-                                  </div>
-                                );
-                              }
-
-                              // 4. RECHAZADA
-                              if (est === 'RECHAZADO' || est === 'RECHAZADA') {
-                                const textoRechazo =
-                                  obsCoord ||
-                                  sol.nota_rechazo ||
-                                  sol.justificacion_rechazo ||
-                                  '';
-                                return (
-                                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                                    <span
-                                      className="badge-estado-rechazado"
-                                      style={{ cursor: textoRechazo ? 'pointer' : 'default' }}
-                                      onClick={() => {
-                                        if (textoRechazo) setModalMotivoRechazo({ solicitud: sol, motivo: textoRechazo });
-                                      }}
-                                      title={textoRechazo ? `Motivo: ${textoRechazo} (Click para leer completo)` : 'Solicitud no autorizada por Coordinación'}
-                                    >
-                                      <XCircle size={13} />
-                                      <span>Rechazada</span>
-                                      {textoRechazo && <Info size={11} style={{ marginLeft: '2px', opacity: 0.9 }} />}
-                                    </span>
-                                    {textoRechazo ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => setModalMotivoRechazo({ solicitud: sol, motivo: textoRechazo })}
-                                        style={{
-                                          background: 'none',
-                                          border: 'none',
-                                          padding: '1px 4px',
-                                          color: '#ef4444',
-                                          fontSize: '11px',
-                                          fontWeight: 600,
-                                          maxWidth: '150px',
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                          whiteSpace: 'nowrap',
-                                          cursor: 'pointer',
-                                          textDecoration: 'underline dotted',
-                                          lineHeight: 1.2,
-                                        }}
-                                        title={`Motivo: ${textoRechazo} (Click para ver completo)`}
-                                      >
-                                        Motivo: {textoRechazo}
-                                      </button>
-                                    ) : (
-                                      <span style={{ fontSize: '10.5px', color: 'var(--text-dim, #94a3b8)', fontStyle: 'italic' }}>
-                                        Sin motivo registrado
-                                      </span>
-                                    )}
-                                  </div>
-                                );
-                              }
-
-                              // 5. SOLICITADA / PENDIENTE (Etapa 1 por defecto)
-                              return (
-                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                                  <span
-                                    className="badge-estado-pendiente"
-                                    title="Solicitud radicada, pendiente de revisión por el Coordinador."
-                                  >
-                                    <Hourglass size={13} />
-                                    <span>Solicitada</span>
-                                  </span>
-                                  <span style={{ fontSize: '10.5px', color: '#b45309', fontWeight: 600 }}>
-                                    Pendiente Coord.
-                                  </span>
-                                </div>
-                              );
-                            })()}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
             )}
 
             {/* Paginación de 5 en 5 */}
@@ -1651,9 +1788,13 @@ export default function MiPanelUsuarioView({
           sedes={sedesList}
           proyectos={proyectosList}
           onSolicitudCreated={(nuevaSol) => {
-            setSolicitudes((prev) => [nuevaSol, ...prev]);
+            if (nuevaSol) {
+              const normalized = esCompraSolicitud(nuevaSol) ? normalizeCompraParaPanel(nuevaSol) : nuevaSol;
+              setSolicitudes((prev) => [normalized, ...prev.filter((s) => String(s.id) !== String(normalized.id))]);
+            }
             setActiveTab('solicitudes');
             setSolicitudesPage(1);
+            fetchSolicitudes({ silent: true });
           }}
           showSuccess={showSuccess}
           showError={showError}
