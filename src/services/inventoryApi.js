@@ -844,14 +844,49 @@ export const inventoryApi = {
   },
 
   // 2.2 Mobiliario y Enseres Institucionales
-  getMobiliario: async () => {
+  getMobiliario: async (options = {}) => {
     try {
-      const json = await request('/mobiliario');
-      return extraerArreglo(json);
+      const json = await request('/mobiliario', options);
+      const list = extraerArreglo(json);
+      if (Array.isArray(list)) return list;
     } catch (err) {
-      console.warn('Fallback al consultar /mobiliario:', err.message);
-      return [];
+      if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
+      console.warn('Aviso al consultar /mobiliario en Express, intentando Supabase:', err.message);
     }
+    try {
+      const { supabase } = await import('./supabase');
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('mobiliario')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) return data;
+      }
+    } catch (_) {}
+    return [];
+  },
+
+  // 2.2b Papelería Institucional
+  getPapeleria: async (options = {}) => {
+    try {
+      const json = await request('/papeleria', options);
+      const list = extraerArreglo(json);
+      if (Array.isArray(list)) return list;
+    } catch (err) {
+      if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
+      console.warn('Aviso al consultar /papeleria en Express, intentando Supabase:', err.message);
+    }
+    try {
+      const { supabase } = await import('./supabase');
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('papeleria')
+          .select('*')
+          .order('id', { ascending: true });
+        if (!error && Array.isArray(data)) return data;
+      }
+    } catch (_) {}
+    return [];
   },
 
   getSiguientePlacaMobiliario: async () => {
@@ -875,6 +910,16 @@ export const inventoryApi = {
 
   // 2.3 Equipos de Electrónica & Instrumentación Reutilizables (SIGA-FMO)
   getEquiposElectronica: async (options = {}) => {
+    try {
+      const json = await request('/equipos-electronica', options);
+      const list = extraerArreglo(json);
+      if (Array.isArray(list) && list.length > 0) {
+        return list;
+      }
+    } catch (err) {
+      if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
+    }
+
     try {
       const { supabase } = await import('./supabase');
       if (supabase) {
@@ -904,6 +949,12 @@ export const inventoryApi = {
   },
 
   getSiguientePlacaElectronica: async () => {
+    try {
+      const json = await request('/equipos-electronica/siguiente-placa');
+      const d = json?.data !== undefined ? json.data : json;
+      if (d?.placa) return d;
+    } catch (_) {}
+
     let maxNum = 0;
     try {
       const { supabase } = await import('./supabase');

@@ -354,6 +354,121 @@ app.put('/api/consumibles/:id', async (req, res) => {
   }
 });
 
+// Helpers dinámicos de introspección de columnas reales en PostgreSQL (evita errores por columnas opcionales)
+const tableColumnsCache = new Map();
+const getTableColumnSet = async (clientOrPool, tableName) => {
+  if (tableColumnsCache.has(tableName)) {
+    return tableColumnsCache.get(tableName);
+  }
+  const res = await clientOrPool.query(
+    `SELECT column_name
+     FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = $1`,
+    [tableName]
+  );
+  const colSet = new Set((res.rows || []).map((r) => r.column_name));
+  if (colSet.size > 0) {
+    tableColumnsCache.set(tableName, colSet);
+  }
+  return colSet;
+};
+
+const insertDynamicRow = async (clientOrPool, tableName, fieldMap) => {
+  const colSet = await getTableColumnSet(clientOrPool, tableName);
+  if (colSet.size === 0) {
+    throw new Error(`La tabla "${tableName}" no existe o no es accesible en PostgreSQL.`);
+  }
+  const cols = [];
+  const vals = [];
+  const placeholders = [];
+  let idx = 1;
+  for (const [col, val] of Object.entries(fieldMap || {})) {
+    if (val === undefined) continue;
+    if (!colSet.has(col)) continue;
+    cols.push(`"${col}"`);
+    vals.push(val);
+    placeholders.push(`$${idx++}`);
+  }
+  if (cols.length === 0) {
+    throw new Error(`No hay columnas válidas para insertar en "${tableName}".`);
+  }
+  const q = `INSERT INTO "${tableName}" (${cols.join(', ')}) VALUES (${placeholders.join(', ')}) RETURNING *`;
+  const res = await clientOrPool.query(q, vals);
+  return res.rows[0] || null;
+};
+
+// 4.3 Endpoints de lectura y consecutivos para Electrónica, Papelería y Mobiliario
+app.get('/api/equipos-electronica', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM equipos_electronica ORDER BY COALESCE(created_at, NOW()) DESC');
+    res.json({ success: true, data: result.rows });
+  } catch (err) {
+    console.error('Error al listar equipos_electronica:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al obtener equipos de electrónica' });
+  }
+});
+
+app.get('/api/equipos-electronica/siguiente-placa', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT placa FROM equipos_electronica');
+    let maxNum = 0;
+    for (const row of result.rows || []) {
+      const m = String(row.placa || '').match(/ELE-FMO-(\d+)/i);
+      if (m && m[1]) {
+        const n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    const nextNum = maxNum + 1;
+    res.json({ success: true, data: { placa: `ELE-FMO-${String(nextNum).padStart(3, '0')}`, numero: nextNum } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/papeleria', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM papeleria ORDER BY id ASC');
+    res.json({ success: true, data: result.rows });
+  } catch (err) {
+    console.error('Error al listar papeleria:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al obtener papelería' });
+  }
+});
+
+app.get('/api/mobiliario', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM mobiliario ORDER BY COALESCE(created_at, NOW()) DESC');
+    res.json({ success: true, data: result.rows });
+  } catch (err) {
+    console.error('Error al listar mobiliario:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al obtener mobiliario' });
+  }
+});
+
+app.get('/api/mobiliario/siguiente-placa', async (req, res) => {
+  try {
+    const colSet = await getTableColumnSet(pool, 'mobiliario');
+    const selectCols = ['placa', 'codigo', 'id_referencia'].filter((c) => colSet.has(c));
+    let maxNum = 0;
+    if (selectCols.length > 0) {
+      const result = await pool.query(`SELECT ${selectCols.join(', ')} FROM mobiliario`);
+      for (const row of result.rows || []) {
+        const raw = row.placa || row.codigo || row.id_referencia || '';
+        const m = String(raw).match(/MOB[-_]?(\d+)/i);
+        if (m && m[1]) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      }
+    }
+    const nextNum = maxNum + 1;
+    res.json({ success: true, data: { placa: `MOB-${String(nextNum).padStart(4, '0')}`, numero: nextNum } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // GET /api/prestamos - Lista historial de préstamos
 app.get('/api/prestamos', async (req, res) => {
   try {
@@ -1797,7 +1912,7 @@ const handleUpdateSolicitudCompra = async (req, res) => {
 app.patch('/api/solicitudes-compra/:id', handleUpdateSolicitudCompra);
 app.put('/api/solicitudes-compra/:id', handleUpdateSolicitudCompra);
 
-// 14.4 POST /api/solicitudes-compra/:id/ingresar-inventario - Marcar ingresada e insertar opcionalmente en inventario
+// 14.4 POST /api/solicitudes-compra/:id/ingresar-inventario - Ingreso atómico a la tabla real de inventario + historial + confirmación
 app.post('/api/solicitudes-compra/:id/ingresar-inventario', async (req, res) => {
   const caller = await decodeCallerFromRequest(req);
   if (!caller || caller.expired || caller.invalid) {
@@ -1812,80 +1927,359 @@ app.post('/api/solicitudes-compra/:id/ingresar-inventario', async (req, res) => 
   const uuidMatch = rawId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
   const targetId = uuidMatch ? uuidMatch[0] : rawId;
 
+  const TABLAS_PERMITIDAS = new Set(['activos', 'equipos_electronica', 'consumibles', 'papeleria', 'mobiliario']);
+  const body = req.body || {};
+  const tablaDestino = String(body.tabla_destino || '').trim().toLowerCase();
+
+  if (!TABLAS_PERMITIDAS.has(tablaDestino)) {
+    return res.status(400).json({
+      success: false,
+      error: `Tabla de destino inválida "${tablaDestino || 'vacía'}". Debe ser: activos, equipos_electronica, consumibles, papeleria o mobiliario.`,
+    });
+  }
+
+  const modoConsumible = String(body.modo_consumible || 'nuevo').trim().toLowerCase();
+  const existingItemId = body.existing_item_id ? String(body.existing_item_id).trim() : null;
+  const reg = (body.registro && typeof body.registro === 'object') ? body.registro : {};
+  const itemIndex = Number.isInteger(Number(body.item_index)) ? Number(body.item_index) : 0;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { sku, nombre, tabla_destino = 'consumibles', cantidad = 1, sede = 'Medellín', stock_minimo = 5, ubicacion_estante = 'Recepción', item_inventario_id = null } = req.body || {};
 
-    let itemInsertado = null;
-    if (sku && nombre) {
-      const cantNum = parseInt(cantidad, 10) || 1;
-      const minNum = parseInt(stock_minimo, 10) || 5;
-      if (tabla_destino === 'consumibles') {
-        const insRes = await client.query(
-          `INSERT INTO consumibles (
-            id, material, categoria, disponible, minimo, ubicacion, ubicacion_estante,
-            estado, condicion, observaciones, area, tipo_inventario
-          )
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-          RETURNING *`,
-          [
-            sku,
-            nombre,
-            req.body.categoria || 'Robótica y Consumibles',
-            cantNum,
-            minNum,
-            sede,
-            ubicacion_estante || 'Recepción / Bodega',
-            'Disponible',
-            'Nuevo',
-            `Ingreso desde Gestión de Compras (${targetId})`,
-            'Tecnología y STEAM',
-            'consumible',
-          ]
-        );
-        itemInsertado = insRes.rows[0];
-      } else if (tabla_destino === 'papeleria') {
-        const insRes = await client.query(
-          `INSERT INTO papeleria (
-            id, material, descripcion, disponible, minimo, sede, ubicacion_estante,
-            condicion, estado, observaciones, responsable
-          )
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-          RETURNING *`,
-          [
-            sku,
-            nombre,
-            `Ingreso desde Gestión de Compras (${targetId})`,
-            cantNum,
-            minNum,
-            sede,
-            ubicacion_estante || 'Recepción / Bodega',
-            'Nuevo',
-            'Disponible',
-            `Ingreso desde Gestión de Compras (${targetId})`,
-            'Bodega Central',
-          ]
-        );
-        itemInsertado = insRes.rows[0];
-      }
-    }
-
-    const invIdFinal = sku || item_inventario_id || null;
-    const updRes = await client.query(
-      `UPDATE solicitudes_compra
-       SET ingresado_inventario = true,
-           item_inventario_id = COALESCE($1, item_inventario_id),
-           updated_at = NOW()
-       WHERE id::text = $2
-       RETURNING *`,
-      [invIdFinal, targetId]
+    const scCheck = await client.query(
+      `SELECT * FROM solicitudes_compra WHERE id::text = $1 LIMIT 1`,
+      [targetId]
     );
-
-    if (updRes.rows.length === 0) {
+    if (scCheck.rows.length === 0) {
       await client.query('ROLLBACK');
       return res.status(404).json({ success: false, error: `No se encontró la solicitud de compra con ID ${targetId}.` });
     }
+    const solicitudRow = scCheck.rows[0];
+    const radicadoRef =
+      solicitudRow.radicado ||
+      `SC-${String(solicitudRow.id).replace(/^#|^SC-|^SOL-/i, '').replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+    const facturaRef = solicitudRow.numero_factura_orden || reg.numero_factura_orden || 'N/A';
+    const proveedorRef = reg.proveedor || solicitudRow.proveedor || '';
+    const proyectoRef = reg.area_asignada || reg.area || solicitudRow.proyecto_steam || solicitudRow.proyecto_steam_id || 'Robótica';
+    const sedeFinal = reg.sede || reg.ubicacion || body.sede || solicitudRow.sede_destino || solicitudRow.sede || 'Medellín';
+    const callerNombre = caller.nombre
+      ? `${caller.nombre} (${caller.rol || 'Administrador'})`
+      : 'Administrador FMO';
+
+    let itemInsertado = null;
+    let savedCodeRef = null;
+    let cantMovimiento = 1;
+    let nombreMovimiento = '';
+
+    if (tablaDestino === 'activos') {
+      const placa = String(reg.placa || body.sku || '').trim().toUpperCase();
+      const nombre = String(reg.nombre || body.nombre || '').trim();
+      const serial = String(reg.serial || '').trim();
+      if (!placa || !nombre) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, error: 'La placa y el nombre del activo tecnológico son obligatorios.' });
+      }
+      cantMovimiento = Math.max(1, parseInt(reg.cantidad ?? body.cantidad ?? 1, 10) || 1);
+      nombreMovimiento = nombre;
+      savedCodeRef = placa;
+
+      itemInsertado = await insertDynamicRow(client, 'activos', {
+        placa,
+        nombre,
+        categoria: reg.categoria || 'Equipos de Cómputo',
+        marca: reg.marca ? String(reg.marca).trim() : (reg.categoria || 'Tecnología'),
+        modelo: reg.modelo ? String(reg.modelo).trim() : 'Estándar',
+        serial: serial || null,
+        cantidad: cantMovimiento,
+        condicion: reg.condicion || 'Excelente / Nuevo',
+        estado: reg.estado || 'Disponible',
+        area_asignada: proyectoRef,
+        area: proyectoRef,
+        sede: sedeFinal,
+        ubicacion: reg.ubicacion || sedeFinal,
+        ubicacion_estante: reg.ubicacion_estante ? String(reg.ubicacion_estante).trim() : (reg.ubicacion ? String(reg.ubicacion).trim() : 'Bodega Central'),
+        responsable: reg.responsable || 'Bodega Central',
+        custodio: reg.custodio || (reg.responsable && reg.responsable !== 'Bodega Central' ? reg.responsable : null),
+        fecha_compra: reg.fecha_adquisicion || reg.fecha_compra || solicitudRow.fecha_compra || null,
+        fecha_adquisicion: reg.fecha_adquisicion || reg.fecha_compra || solicitudRow.fecha_compra || null,
+        valor_compra: reg.valor_estimado !== '' && reg.valor_estimado !== undefined ? Number(reg.valor_estimado) : (Number(solicitudRow.valor_final_compra) || null),
+        valor_estimado: reg.valor_estimado !== '' && reg.valor_estimado !== undefined ? Number(reg.valor_estimado) : null,
+        observaciones: reg.observaciones || `Ingreso desde Compra ${radicadoRef} | Proveedor: ${proveedorRef || 'N/A'} | Factura: ${facturaRef}`,
+        descripcion: reg.observaciones || `Ingreso desde Compra ${radicadoRef}`,
+        en_contabilidad: Boolean(reg.en_contabilidad),
+      });
+    } else if (tablaDestino === 'equipos_electronica') {
+      const placa = String(reg.placa || body.sku || '').trim().toUpperCase();
+      const nombre = String(reg.nombre || body.nombre || '').trim();
+      if (!placa || !nombre) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, error: 'La placa (ELE-FMO-XXX) y el nombre del equipo de electrónica son obligatorios.' });
+      }
+      cantMovimiento = Math.max(1, parseInt(reg.cantidad ?? body.cantidad ?? 1, 10) || 1);
+      nombreMovimiento = nombre;
+      savedCodeRef = placa;
+
+      itemInsertado = await insertDynamicRow(client, 'equipos_electronica', {
+        placa,
+        nombre,
+        subcategoria: reg.subcategoria || 'Instrumentación',
+        marca: reg.marca ? String(reg.marca).trim() : '',
+        modelo: reg.modelo ? String(reg.modelo).trim() : '',
+        serial: reg.serial ? String(reg.serial).trim() : '',
+        cantidad: cantMovimiento,
+        condicion: reg.condicion || 'Excelente / Nuevo',
+        estado: reg.estado || 'Disponible',
+        area_asignada: proyectoRef,
+        sede: sedeFinal,
+        ubicacion: reg.ubicacion || 'Laboratorio de Robótica',
+        responsable: reg.responsable ? String(reg.responsable).trim() : 'Bodega Central',
+        fecha_adquisicion: reg.fecha_adquisicion || solicitudRow.fecha_compra || new Date().toISOString().slice(0, 10),
+        valor_estimado: reg.valor_estimado !== '' && reg.valor_estimado !== undefined ? (Number(reg.valor_estimado) || 0) : (Number(solicitudRow.valor_final_compra) || 0),
+        observaciones: reg.observaciones || `Ingreso desde Compra ${radicadoRef} | Proveedor: ${proveedorRef || 'N/A'} | Factura: ${facturaRef}`,
+      });
+    } else if (tablaDestino === 'consumibles' || tablaDestino === 'papeleria') {
+      const cantNum = Math.max(1, parseInt(reg.disponible ?? reg.cantidad ?? body.cantidad ?? 1, 10) || 1);
+      cantMovimiento = cantNum;
+
+      if (modoConsumible === 'sumar' && existingItemId) {
+        const colSet = await getTableColumnSet(client, tablaDestino);
+        const setParts = ['disponible = COALESCE(disponible, 0) + $1'];
+        const updVals = [cantNum];
+        let pIdx = 2;
+
+        if (colSet.has('observaciones')) {
+          const notaSuma = `Ingreso compra ${radicadoRef} (+${cantNum} uds) | Prov: ${proveedorRef || 'N/A'} | Fact: ${facturaRef}`;
+          setParts.push(`observaciones = CASE WHEN COALESCE(observaciones, '') = '' THEN $${pIdx} ELSE observaciones || ' | ' || $${pIdx} END`);
+          updVals.push(notaSuma);
+          pIdx += 1;
+        }
+        if (colSet.has('updated_at')) {
+          setParts.push('updated_at = NOW()');
+        }
+        updVals.push(existingItemId);
+
+        const sumRes = await client.query(
+          `UPDATE "${tablaDestino}"
+           SET ${setParts.join(', ')}
+           WHERE id::text = $${pIdx}
+           RETURNING *`,
+          updVals
+        );
+        if (sumRes.rows.length === 0) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({
+            success: false,
+            error: `No se encontró el ítem "${existingItemId}" en ${tablaDestino} para sumar stock.`,
+          });
+        }
+        itemInsertado = sumRes.rows[0];
+        savedCodeRef = itemInsertado.id || existingItemId;
+        nombreMovimiento = itemInsertado.material || itemInsertado.nombre || existingItemId;
+      } else {
+        const skuNuevo = String(reg.id || body.sku || '').trim();
+        const materialNombre = String(reg.material || reg.nombre || body.nombre || '').trim();
+        if (!skuNuevo || !materialNombre) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            success: false,
+            error: `El código (${tablaDestino === 'papeleria' ? 'PapeXXXX' : 'RobXXXX'}) y el nombre del material son obligatorios.`,
+          });
+        }
+        const minNum = Number(reg.minimo ?? body.stock_minimo ?? (tablaDestino === 'papeleria' ? 3 : 5));
+        savedCodeRef = skuNuevo;
+        nombreMovimiento = materialNombre;
+
+        if (tablaDestino === 'consumibles') {
+          itemInsertado = await insertDynamicRow(client, 'consumibles', {
+            id: skuNuevo,
+            material: materialNombre,
+            categoria: reg.categoria || 'Componentes Electrónicos',
+            disponible: cantNum,
+            minimo: Number.isFinite(minNum) ? minNum : 5,
+            ubicacion: sedeFinal,
+            sede: sedeFinal,
+            ubicacion_estante: reg.ubicacion_estante || body.ubicacion_estante || 'Recepción / Bodega',
+            descripcion: reg.descripcion || null,
+            caracteristicas: reg.caracteristicas || null,
+            estado: reg.estado || 'Bueno',
+            condicion: reg.condicion || 'Nuevo',
+            valor_compra: reg.valor_compra !== '' && reg.valor_compra !== undefined ? Number(reg.valor_compra) : (Number(solicitudRow.valor_final_compra) || null),
+            fecha_compra: reg.fecha_compra || solicitudRow.fecha_compra || null,
+            garantia: reg.fecha_vencimiento_garantia || null,
+            fecha_vencimiento_garantia: reg.fecha_vencimiento_garantia || null,
+            observaciones: reg.observaciones || `Ingreso desde Compra ${radicadoRef} | Proveedor: ${proveedorRef || 'N/A'} | Factura: ${facturaRef}`,
+            area: reg.area || proyectoRef,
+            area_asignada: reg.area_asignada || reg.area || proyectoRef,
+            tipo_inventario: 'consumible',
+            subtipo: 'robotica',
+          });
+        } else {
+          itemInsertado = await insertDynamicRow(client, 'papeleria', {
+            id: skuNuevo,
+            material: materialNombre,
+            categoria: 'Papelería',
+            descripcion: reg.descripcion || `Ingreso desde Compra ${radicadoRef}`,
+            caracteristicas: reg.caracteristicas || null,
+            disponible: cantNum,
+            minimo: Number.isFinite(minNum) ? minNum : 3,
+            sede: sedeFinal,
+            ubicacion: sedeFinal,
+            ubicacion_estante: reg.ubicacion_estante || body.ubicacion_estante || 'Recepción / Bodega',
+            condicion: reg.condicion || 'Nuevos',
+            estado: reg.estado || 'Bueno',
+            valor_compra: reg.valor_compra !== '' && reg.valor_compra !== undefined ? Number(reg.valor_compra) : (Number(solicitudRow.valor_final_compra) || null),
+            fecha_compra: reg.fecha_compra || solicitudRow.fecha_compra || null,
+            area: reg.area || 'TeachLabs',
+            area_asignada: reg.area_asignada || reg.area || 'TeachLabs',
+            observaciones: reg.observaciones || `Ingreso desde Compra ${radicadoRef} | Proveedor: ${proveedorRef || 'N/A'} | Factura: ${facturaRef}`,
+            responsable: reg.responsable || 'Bodega Central',
+            subtipo: 'papeleria',
+          });
+        }
+      }
+    } else if (tablaDestino === 'mobiliario') {
+      const codigoMob = String(reg.codigo || reg.placa || body.sku || '').trim().toUpperCase();
+      const nombreMob = String(reg.nombre || body.nombre || '').trim();
+      if (!codigoMob || !nombreMob) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, error: 'El código (MOB-XXXX) y el nombre del mobiliario son obligatorios.' });
+      }
+      cantMovimiento = Math.max(1, parseInt(reg.disponible ?? reg.cantidad ?? body.cantidad ?? 1, 10) || 1);
+      nombreMovimiento = nombreMob;
+      savedCodeRef = codigoMob;
+
+      const subcatMob = reg.subcategoria || reg.categoria || 'Mesas y Escritorios';
+      const descMob = [
+        subcatMob,
+        reg.material ? `Material: ${reg.material}` : '',
+        reg.dimensiones ? `Dim: ${reg.dimensiones}` : '',
+        reg.color ? `Color: ${reg.color}` : '',
+        reg.observaciones ? `Notas: ${reg.observaciones}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ');
+
+      itemInsertado = await insertDynamicRow(client, 'mobiliario', {
+        codigo: codigoMob,
+        placa: codigoMob,
+        id_referencia: codigoMob,
+        nombre: nombreMob,
+        elemento: nombreMob,
+        categoria: 'Mobiliario',
+        subcategoria: subcatMob,
+        sede: sedeFinal,
+        ubicacion: sedeFinal,
+        ubicacion_fisica: sedeFinal,
+        ubicacion_especifica: reg.ubicacion ? String(reg.ubicacion).trim() : 'Área General',
+        ubicacion_estante: reg.ubicacion ? String(reg.ubicacion).trim() : 'Área General',
+        espacio: reg.ubicacion ? String(reg.ubicacion).trim() : 'Área General',
+        espacio_asignado: reg.ubicacion ? String(reg.ubicacion).trim() : sedeFinal,
+        material: reg.material || 'Madera / MDF',
+        material_fabricacion: reg.material || 'Madera / MDF',
+        color: reg.color ? String(reg.color).trim() : '',
+        dimensiones: reg.dimensiones ? String(reg.dimensiones).trim() : '',
+        cantidad: cantMovimiento,
+        disponible: cantMovimiento,
+        stock: cantMovimiento,
+        condicion_fisica: reg.condicion_fisica || 'Bueno',
+        condicion: reg.condicion_fisica || 'Bueno',
+        estado_conservacion: reg.condicion_fisica || 'Bueno',
+        estado: reg.condicion_fisica || 'Bueno',
+        estado_operativo: reg.estado_operativo || 'Disponible',
+        responsable: reg.responsable ? String(reg.responsable).trim() : 'Bodega Central',
+        custodio: reg.responsable ? String(reg.responsable).trim() : 'Bodega Central',
+        fecha_adquisicion: reg.fecha_adquisicion || solicitudRow.fecha_compra || new Date().toISOString().slice(0, 10),
+        proveedor: proveedorRef,
+        proveedor_origen: proveedorRef,
+        origen: proveedorRef,
+        observaciones: reg.observaciones || `Ingreso desde Compra ${radicadoRef} | Factura: ${facturaRef}`,
+        descripcion: descMob,
+        en_contabilidad: Boolean(reg.en_contabilidad),
+      });
+    }
+
+    if (!itemInsertado) {
+      throw new Error(`No se confirmó el guardado del artículo en la tabla "${tablaDestino}".`);
+    }
+
+    // Registrar movimiento oficial de entrada en historial_movimientos vinculando radicado y factura
+    let movimientoInsertado = null;
+    try {
+      const seccionEtiqueta =
+        tablaDestino === 'activos'
+          ? 'Activos Tecnológicos'
+          : tablaDestino === 'equipos_electronica'
+          ? 'Equipos de Electrónica'
+          : tablaDestino === 'consumibles'
+          ? 'Consumibles de Robótica'
+          : tablaDestino === 'papeleria'
+          ? 'Papelería'
+          : 'Mobiliario y Enseres';
+      const detalleMovimiento = `Ingreso desde Compra ${radicadoRef} a ${seccionEtiqueta} (${savedCodeRef}).${modoConsumible === 'sumar' ? ' Stock sumado a ítem existente.' : ''} Proveedor: ${proveedorRef || 'N/A'}. Factura/Orden: ${facturaRef}. Proyecto: ${proyectoRef}.`;
+      movimientoInsertado = await insertDynamicRow(client, 'historial_movimientos', {
+        tipo: 'Ingreso desde Compra',
+        elemento: `${nombreMovimiento} (${savedCodeRef})`,
+        elemento_nombre: nombreMovimiento,
+        id_referencia: radicadoRef,
+        placa_o_id: savedCodeRef,
+        codigo: savedCodeRef,
+        cantidad: cantMovimiento,
+        responsable: callerNombre,
+        documento_responsable: caller.documento || null,
+        sede: sedeFinal,
+        motivo: detalleMovimiento,
+        detalles: detalleMovimiento,
+        fecha: new Date().toISOString(),
+      });
+    } catch (histErr) {
+      console.warn('Aviso al registrar movimiento en historial_movimientos:', histErr.message);
+    }
+
+    // Actualizar el arreglo JSONB de ítems en solicitudes_compra y marcar ingresado_inventario SOLO si todo terminó OK
+    let currentItems = [];
+    if (Array.isArray(solicitudRow.items)) {
+      currentItems = solicitudRow.items;
+    } else if (typeof solicitudRow.items === 'string') {
+      try {
+        const parsed = JSON.parse(solicitudRow.items);
+        if (Array.isArray(parsed)) currentItems = parsed;
+      } catch (_) {}
+    }
+
+    let allItemsCompleted = body.mark_completed !== false;
+    if (currentItems.length > 0 && itemIndex >= 0 && itemIndex < currentItems.length) {
+      currentItems = currentItems.map((it, idx) =>
+        idx === itemIndex
+          ? {
+              ...it,
+              ingresado_inventario: true,
+              item_inventario_id: savedCodeRef,
+              tabla_destino: tablaDestino,
+            }
+          : it
+      );
+      if (body.mark_completed === undefined) {
+        allItemsCompleted = currentItems.every((it) => Boolean(it.ingresado_inventario));
+      }
+    }
+
+    const invIdFinal = savedCodeRef || body.item_inventario_id || null;
+    const updRes = await client.query(
+      `UPDATE solicitudes_compra
+       SET ingresado_inventario = CASE WHEN $1 THEN true ELSE ingresado_inventario END,
+           item_inventario_id = COALESCE($2, item_inventario_id),
+           items = CASE WHEN $3::jsonb IS NOT NULL THEN $3::jsonb ELSE items END,
+           updated_at = NOW()
+       WHERE id::text = $4
+       RETURNING *`,
+      [
+        Boolean(allItemsCompleted),
+        invIdFinal,
+        currentItems.length > 0 ? JSON.stringify(currentItems) : null,
+        targetId,
+      ]
+    );
 
     await client.query('COMMIT');
     const formattedUpdated = formatSolicitudCompraRow(updRes.rows[0]);
@@ -1898,10 +2292,19 @@ app.post('/api/solicitudes-compra/:id/ingresar-inventario', async (req, res) => 
       success: true,
       data: formattedUpdated,
       item: itemInsertado,
+      tabla_destino: tablaDestino,
+      codigo_asignado: savedCodeRef,
+      movimiento: movimientoInsertado,
     });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error al ingresar solicitud de compra a inventario:', err);
+    if (err.code === '23505') {
+      return res.status(400).json({
+        success: false,
+        error: `Ya existe un registro en "${tablaDestino}" con ese código, placa o serial (${err.detail || 'clave duplicada'}). Por favor usa otro código o suma el stock al ítem existente.`,
+      });
+    }
     res.status(500).json({ success: false, error: err.message || 'Error al ingresar compra al inventario' });
   } finally {
     client.release();

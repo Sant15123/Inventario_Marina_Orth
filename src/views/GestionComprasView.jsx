@@ -38,6 +38,7 @@ import { useProyectos } from '../hooks/useProyectos';
 import { normalizeProyectoNombre } from '../constants/proyectos';
 import { getProveedoresRecomendados } from '../services/proveedoresService';
 import ModalProveedoresRecomendados from '../components/modals/ModalProveedoresRecomendados';
+import ModalIngresarCompraInventario from '../components/modals/ModalIngresarCompraInventario';
 import { registrarAuditoria } from '../services/historyAuditService';
 import { exportarGestionComprasExcel } from '../services/comprasExcelExportService';
 import {
@@ -289,7 +290,9 @@ export const getEstadoBadgeConfig = (rawEstado) => {
 
 export default function GestionComprasView({
   itemsInventario = [],
+  sedes = [],
   onNavigate,
+  onRefreshInventory,
   initialTab = 'todas',
   initialSolicitudId = null,
 }) {
@@ -368,6 +371,10 @@ export default function GestionComprasView({
   // Modal Directorio de Proveedores Recomendados
   const [modalProveedoresOpen, setModalProveedoresOpen] = useState(false);
   const [proveedoresCount, setProveedoresCount] = useState(0);
+
+  // Modal Guiado de 2 Pasos para Ingresar Compra al Inventario
+  const [modalIngresoOpen, setModalIngresoOpen] = useState(false);
+  const [solicitudAIngresar, setSolicitudAIngresar] = useState(null);
 
   // Cargar conteo de proveedores recomendados y suscribirse a actualizaciones
   useEffect(() => {
@@ -1040,53 +1047,28 @@ export default function GestionComprasView({
     }
   };
 
-  // Acción rápida: Ingresar Ítems Comprados a la Bodega / Inventario Oficial
-  const handleIngresarAInventario = async (sol) => {
-    try {
-      const targetId = getCleanUuid(sol?.id || sol?.solicitud_id);
-      if (!targetId) {
-        throw new Error('Identificador inválido para ingresar la compra al inventario.');
-      }
-      const resp = await inventoryApi.ingresarCompraInventario(targetId, { ingresado_inventario: true });
-      const filaActualizada = resp?.data ? mapCompraBackendRow(resp.data) : { ...sol, ingresado_inventario: true };
+  // Abrir modal guiado de 2 pasos para ingresar ítems comprados al inventario oficial
+  const handleIngresarAInventario = (sol) => {
+    if (!sol) return;
+    setSolicitudAIngresar(sol);
+    setModalIngresoOpen(true);
+  };
 
+  // Callback ejecutado únicamente cuando el backend confirma la inserción/actualización real en PostgreSQL
+  const handleCompraIngresadaConfirmada = async ({ solicitudActualizada }) => {
+    if (solicitudActualizada) {
+      const mapped = mapCompraBackendRow(solicitudActualizada);
       setSolicitudes((prev) =>
-        prev.map((s) => (s.id === sol.id ? { ...s, ...filaActualizada, ingresado_inventario: true } : s))
+        prev.map((s) => (String(s.id) === String(mapped.id) ? { ...s, ...mapped } : s))
       );
-
-      const primerItem = getSolItems(sol)[0];
-      const catSlug = getCategoriaSlug(primerItem?.categoria_destino || sol.categoria_destino || primerItem?.categoria_sugerida);
-      const catNombre = formatCategoriaDestino(primerItem?.categoria_destino || sol.categoria_destino || primerItem?.categoria_sugerida);
-      const rad = formatRadicado(sol.id, sol.radicado);
-      const ejecutadoPor = currentUser
-        ? `${currentUser.nombre} (${currentUser.rol || 'Administrador'})`
-        : 'Administrador FMO';
-
+      setSolicitudAIngresar((prev) =>
+        prev && String(prev.id) === String(mapped.id) ? { ...prev, ...mapped } : prev
+      );
+    }
+    if (typeof onRefreshInventory === 'function') {
       try {
-        await registrarAuditoria({
-          tipo: 'Ingreso desde Compra',
-          elemento: primerItem?.nombre || `Ingreso de compra ${rad}`,
-          id_referencia: rad,
-          cantidad: Number(primerItem?.cantidad_aprobada) || Number(sol.cantidad) || 1,
-          responsable: ejecutadoPor,
-          documento_responsable: currentUser?.documento || '',
-          sede: getSolSede(sol),
-          motivo: `Ingreso oficial de material comprado a la bodega e inventario en la categoría: ${catNombre}. Proveedor: ${sol.proveedor || 'N/A'}. Factura: ${sol.numero_factura_orden || 'N/A'}`,
-        });
-      } catch (eAud) {
-        console.warn('Aviso auditoria ingreso inventario:', eAud?.message);
-      }
-
-      showSuccess(
-        'Ingreso a Bodega Confirmado',
-        `Los ítems de ${formatRadicado(sol.id, sol.radicado)} fueron precargados en la sección "${catNombre}" del inventario oficial FMO.`
-      );
-
-      if (typeof onNavigate === 'function') {
-        onNavigate('inventario', { tab: catSlug });
-      }
-    } catch (err) {
-      showError('Error al ingresar a inventario', err.message);
+        await onRefreshInventory();
+      } catch (_) {}
     }
   };
 
@@ -2437,7 +2419,15 @@ export default function GestionComprasView({
                             <button
                               type="button"
                               onClick={() => {
-                                const catSlug = getCategoriaSlug(primerItem?.categoria_destino || sol.categoria_destino || primerItem?.categoria_sugerida);
+                                const tablaGuardada = String(primerItem?.tabla_destino || '').toLowerCase();
+                                const mapTablaToTab = {
+                                  activos: 'equipos',
+                                  equipos_electronica: 'electronica',
+                                  consumibles: 'consumibles',
+                                  papeleria: 'papeleria',
+                                  mobiliario: 'mobiliario',
+                                };
+                                const catSlug = mapTablaToTab[tablaGuardada] || getCategoriaSlug(primerItem?.categoria_destino || sol.categoria_destino || primerItem?.categoria_sugerida);
                                 if (typeof onNavigate === 'function') {
                                   onNavigate('inventario', { tab: catSlug });
                                 }
@@ -4073,6 +4063,19 @@ export default function GestionComprasView({
       <ModalProveedoresRecomendados
         isOpen={modalProveedoresOpen}
         onClose={() => setModalProveedoresOpen(false)}
+      />
+
+      {/* Modal Guiado de 2 Pasos: Ingresar Compra al Inventario Oficial */}
+      <ModalIngresarCompraInventario
+        isOpen={modalIngresoOpen}
+        onClose={() => {
+          setModalIngresoOpen(false);
+          setSolicitudAIngresar(null);
+        }}
+        solicitud={solicitudAIngresar}
+        itemsInventario={itemsInventario}
+        sedes={sedes}
+        onItemIngresado={handleCompraIngresadaConfirmada}
       />
     </div>
   );

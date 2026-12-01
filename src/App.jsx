@@ -885,7 +885,13 @@ function App() {
       }
     })();
 
+    const handleInventarioActualizado = () => {
+      refreshFromApi({ silent: true });
+    };
+    window.addEventListener('siga:inventario_actualizado', handleInventarioActualizado);
+
     return () => {
+      window.removeEventListener('siga:inventario_actualizado', handleInventarioActualizado);
       if (fetchAbortRef.current) {
         fetchAbortRef.current.abort();
       }
@@ -1535,9 +1541,11 @@ function App() {
                   {!isUsuario && (isAdmin || isCoordinador) && currentView === 'compras' && (
                     <GestionComprasView
                       itemsInventario={items}
+                      sedes={sedesList}
                       initialTab={comprasParams.tab}
                       initialSolicitudId={comprasParams.solicitudId}
                       onNavigate={handleNavigateFromSummary}
+                      onRefreshInventory={() => refreshFromApi({ silent: true })}
                     />
                   )}
 

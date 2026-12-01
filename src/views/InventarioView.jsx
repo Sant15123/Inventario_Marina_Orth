@@ -571,27 +571,20 @@ export default function InventarioView({
   const [papeleria, setPapeleria] = useState([]);
   const [loadingPapeleria, setLoadingPapeleria] = useState(false);
 
-  // Consulta directa a la tabla 'papeleria' de Supabase (sin fallback ni caché en localStorage)
+  // Consulta prioritaria vía Express/Supabase para PAPELERÍA (sin datos de prueba o caché local)
   const cargarPapeleria = async () => {
     try {
       setLoadingPapeleria(true);
-      const { data, error } = await supabase
-        .from('papeleria')
-        .select('*')
-        .order('id', { ascending: true });
+      const data = await inventoryApi.getPapeleria();
 
-      if (error) {
-        console.warn('Error consultando tabla papeleria en Supabase:', error.message);
-        setPapeleria([]);
-      } else if (Array.isArray(data) && data.length > 0) {
-        // Excluir cualquier registro de prueba que pudiera filtrarse
-        const cleanData = data.filter(p => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016') && !String(p.material || '').toLowerCase().includes('prueba'));
+      if (Array.isArray(data) && data.length > 0) {
+        const cleanData = data.filter((p) => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016') && !String(p.material || '').toLowerCase().includes('prueba'));
         setPapeleria(cleanData);
       } else {
         setPapeleria([]);
       }
     } catch (err) {
-      console.warn('Excepción al cargar papelería desde Supabase:', err.message);
+      console.warn('Excepción al cargar papelería:', err.message);
       setPapeleria([]);
     } finally {
       setLoadingPapeleria(false);
@@ -602,33 +595,22 @@ export default function InventarioView({
     cargarPapeleria();
   }, []);
 
-  // Estados y consulta directa a Supabase para MOBILIARIO (Sin datos quemados/mock)
+  // Estados y consulta directa para MOBILIARIO (Sin datos quemados/mock)
   const [mobiliario, setMobiliario] = useState([]);
   const [loadingMobiliario, setLoadingMobiliario] = useState(false);
 
-  // Consulta directa a la tabla 'mobiliario' de Supabase
+  // Consulta prioritaria vía Express/Supabase para MOBILIARIO
   const cargarMobiliario = async () => {
     try {
       setLoadingMobiliario(true);
-      // Limpiar rastro de localStorage obsoleto si existía
       try {
         localStorage.removeItem('siga_mobiliario');
       } catch (_) {}
 
-      const { data, error } = await supabase
-        .from('mobiliario')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn('Error consultando tabla mobiliario en Supabase:', error.message);
-        // Si la tabla no está creada o hay error, data es vacío
-        setMobiliario([]);
-      } else {
-        setMobiliario(Array.isArray(data) ? data : []);
-      }
+      const data = await inventoryApi.getMobiliario();
+      setMobiliario(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.warn('Excepción al cargar mobiliario desde Supabase:', err.message);
+      console.warn('Excepción al cargar mobiliario:', err.message);
       setMobiliario([]);
     } finally {
       setLoadingMobiliario(false);
@@ -663,6 +645,17 @@ export default function InventarioView({
 
   useEffect(() => {
     cargarElectronica();
+
+    const handleInventarioActualizado = () => {
+      cargarConsumibles();
+      cargarElectronica();
+      cargarPapeleria();
+      cargarMobiliario();
+    };
+    window.addEventListener('siga:inventario_actualizado', handleInventarioActualizado);
+    return () => {
+      window.removeEventListener('siga:inventario_actualizado', handleInventarioActualizado);
+    };
   }, []);
 
   const handleOpenCreateElectronica = () => {
