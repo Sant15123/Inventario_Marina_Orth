@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Store,
   ExternalLink,
@@ -8,7 +9,6 @@ import {
   X,
   Search,
   Globe,
-  Tag,
   CheckCircle2,
   AlertCircle,
   Building2,
@@ -165,38 +165,40 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-        backgroundColor: 'rgba(1, 58, 82, 0.75)',
-        backdropFilter: 'blur(5px)',
-        fontFamily: "'Poppins', sans-serif",
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: '820px',
-          maxHeight: '90vh',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: 'var(--surface, #ffffff)',
-          borderRadius: '20px',
-          boxShadow: '0 25px 50px -12px rgba(1, 58, 82, 0.5)',
-          border: '1px solid var(--line, #e2e8f0)',
-          overflow: 'hidden',
-          fontFamily: "'Poppins', sans-serif",
-          position: 'relative',
-        }}
-      >
+    <>
+      {createPortal(
+        <div
+          onClick={onClose}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backgroundColor: 'rgba(1, 58, 82, 0.75)',
+            backdropFilter: 'blur(5px)',
+            fontFamily: "'Poppins', sans-serif",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '820px',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              backgroundColor: 'var(--surface, #ffffff)',
+              borderRadius: '20px',
+              boxShadow: '0 25px 50px -12px rgba(1, 58, 82, 0.5)',
+              border: '1px solid var(--line, #e2e8f0)',
+              overflow: 'hidden',
+              fontFamily: "'Poppins', sans-serif",
+              position: 'relative',
+            }}
+          >
         {/* =====================================================================
             1. HEADER INSTITUCIONAL FMO
             ===================================================================== */}
@@ -617,184 +619,293 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
             ))
           )}
         </div>
+      </div>
+    </div>,
+    document.body
+  )}
 
-        {/* =====================================================================
-            4. SUB-MODAL: CREAR / EDITAR PROVEEDOR
-            ===================================================================== */}
-        {modalFormOpen && (
+      {/* =====================================================================
+          4. SUB-MODAL INDEPENDIENTE (PORTAL): CREAR / EDITAR PROVEEDOR
+          ===================================================================== */}
+      {modalFormOpen &&
+        createPortal(
           <div
-            onClick={() => !submitting && setModalFormOpen(false)}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!submitting) setModalFormOpen(false);
+            }}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
             style={{
-              position: 'absolute',
+              position: 'fixed',
               inset: 0,
-              zIndex: 10,
-              backgroundColor: 'rgba(1, 58, 82, 0.65)',
-              backdropFilter: 'blur(3px)',
+              zIndex: 10050,
+              backgroundColor: 'rgba(15, 23, 42, 0.65)',
+              backdropFilter: 'blur(4px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               padding: '16px',
+              fontFamily: "'Poppins', sans-serif",
             }}
           >
             <div
               onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="titulo-modal-proveedor"
+              className="w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700"
               style={{
                 width: '100%',
                 maxWidth: '520px',
-                backgroundColor: 'var(--surface, #ffffff)',
-                borderRadius: '16px',
-                boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
-                border: '1px solid var(--line, #cbd5e1)',
+                maxHeight: '90vh',
+                display: 'flex',
+                flexDirection: 'column',
                 overflow: 'hidden',
-                animation: 'fadeIn 0.15s ease',
+                borderRadius: '16px',
+                backgroundColor: 'var(--surface, #ffffff)',
+                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
+                border: '1px solid var(--line, #cbd5e1)',
               }}
             >
-              {/* Header Submodal */}
+              {/* Encabezado Fijo */}
               <div
+                className="shrink-0"
                 style={{
+                  flexShrink: 0,
                   backgroundColor: '#013a52',
                   borderBottom: '3px solid #abd037',
-                  padding: '14px 18px',
+                  padding: '16px 20px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: '12px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Store size={18} style={{ color: '#abd037' }} />
-                  <strong style={{ color: '#ffffff', fontSize: '14px' }}>
-                    {editandoId ? 'Editar Proveedor Recomendado' : 'Nuevo Proveedor Recomendado'}
-                  </strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '9px',
+                      backgroundColor: '#abd037',
+                      color: '#013a52',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Store size={17} strokeWidth={2.4} />
+                  </div>
+                  <h4
+                    id="titulo-modal-proveedor"
+                    style={{
+                      margin: 0,
+                      color: '#ffffff',
+                      fontSize: '15px',
+                      fontWeight: 700,
+                      lineHeight: 1.25,
+                    }}
+                  >
+                    {editandoId ? 'Editar Proveedor' : 'Nuevo Proveedor Recomendado'}
+                  </h4>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setModalFormOpen(false)}
+                  onClick={() => !submitting && setModalFormOpen(false)}
+                  aria-label="Cerrar formulario de proveedor"
                   style={{
-                    background: 'transparent',
+                    background: 'rgba(255, 255, 255, 0.15)',
                     border: 'none',
+                    borderRadius: '8px',
+                    width: '32px',
+                    height: '32px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     color: '#ffffff',
-                    cursor: 'pointer',
+                    cursor: submitting ? 'not-allowed' : 'pointer',
+                    flexShrink: 0,
                   }}
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={2.4} />
                 </button>
               </div>
 
-              {/* Formulario */}
-              <form onSubmit={handleGuardarForm} style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                {formError && (
-                  <div
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                      border: '1px solid rgba(239, 68, 68, 0.3)',
-                      color: '#ef4444',
-                      fontSize: '12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <AlertCircle size={14} />
-                    <span>{formError}</span>
+              {/* Formulario con Cuerpo Scrolleable + Pie de Acciones Fijo */}
+              <form
+                onSubmit={handleGuardarForm}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  flex: 1,
+                  minHeight: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                {/* Cuerpo Scrolleable */}
+                <div
+                  className="flex-1 overflow-y-auto p-6 space-y-4"
+                  style={{
+                    flex: 1,
+                    overflowY: 'auto',
+                    padding: '20px 24px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                    backgroundColor: 'var(--surface, #ffffff)',
+                  }}
+                >
+                  {formError && (
+                    <div
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                        border: '1px solid rgba(239, 68, 68, 0.35)',
+                        color: '#ef4444',
+                        fontSize: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                      <span>{formError}</span>
+                    </div>
+                  )}
+
+                  {/* 1. Nombre del Proveedor */}
+                  <div>
+                    <label
+                      style={{
+                        display: 'block',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: 'var(--text-h, #013a52)',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      Nombre del proveedor / tienda *:
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formNombre}
+                      onChange={(e) => setFormNombre(e.target.value)}
+                      placeholder="Ej. Sigma Electrónica / Dynamoelectronics"
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--line, #cbd5e1)',
+                        backgroundColor: 'var(--bg-input, var(--surface-2, #ffffff))',
+                        color: 'var(--text-h, #013a52)',
+                        fontSize: '13px',
+                        fontFamily: "'Poppins', sans-serif",
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                    />
                   </div>
-                )}
 
-                {/* 1. Nombre del Proveedor */}
-                <div>
-                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-h, #013a52)', marginBottom: '5px' }}>
-                    Nombre del Proveedor / Tienda *:
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formNombre}
-                    onChange={(e) => setFormNombre(e.target.value)}
-                    placeholder="Ej. Sigma Electrónica / Dynamoelectronics"
-                    style={{
-                      width: '100%',
-                      padding: '9px 12px',
-                      borderRadius: '10px',
-                      border: '1px solid var(--line, #cbd5e1)',
-                      backgroundColor: 'var(--surface, #ffffff)',
-                      color: 'var(--text-h, #013a52)',
-                      fontSize: '13px',
-                      fontFamily: "'Poppins', sans-serif",
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
+                  {/* 2. URL Oficial */}
+                  <div>
+                    <label
+                      style={{
+                        display: 'block',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: 'var(--text-h, #013a52)',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      URL oficial de la tienda (Web) *:
+                    </label>
+                    <input
+                      type="url"
+                      required
+                      value={formUrl}
+                      onChange={(e) => setFormUrl(e.target.value)}
+                      placeholder="https://www.sigmaelectronica.net"
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--line, #cbd5e1)',
+                        backgroundColor: 'var(--bg-input, var(--surface-2, #ffffff))',
+                        color: 'var(--text-h, #013a52)',
+                        fontSize: '13px',
+                        fontFamily: "'Poppins', sans-serif",
+                        outline: 'none',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
+
+                  {/* 3. Descripción */}
+                  <div>
+                    <label
+                      style={{
+                        display: 'block',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        color: 'var(--text-h, #013a52)',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      Descripción de productos que venden *:
+                    </label>
+                    <textarea
+                      rows={3}
+                      required
+                      value={formDescripcion}
+                      onChange={(e) => setFormDescripcion(e.target.value)}
+                      placeholder="Ej. Sensores especializados, placas Arduino/ESP32, motores y consumibles de robótica."
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        border: '1px solid var(--line, #cbd5e1)',
+                        backgroundColor: 'var(--bg-input, var(--surface-2, #ffffff))',
+                        color: 'var(--text-h, #013a52)',
+                        fontSize: '12.5px',
+                        fontFamily: "'Poppins', sans-serif",
+                        outline: 'none',
+                        resize: 'vertical',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                  </div>
                 </div>
 
-                {/* 2. URL de la Tienda */}
-                <div>
-                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-h, #013a52)', marginBottom: '5px' }}>
-                    URL Oficial de la Tienda (Web) *:
-                  </label>
-                  <input
-                    type="url"
-                    required
-                    value={formUrl}
-                    onChange={(e) => setFormUrl(e.target.value)}
-                    placeholder="https://www.sigmaelectronica.net"
-                    style={{
-                      width: '100%',
-                      padding: '9px 12px',
-                      borderRadius: '10px',
-                      border: '1px solid var(--line, #cbd5e1)',
-                      backgroundColor: 'var(--surface, #ffffff)',
-                      color: 'var(--text-h, #013a52)',
-                      fontSize: '13px',
-                      fontFamily: "'Poppins', sans-serif",
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                {/* 3. Descripción de productos que venden */}
-                <div>
-                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-h, #013a52)', marginBottom: '5px' }}>
-                    Descripción de productos que venden *:
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={formDescripcion}
-                    onChange={(e) => setFormDescripcion(e.target.value)}
-                    placeholder="Ej. Sensores especializados, placas Arduino/ESP32, motores y consumibles de robótica."
-                    style={{
-                      width: '100%',
-                      padding: '9px 12px',
-                      borderRadius: '10px',
-                      border: '1px solid var(--line, #cbd5e1)',
-                      backgroundColor: 'var(--surface, #ffffff)',
-                      color: 'var(--text-h, #013a52)',
-                      fontSize: '12.5px',
-                      fontFamily: "'Poppins', sans-serif",
-                      outline: 'none',
-                      resize: 'vertical',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-
-                {/* Botones de acción del formulario */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                {/* Pie de Acciones Fijo */}
+                <div
+                  className="shrink-0"
+                  style={{
+                    flexShrink: 0,
+                    padding: '14px 24px',
+                    borderTop: '1px solid var(--line, #e2e8f0)',
+                    backgroundColor: 'var(--surface-2, #f8fafc)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    gap: '10px',
+                  }}
+                >
                   <button
                     type="button"
                     onClick={() => setModalFormOpen(false)}
                     disabled={submitting}
                     style={{
-                      padding: '8px 16px',
+                      padding: '9px 16px',
                       borderRadius: '10px',
                       border: '1px solid var(--line, #cbd5e1)',
-                      backgroundColor: 'transparent',
-                      color: 'var(--text-dim, #6d6e71)',
-                      fontSize: '12px',
+                      backgroundColor: 'var(--surface, #ffffff)',
+                      color: 'var(--text-dim, #475569)',
+                      fontSize: '12.5px',
                       fontWeight: 600,
-                      cursor: 'pointer',
+                      cursor: submitting ? 'not-allowed' : 'pointer',
                     }}
                   >
                     Cancelar
@@ -803,55 +914,68 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
                     type="submit"
                     disabled={submitting}
                     style={{
-                      padding: '8px 18px',
+                      padding: '9px 18px',
                       borderRadius: '10px',
                       border: 'none',
                       backgroundColor: '#abd037',
                       color: '#013a52',
-                      fontSize: '12px',
+                      fontSize: '12.5px',
                       fontWeight: 700,
                       cursor: submitting ? 'wait' : 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '6px',
+                      boxShadow: '0 2px 8px rgba(171, 208, 55, 0.35)',
                     }}
                   >
-                    <CheckCircle2 size={14} />
-                    <span>{submitting ? 'Guardando...' : editandoId ? 'Guardar Cambios' : 'Registrar Proveedor'}</span>
+                    <CheckCircle2 size={15} />
+                    <span>{submitting ? 'Guardando...' : editandoId ? 'Guardar Cambios' : 'Guardar Proveedor'}</span>
                   </button>
                 </div>
               </form>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
-        {/* =====================================================================
-            5. SUB-MODAL: CONFIRMAR ELIMINACIÓN
-            ===================================================================== */}
-        {proveedorParaEliminar && (
+      {/* =====================================================================
+          5. SUB-MODAL INDEPENDIENTE (PORTAL): CONFIRMAR ELIMINACIÓN
+          ===================================================================== */}
+      {proveedorParaEliminar &&
+        createPortal(
           <div
-            onClick={() => !deleting && setProveedorParaEliminar(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (!deleting) setProveedorParaEliminar(null);
+            }}
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
             style={{
-              position: 'absolute',
+              position: 'fixed',
               inset: 0,
-              zIndex: 10,
-              backgroundColor: 'rgba(1, 58, 82, 0.65)',
-              backdropFilter: 'blur(3px)',
+              zIndex: 10050,
+              backgroundColor: 'rgba(15, 23, 42, 0.65)',
+              backdropFilter: 'blur(4px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               padding: '16px',
+              fontFamily: "'Poppins', sans-serif",
             }}
           >
             <div
               onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700"
               style={{
                 width: '100%',
                 maxWidth: '440px',
+                maxHeight: '90vh',
+                overflowY: 'auto',
                 backgroundColor: 'var(--surface, #ffffff)',
                 borderRadius: '16px',
-                padding: '22px',
-                boxShadow: '0 20px 40px rgba(0, 0, 0, 0.3)',
+                padding: '24px',
+                boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
                 border: '1px solid var(--line, #cbd5e1)',
                 textAlign: 'center',
               }}
@@ -861,7 +985,7 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
                   width: '46px',
                   height: '46px',
                   borderRadius: '12px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
                   color: '#ef4444',
                   display: 'flex',
                   alignItems: 'center',
@@ -875,7 +999,7 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
               <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-h, #013a52)' }}>
                 ¿Eliminar este proveedor recomendado?
               </h4>
-              <p style={{ margin: '8px 0 18px', fontSize: '12.5px', color: 'var(--text-dim, #6d6e71)', lineHeight: 1.45 }}>
+              <p style={{ margin: '8px 0 20px', fontSize: '12.5px', color: 'var(--text-dim, #6d6e71)', lineHeight: 1.5 }}>
                 Estás a punto de retirar a <strong>"{proveedorParaEliminar.nombre}"</strong>. Los usuarios ya no verán esta tienda en sus sugerencias de compra.
               </p>
 
@@ -885,14 +1009,14 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
                   disabled={deleting}
                   onClick={() => setProveedorParaEliminar(null)}
                   style={{
-                    padding: '8px 16px',
+                    padding: '9px 16px',
                     borderRadius: '10px',
                     border: '1px solid var(--line, #cbd5e1)',
-                    backgroundColor: 'transparent',
-                    color: 'var(--text-dim, #6d6e71)',
-                    fontSize: '12px',
+                    backgroundColor: 'var(--surface-2, #ffffff)',
+                    color: 'var(--text-dim, #475569)',
+                    fontSize: '12.5px',
                     fontWeight: 600,
-                    cursor: 'pointer',
+                    cursor: deleting ? 'not-allowed' : 'pointer',
                   }}
                 >
                   Cancelar
@@ -902,12 +1026,12 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
                   disabled={deleting}
                   onClick={handleConfirmarEliminar}
                   style={{
-                    padding: '8px 18px',
+                    padding: '9px 18px',
                     borderRadius: '10px',
                     border: 'none',
                     backgroundColor: '#ef4444',
                     color: '#ffffff',
-                    fontSize: '12px',
+                    fontSize: '12.5px',
                     fontWeight: 700,
                     cursor: deleting ? 'wait' : 'pointer',
                   }}
@@ -916,9 +1040,9 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
                 </button>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
-      </div>
-    </div>
+    </>
   );
 }
