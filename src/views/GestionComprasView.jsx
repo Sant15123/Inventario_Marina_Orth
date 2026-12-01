@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   ShoppingCart,
   Clock,
@@ -40,6 +40,10 @@ import { getProveedoresRecomendados } from '../services/proveedoresService';
 import ModalProveedoresRecomendados from '../components/modals/ModalProveedoresRecomendados';
 import { registrarAuditoria } from '../services/historyAuditService';
 import { exportarGestionComprasExcel } from '../services/comprasExcelExportService';
+import {
+  subscribeComprasRealtime,
+  getComprasRealtimeConnected,
+} from '../services/comprasRealtimeService';
 
 // Normalizar estado crudo de la BD para pestañas y conteos
 export const normalizeEstado = (st) => {
@@ -295,6 +299,10 @@ export default function GestionComprasView({
   // Estados del listado de solicitudes de compra
   const [solicitudes, setSolicitudes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [realtimeConnected, setRealtimeConnected] = useState(() => getComprasRealtimeConnected());
+  const handledInitialIdRef = useRef(null);
+  const fetchSeqRef = useRef(0);
+  const silentDebounceTimerRef = useRef(null);
 
   // Estado dedicado y seguro para verificar Proyectos STEAM del Coordinador (evita bloqueos infinitos)
   const [loadingProyectos, setLoadingProyectos] = useState(() => Boolean(isCoordinador));
@@ -320,12 +328,28 @@ export default function GestionComprasView({
     }
   }, [initialTab]);
 
-  // Si se recibe un ID específico de solicitud (desde la campana de notificaciones), seleccionarlo
+  // Si se recibe un ID específico de solicitud (desde la campana de notificaciones), seleccionarlo una sola vez
   useEffect(() => {
-    if (initialSolicitudId && solicitudes.length > 0) {
+    if (!initialSolicitudId) {
+      handledInitialIdRef.current = null;
+      return;
+    }
+    if (handledInitialIdRef.current === String(initialSolicitudId)) {
+      return;
+    }
+    if (solicitudes.length > 0) {
       const match = solicitudes.find((s) => String(s.id) === String(initialSolicitudId));
       if (match) {
+        handledInitialIdRef.current = String(initialSolicitudId);
         setSolicitudAEvaluar(match);
+        setEvalDecision('Aprobada');
+        setEvalObservaciones(match.observaciones_coordinador || '');
+        setEvalPresupuesto(match.valor_estimado_compra || '');
+        const iniciales = {};
+        getSolItems(match).forEach((it, idx) => {
+          iniciales[idx] = it.cantidad_aprobada !== undefined ? it.cantidad_aprobada : (it.cantidad_solicitada || it.cantidad || 1);
+        });
+        setEvalCantidadesAprobadas(iniciales);
         setModalEvaluarOpen(true);
       }
     }
@@ -388,7 +412,7 @@ export default function GestionComprasView({
   const [compraSubmitting, setCompraSubmitting] = useState(false);
 
   // Normalizador para filas devueltas por el backend Express (/api/solicitudes-compra)
-  const mapCompraBackendRow = (sc) => {
+  const mapCompraBackendRow = useCallback((sc) => {
     const catDestinoSlug = getCategoriaSlug(sc.categoria_destino || sc.categoria);
     const catDestinoNombre = formatCategoriaDestino(sc.categoria_destino || sc.categoria || catDestinoSlug);
     const singleItem = {
@@ -491,39 +515,89 @@ export default function GestionComprasView({
       items: itemsList,
       items_solicitud: itemsList,
     };
-  };
+  }, []);
 
-  // 1. Carga directa desde backend Express autenticado (PostgreSQL solicitudes_compra, sin mocks ni localStorage)
-  const cargarSolicitudes = async () => {
+  // 1. Carga directa desde backend Express autenticado (soporta modo silencioso sin spinner ni parpadeo)
+  const cargarSolicitudes = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++fetchSeqRef.current;
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       const apiData = await inventoryApi.getSolicitudesCompra();
+      if (seq !== fetchSeqRef.current) return;
       const mapped = (Array.isArray(apiData) ? apiData : []).map(mapCompraBackendRow);
       setSolicitudes(mapped);
     } catch (err) {
-      console.error('[GestionComprasView] Error al cargar solicitudes de compra:', err);
-      setSolicitudes([]);
-      if (typeof showError === 'function') {
-        showError('Error al cargar compras', err?.message || 'No se pudieron obtener las solicitudes desde el servidor.');
+      if (seq !== fetchSeqRef.current) return;
+      if (silent) {
+        console.warn('[GestionComprasView] Aviso en sincronización silenciosa de compras:', err?.message);
+      } else {
+        console.error('[GestionComprasView] Error al cargar solicitudes de compra:', err);
+        setSolicitudes([]);
+        if (typeof showError === 'function') {
+          showError('Error al cargar compras', err?.message || 'No se pudieron obtener las solicitudes desde el servidor.');
+        }
       }
     } finally {
-      setLoading(false);
+      if (!silent && seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [mapCompraBackendRow, showError]);
 
-  // Recarga por eventos de dominio y foco de ventana (sin lecturas directas de Supabase ni localStorage)
+  // Suscripción en tiempo real + foco de ventana + respaldo de polling si el canal está desconectado
   useEffect(() => {
-    cargarSolicitudes();
+    cargarSolicitudes({ silent: false });
 
-    const handleSolicitudCambio = () => cargarSolicitudes();
+    const scheduleSilentRefetch = (delayMs = 300) => {
+      if (silentDebounceTimerRef.current) {
+        clearTimeout(silentDebounceTimerRef.current);
+      }
+      silentDebounceTimerRef.current = setTimeout(() => {
+        silentDebounceTimerRef.current = null;
+        cargarSolicitudes({ silent: true });
+      }, delayMs);
+    };
+
+    const unsubscribeRealtime = subscribeComprasRealtime({
+      onEvent: () => scheduleSilentRefetch(300),
+      onStatusChange: (connected) => setRealtimeConnected(Boolean(connected)),
+    });
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      scheduleSilentRefetch(120);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    // Respaldo ligero cada 25s únicamente cuando la pestaña esté visible y el canal en tiempo real desconectado
+    const fallbackPollId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (!getComprasRealtimeConnected()) {
+        cargarSolicitudes({ silent: true });
+      }
+    }, 25000);
+
+    const handleSolicitudCambio = () => scheduleSilentRefetch(200);
     window.addEventListener('siga:solicitud_creada', handleSolicitudCambio);
     window.addEventListener('siga:solicitud_resuelta', handleSolicitudCambio);
 
     return () => {
+      if (silentDebounceTimerRef.current) {
+        clearTimeout(silentDebounceTimerRef.current);
+        silentDebounceTimerRef.current = null;
+      }
+      clearInterval(fallbackPollId);
+      unsubscribeRealtime();
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('siga:solicitud_creada', handleSolicitudCambio);
       window.removeEventListener('siga:solicitud_resuelta', handleSolicitudCambio);
     };
-  }, []);
+  }, [cargarSolicitudes]);
 
   // Extraer UUID / ID puro para evitar colisiones con radicados formateados
   const getCleanUuid = (val) => {
@@ -1120,6 +1194,36 @@ export default function GestionComprasView({
               }}
             >
               Flujo Oficial SIGA-FMO
+            </span>
+            <span
+              title={
+                realtimeConnected
+                  ? 'Canal en tiempo real activo: los cambios se reflejan sin recargar la página'
+                  : 'Sincronización de respaldo activa cada 25s'
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '11px',
+                fontWeight: 600,
+                padding: '2px 9px',
+                borderRadius: '999px',
+                backgroundColor: realtimeConnected ? 'rgba(132, 204, 22, 0.14)' : 'rgba(148, 163, 184, 0.15)',
+                color: realtimeConnected ? '#4d7c0f' : 'var(--text-dim, #64748b)',
+                border: `1px solid ${realtimeConnected ? 'rgba(132, 204, 22, 0.45)' : 'rgba(148, 163, 184, 0.35)'}`,
+              }}
+            >
+              <span
+                style={{
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  backgroundColor: realtimeConnected ? '#84CC16' : '#94a3b8',
+                  boxShadow: realtimeConnected ? '0 0 6px rgba(132, 204, 22, 0.85)' : 'none',
+                }}
+              />
+              {realtimeConnected ? 'En vivo' : 'Sincronizando'}
             </span>
           </h2>
           <p

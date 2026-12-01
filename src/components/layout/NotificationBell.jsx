@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { Bell, Laptop, Box, ShoppingCart, ArrowRight, CheckCircle2 } from 'lucide-react';
 import supabase from '../../services/supabase';
 import inventoryApi from '../../services/inventoryApi';
+import {
+  subscribeComprasRealtime,
+  getComprasRealtimeConnected,
+} from '../../services/comprasRealtimeService';
 import { useAuth } from '../../context/AuthContext';
 import { normalizeProyectoNombre } from '../../constants/proyectos';
 
@@ -17,8 +21,13 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
   const [contador, setContador] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isPulsing, setIsPulsing] = useState(false);
-  const [realtimeActive, setRealtimeActive] = useState(false);
+  const [supabaseRealtimeActive, setSupabaseRealtimeActive] = useState(false);
+  const [comprasRealtimeActive, setComprasRealtimeActive] = useState(() => getComprasRealtimeConnected());
+  const realtimeActive = comprasRealtimeActive || supabaseRealtimeActive;
   const bellRef = useRef(null);
+  const fetchSeqRef = useRef(0);
+  const debounceTimerRef = useRef(null);
+  const prevUnreadRef = useRef(0);
 
   // Filtrar estrictamente solicitudes con estado PENDIENTE
   const pendientes = useMemo(() => {
@@ -71,15 +80,19 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
     [isCoordinador, currentUser?.proyectos_asignados]
   );
 
-  // Carga inicial de solicitudes pendientes desde backend Express autenticado (evita bloqueos RLS)
-  const cargarSolicitudes = async () => {
+  // Carga de solicitudes pendientes desde backend Express autenticado (soporta modo silencioso sin parpadeo)
+  const cargarSolicitudes = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++fetchSeqRef.current;
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
 
       // A. Para rol COORDINADOR: Consultar solicitudes_compra vía backend Express autenticado
       if (isCoordinador) {
         try {
           const compData = await inventoryApi.getSolicitudesCompra();
+          if (seq !== fetchSeqRef.current) return;
           if (Array.isArray(compData)) {
             const list = compData
               .filter((sc) => String(sc.estado || '').toUpperCase().includes('PENDIENTE'))
@@ -97,6 +110,10 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
                 usuario_nombre: sc.solicitante_nombre || sc.usuario_nombre || 'Docente FMO',
                 is_solicitud_compra: true,
               }));
+            if (silent && list.length > prevUnreadRef.current) {
+              triggerBadgeAnimation();
+            }
+            prevUnreadRef.current = list.length;
             setSolicitudes(list);
             setContador(list.length);
             return;
@@ -104,8 +121,11 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
         } catch (errC) {
           console.warn('Error cargando compras para campana coordinador:', errC.message);
         }
-        setSolicitudes([]);
-        setContador(0);
+        if (!silent && seq === fetchSeqRef.current) {
+          prevUnreadRef.current = 0;
+          setSolicitudes([]);
+          setContador(0);
+        }
         return;
       }
 
@@ -154,59 +174,67 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
         console.warn('Aviso compras notificaciones:', e2.message);
       }
 
+      if (seq !== fetchSeqRef.current) return;
+
       const total = [...inventarioList, ...comprasList].sort(
         (a, b) => new Date(b.creado_en || b.created_at || 0) - new Date(a.creado_en || a.created_at || 0)
       );
+      if (silent && total.length > prevUnreadRef.current) {
+        triggerBadgeAnimation();
+      }
+      prevUnreadRef.current = total.length;
       setSolicitudes(total);
       setContador(total.length);
     } catch (err) {
       console.warn('Error al obtener solicitudes para notificaciones:', err);
     } finally {
-      setLoading(false);
+      if (!silent && seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [isCoordinador, matchProyectoCoordinador]);
 
-  // Suscripción a eventos Realtime de Supabase
+  // Suscripción a eventos en tiempo real (canal SSE/Broadcast para compras + Supabase Realtime para préstamos)
   useEffect(() => {
     // 1. Conteo y carga inicial
-    cargarSolicitudes();
+    cargarSolicitudes({ silent: false });
 
-    // 2. Suscripción en vivo al canal Realtime
+    const scheduleSilentRefetch = (delayMs = 300) => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null;
+        cargarSolicitudes({ silent: true });
+      }, delayMs);
+    };
+
+    // 2. Canal en tiempo real de Gestión de Compras (compatible con RLS vía Express SSE + Broadcast)
+    const unsubscribeCompras = subscribeComprasRealtime({
+      onEvent: () => scheduleSilentRefetch(300),
+      onStatusChange: (connected) => setComprasRealtimeActive(Boolean(connected)),
+    });
+
+    // 3. Suscripción Supabase Realtime para préstamos físicos (solicitudes_inventario) en roles administrativos
     let canal = null;
     try {
-      if (supabase) {
-        let canalBuilder = supabase.channel('notificaciones-siga-realtime');
-
-        // Escuchar eventos en solicitudes_compra
-        canalBuilder = canalBuilder
+      if (supabase && !isCoordinador) {
+        canal = supabase
+          .channel('notificaciones-siga-realtime')
           .on(
             'postgres_changes',
             {
               event: 'INSERT',
               schema: 'public',
-              table: 'solicitudes_compra',
+              table: 'solicitudes_inventario',
             },
             (payload) => {
-              if (payload?.new && String(payload.new.estado || '').toUpperCase().includes('PENDIENTE')) {
-                if (isCoordinador && !matchProyectoCoordinador(payload.new)) {
-                  return;
-                }
+              const t = String(payload.new?.tipo_solicitud || payload.new?.tipo || '').toUpperCase();
+              if (t === 'SUGERENCIA_COMPRA' || t === 'COMPRA') return;
+              if (payload?.new && String(payload.new.estado).toUpperCase() === 'PENDIENTE') {
                 triggerBadgeAnimation();
-                const formattedComp = {
-                  ...payload.new,
-                  id: payload.new.id,
-                  tipo_solicitud: 'SUGERENCIA_COMPRA',
-                  tipo: 'SUGERENCIA_COMPRA',
-                  nombre_item: payload.new.nombre_producto || payload.new.justificacion || 'Producto sugerido',
-                  motivo: payload.new.justificacion || payload.new.motivo || 'Solicitud de compra pendiente',
-                  fecha: payload.new.creado_en || payload.new.created_at || new Date().toISOString(),
-                  creado_en: payload.new.creado_en || payload.new.created_at || new Date().toISOString(),
-                  sede: payload.new.sede || payload.new.sede_destino || 'Medellín',
-                  usuario_nombre: payload.new.solicitante_nombre || payload.new.usuario_nombre || 'Docente FMO',
-                  is_solicitud_compra: true,
-                };
                 setContador((prev) => prev + 1);
-                setSolicitudes((prev) => [formattedComp, ...prev.filter((s) => s.id !== payload.new.id)]);
+                setSolicitudes((prev) => [payload.new, ...prev.filter((s) => s.id !== payload.new.id)]);
               }
             }
           )
@@ -215,42 +243,19 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
             {
               event: 'UPDATE',
               schema: 'public',
-              table: 'solicitudes_compra',
+              table: 'solicitudes_inventario',
             },
             (payload) => {
-              triggerBadgeAnimation();
+              const oldEstado = String(payload.old?.estado || '').toUpperCase();
               const newEstado = String(payload.new?.estado || '').toUpperCase();
-              const pertenece = matchProyectoCoordinador(payload.new);
-              if (newEstado.includes('PENDIENTE') && pertenece) {
-                const formattedComp = {
-                  ...payload.new,
-                  id: payload.new.id,
-                  tipo_solicitud: 'SUGERENCIA_COMPRA',
-                  tipo: 'SUGERENCIA_COMPRA',
-                  nombre_item: payload.new.nombre_producto || payload.new.justificacion || 'Producto sugerido',
-                  motivo: payload.new.justificacion || payload.new.motivo || 'Solicitud de compra pendiente',
-                  fecha: payload.new.creado_en || payload.new.created_at,
-                  creado_en: payload.new.creado_en || payload.new.created_at,
-                  sede: payload.new.sede || payload.new.sede_destino || 'Medellín',
-                  usuario_nombre: payload.new.solicitante_nombre || payload.new.usuario_nombre || 'Docente FMO',
-                  is_solicitud_compra: true,
-                };
+              if (oldEstado === 'PENDIENTE' && newEstado !== 'PENDIENTE') {
+                setContador((prev) => Math.max(0, prev - 1));
+                setSolicitudes((prev) => prev.filter((s) => s.id !== payload.new.id));
+              } else if (newEstado === 'PENDIENTE') {
                 setSolicitudes((prev) => {
                   const exists = prev.some((s) => s.id === payload.new.id);
-                  if (!exists) {
-                    setContador((c) => c + 1);
-                    return [formattedComp, ...prev];
-                  }
-                  return prev.map((s) => (s.id === payload.new.id ? formattedComp : s));
-                });
-              } else {
-                setSolicitudes((prev) => {
-                  const exists = prev.some((s) => s.id === payload.new.id);
-                  if (exists) {
-                    setContador((prev) => Math.max(0, prev - 1));
-                    return prev.filter((s) => s.id !== payload.new.id);
-                  }
-                  return prev;
+                  if (!exists) setContador((c) => c + 1);
+                  return exists ? prev.map((s) => (s.id === payload.new.id ? payload.new : s)) : [payload.new, ...prev];
                 });
               }
             }
@@ -260,7 +265,7 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
             {
               event: 'DELETE',
               schema: 'public',
-              table: 'solicitudes_compra',
+              table: 'solicitudes_inventario',
             },
             (payload) => {
               const idEliminado = payload.old?.id;
@@ -269,85 +274,41 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
                 setSolicitudes((prev) => prev.filter((s) => s.id !== idEliminado));
               }
             }
-          );
-
-        // Si NO es rol Coordinador, escuchar también solicitudes_inventario (préstamos físicos)
-        if (!isCoordinador) {
-          canalBuilder = canalBuilder
-            .on(
-              'postgres_changes',
-              {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'solicitudes_inventario',
-              },
-              (payload) => {
-                const t = String(payload.new?.tipo_solicitud || payload.new?.tipo || '').toUpperCase();
-                if (t === 'SUGERENCIA_COMPRA' || t === 'COMPRA') return;
-                if (payload?.new && String(payload.new.estado).toUpperCase() === 'PENDIENTE') {
-                  triggerBadgeAnimation();
-                  setContador((prev) => prev + 1);
-                  setSolicitudes((prev) => [payload.new, ...prev.filter((s) => s.id !== payload.new.id)]);
-                }
-              }
-            )
-            .on(
-              'postgres_changes',
-              {
-                event: 'UPDATE',
-                schema: 'public',
-                table: 'solicitudes_inventario',
-              },
-              (payload) => {
-                const oldEstado = String(payload.old?.estado || '').toUpperCase();
-                const newEstado = String(payload.new?.estado || '').toUpperCase();
-                if (oldEstado === 'PENDIENTE' && newEstado !== 'PENDIENTE') {
-                  setContador((prev) => Math.max(0, prev - 1));
-                  setSolicitudes((prev) => prev.filter((s) => s.id !== payload.new.id));
-                } else if (newEstado === 'PENDIENTE') {
-                  setSolicitudes((prev) => {
-                    const exists = prev.some((s) => s.id === payload.new.id);
-                    if (!exists) setContador((c) => c + 1);
-                    return exists ? prev.map((s) => (s.id === payload.new.id ? payload.new : s)) : [payload.new, ...prev];
-                  });
-                }
-              }
-            )
-            .on(
-              'postgres_changes',
-              {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'solicitudes_inventario',
-              },
-              (payload) => {
-                const idEliminado = payload.old?.id;
-                if (idEliminado) {
-                  setContador((prev) => Math.max(0, prev - 1));
-                  setSolicitudes((prev) => prev.filter((s) => s.id !== idEliminado));
-                }
-              }
-            );
-        }
-
-        canal = canalBuilder.subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            setRealtimeActive(true);
-          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
-            setRealtimeActive(false);
-          }
-        });
+          )
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED') {
+              setSupabaseRealtimeActive(true);
+            } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
+              setSupabaseRealtimeActive(false);
+            }
+          });
       }
     } catch (subErr) {
       console.warn('Error configurando canal Realtime Supabase:', subErr);
     }
 
-    // 3. Listener local para sincronización reactiva inmediata entre pestañas o módulos
+    // 4. Sincronización silenciosa al recuperar foco o visibilidad y respaldo cada 25s si el canal cae
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      scheduleSilentRefetch(120);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const fallbackPollId = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (!getComprasRealtimeConnected()) {
+        cargarSolicitudes({ silent: true });
+      }
+    }, 25000);
+
+    // 5. Listener local para sincronización reactiva inmediata en la misma pestaña
     const handleLocalSolicitudCreated = (event) => {
       const nuevaSol = event?.detail;
       if (nuevaSol) {
         const est = String(nuevaSol.estado || 'PENDIENTE').toUpperCase();
-        if (est.includes('PENDIENTE')) {
+        if (est.includes('PENDIENTE') && (!isCoordinador || matchProyectoCoordinador(nuevaSol))) {
           triggerBadgeAnimation();
           const formatted = {
             ...nuevaSol,
@@ -362,31 +323,51 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
             usuario_nombre: nuevaSol.solicitante_nombre || nuevaSol.usuario_nombre || 'Docente FMO',
             is_solicitud_compra: true,
           };
-          setSolicitudes((prev) => [formatted, ...prev.filter((s) => s.id !== nuevaSol.id)]);
-          setContador((c) => c + 1);
+          setSolicitudes((prev) => {
+            const exists = prev.some((s) => s.id === nuevaSol.id);
+            if (!exists) {
+              setContador((c) => c + 1);
+            }
+            return [formatted, ...prev.filter((s) => s.id !== nuevaSol.id)];
+          });
         }
       }
+      scheduleSilentRefetch(200);
     };
 
     const handleLocalSolicitudResolved = (event) => {
       const resuelta = event?.detail;
       if (resuelta?.id) {
-        setContador((prev) => Math.max(0, prev - 1));
-        setSolicitudes((prev) => prev.filter((s) => s.id !== resuelta.id));
+        setSolicitudes((prev) => {
+          const exists = prev.some((s) => s.id === resuelta.id);
+          if (exists) {
+            setContador((c) => Math.max(0, c - 1));
+          }
+          return prev.filter((s) => s.id !== resuelta.id);
+        });
       }
+      scheduleSilentRefetch(200);
     };
 
     window.addEventListener('siga:solicitud_creada', handleLocalSolicitudCreated);
     window.addEventListener('siga:solicitud_resuelta', handleLocalSolicitudResolved);
 
     return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      clearInterval(fallbackPollId);
+      unsubscribeCompras();
       if (canal && supabase) {
         supabase.removeChannel(canal);
       }
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('siga:solicitud_creada', handleLocalSolicitudCreated);
       window.removeEventListener('siga:solicitud_resuelta', handleLocalSolicitudResolved);
     };
-  }, [isCoordinador, currentUser?.proyectos_asignados, matchProyectoCoordinador]);
+  }, [cargarSolicitudes, isCoordinador, matchProyectoCoordinador]);
 
   // Cerrar el popover al hacer clic afuera o con tecla Escape
   useEffect(() => {

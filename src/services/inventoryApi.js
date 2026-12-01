@@ -246,6 +246,23 @@ export const DEFAULT_EQUIPOS_ELECTRONICA = [
   },
 ];
 
+// Notificador ligero entre pestañas del mismo navegador (sin crear dependencia circular)
+const notifyComprasSyncChannel = (payload = {}) => {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const ch = new BroadcastChannel('siga_compras_sync');
+    ch.postMessage({
+      type: 'compras_change',
+      action: payload.action || 'updated',
+      id: payload.id || null,
+      timestamp: new Date().toISOString(),
+    });
+    ch.close();
+  } catch {
+    // Ignorar en entornos sin BroadcastChannel
+  }
+};
+
 export const inventoryApi = {
   // 1. Activos
   getActivos: async (options = {}) => {
@@ -1902,6 +1919,7 @@ export const inventoryApi = {
     if (!createdList || createdList.length === 0) {
       throw new Error(json?.error || 'El servidor no devolvió el registro creado en PostgreSQL.');
     }
+    notifyComprasSyncChannel({ action: 'created', id: createdList[0]?.id || null });
     return createdList;
   },
 
@@ -1923,6 +1941,7 @@ export const inventoryApi = {
     if (!updated || !updated.id) {
       throw new Error(json?.error || `No se recibió confirmación actualizada para la solicitud ${targetId}.`);
     }
+    notifyComprasSyncChannel({ action: 'updated', id: updated.id || targetId });
     return updated;
   },
 
@@ -1943,6 +1962,24 @@ export const inventoryApi = {
     if (!json?.success) {
       throw new Error(json?.error || 'No se pudo completar el ingreso al inventario en el backend.');
     }
+    notifyComprasSyncChannel({ action: 'ingresado_inventario', id: targetId });
+    return json;
+  },
+
+  deleteSolicitudCompra: async (id) => {
+    const rawId = String(id || '').trim();
+    const uuidMatch = rawId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    const targetId = uuidMatch ? uuidMatch[0] : rawId;
+
+    if (!targetId) {
+      throw new Error('Identificador inválido para eliminar la solicitud de compra.');
+    }
+
+    const json = await request(`/solicitudes-compra/${encodeURIComponent(targetId)}`, {
+      method: 'DELETE',
+    });
+
+    notifyComprasSyncChannel({ action: 'deleted', id: targetId });
     return json;
   },
 

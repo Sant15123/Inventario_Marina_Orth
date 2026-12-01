@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { subscribeComprasRealtime } from '../services/comprasRealtimeService';
 import { fmtDate, formatearFechaSegura, today, SEDES, PROYECTOS } from '../services/mockData';
 import { normalizeProyectoNombre } from '../constants/proyectos';
 import { supabase } from '../services/supabase';
@@ -377,6 +378,20 @@ export default function MiPanelUsuarioView({
       console.warn('Realtime solicitudes usuario aviso:', e);
     }
 
+    let comprasDebounce = null;
+    const unsubscribeCompras = subscribeComprasRealtime({
+      onEvent: () => {
+        if (comprasDebounce) clearTimeout(comprasDebounce);
+        comprasDebounce = setTimeout(() => {
+          comprasDebounce = null;
+          fetchSolicitudes({ silent: true });
+          if (typeof onRefreshRef.current === 'function') {
+            onRefreshRef.current({ silent: true });
+          }
+        }, 300);
+      },
+    });
+
     // Respaldo de sincronización: visibilitychange, focus y polling silencioso cada 18s (solo pestaña activa)
     const syncSilent = () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -406,6 +421,8 @@ export default function MiPanelUsuarioView({
     window.addEventListener('siga:solicitud_resuelta', handleLocalSol);
 
     return () => {
+      if (comprasDebounce) clearTimeout(comprasDebounce);
+      unsubscribeCompras();
       clearInterval(pollInterval);
       window.removeEventListener('focus', syncSilent);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

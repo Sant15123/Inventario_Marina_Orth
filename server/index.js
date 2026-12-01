@@ -17,6 +17,54 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
+// =============================================================================
+// CANAL EN TIEMPO REAL PARA GESTIÓN DE COMPRAS (SSE AUTENTICADO + BROADCAST OPCIONAL)
+// =============================================================================
+const comprasSseClients = new Set();
+
+const emitComprasRealtimeEvent = (payload = {}) => {
+  const eventData = {
+    type: 'compras_change',
+    action: payload.action || 'updated',
+    id: payload.id || null,
+    ids: Array.isArray(payload.ids) ? payload.ids : (payload.id ? [payload.id] : []),
+    estado: payload.estado || null,
+    timestamp: new Date().toISOString(),
+  };
+
+  const sseMessage = `event: compras_change\ndata: ${JSON.stringify(eventData)}\n\n`;
+  for (const client of comprasSseClients) {
+    try {
+      client.res.write(sseMessage);
+    } catch {
+      comprasSseClients.delete(client);
+    }
+  }
+
+  // Propagación adicional opcional vía Supabase Realtime Broadcast REST (si SERVICE_ROLE_KEY está configurada)
+  const supaUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (supaUrl && serviceKey) {
+    fetch(`${supaUrl}/realtime/v1/api/broadcast`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      body: JSON.stringify({
+        messages: [
+          {
+            topic: 'realtime:siga-compras-realtime',
+            event: 'compras_change',
+            payload: eventData,
+          },
+        ],
+      }),
+    }).catch(() => {});
+  }
+};
+
 // 0. Healthcheck
 app.get('/api/health', (req, res) => {
   res.json({ status: 'OK', server: 'inventario-marina-orth-api', time: new Date().toISOString() });
@@ -939,6 +987,12 @@ app.post('/api/solicitudes', async (req, res) => {
         registrosCreados.push(ins.rows[0]);
       }
       await client.query('COMMIT');
+      emitComprasRealtimeEvent({
+        action: 'created',
+        id: registrosCreados[0]?.id || null,
+        ids: registrosCreados.map((r) => r.id).filter(Boolean),
+        estado: 'PENDIENTE',
+      });
       return res.status(201).json({
         success: true,
         data: {
@@ -1111,6 +1165,7 @@ app.patch('/api/solicitudes/:id', async (req, res) => {
         values
       );
       if (scRes.rows.length > 0) {
+        emitComprasRealtimeEvent({ action: 'updated', id: scRes.rows[0].id || String(id), estado: scRes.rows[0].estado || estado || null });
         return res.json({ success: true, data: scRes.rows[0] });
       }
       return res.status(404).json({ success: false, error: 'Solicitud no encontrada' });
@@ -1118,12 +1173,16 @@ app.patch('/api/solicitudes/:id', async (req, res) => {
 
     // Actualizar también en solicitudes_compra si existiera con el mismo id
     try {
-      await pool.query(
+      const scSync = await pool.query(
         `UPDATE solicitudes_compra
          SET ${updates.join(', ')}, updated_at = NOW()
-         WHERE id::text = $${idx}`,
+         WHERE id::text = $${idx}
+         RETURNING id, estado`,
         values
       );
+      if (scSync.rows.length > 0) {
+        emitComprasRealtimeEvent({ action: 'updated', id: scSync.rows[0].id || String(id), estado: scSync.rows[0].estado || estado || null });
+      }
     } catch (_) {}
 
     res.json({ success: true, data: result.rows[0] });
@@ -1231,16 +1290,21 @@ app.post('/api/solicitudes/ingreso-inventario', async (req, res) => {
 
     // Verificar si todos los ítems de esta solicitud ya fueron ingresados
     let solicitudCompletada = false;
+    let scIngRow = null;
     if (solicitud_id) {
       try {
-        await client.query(
+        const scIng = await client.query(
           `UPDATE solicitudes_compra
            SET ingresado_inventario = true,
                item_inventario_id = COALESCE($1, item_inventario_id),
                updated_at = NOW()
-           WHERE id::text = $2`,
+           WHERE id::text = $2
+           RETURNING id, estado`,
           [sku, String(solicitud_id)]
         );
+        if (scIng.rows.length > 0) {
+          scIngRow = scIng.rows[0];
+        }
       } catch (_) {}
 
       const checkItems = await client.query(
@@ -1264,6 +1328,13 @@ app.post('/api/solicitudes/ingreso-inventario', async (req, res) => {
     }
 
     await client.query('COMMIT');
+    if (scIngRow) {
+      emitComprasRealtimeEvent({
+        action: 'ingresado_inventario',
+        id: scIngRow.id || String(solicitud_id),
+        estado: scIngRow.estado || null,
+      });
+    }
     res.status(201).json({
       success: true,
       item: itemInsertado,
@@ -1450,6 +1521,52 @@ const formatSolicitudCompraRow = (sc) => {
   };
 };
 
+// 14.0 GET /api/solicitudes-compra/events - Stream SSE autenticado para tiempo real en Gestión de Compras
+app.get('/api/solicitudes-compra/events', async (req, res) => {
+  try {
+    const caller = await decodeCallerFromRequest(req);
+    if (!caller || caller.expired || caller.invalid) {
+      return res.status(401).json({ success: false, error: 'Token de autenticación requerido, inválido o expirado' });
+    }
+    if (!ROLES_RADICACION_SOLICITUD.includes(caller.rol)) {
+      return res.status(403).json({ success: false, error: 'Rol no autorizado para suscribirse a compras' });
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const clientEntry = { res, caller };
+    comprasSseClients.add(clientEntry);
+
+    res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, rol: caller.rol, timestamp: new Date().toISOString() })}\n\n`);
+
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(': keepalive\n\n');
+      } catch {
+        clearInterval(heartbeat);
+        comprasSseClients.delete(clientEntry);
+      }
+    }, 25000);
+
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      comprasSseClients.delete(clientEntry);
+    };
+
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+  } catch (err) {
+    console.error('Error abriendo stream SSE de solicitudes_compra:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, error: 'Error iniciando canal en tiempo real' });
+    }
+  }
+});
+
 // 14.1 GET /api/solicitudes-compra - Lista directamente desde PostgreSQL solicitudes_compra
 app.get('/api/solicitudes-compra', async (req, res) => {
   try {
@@ -1581,6 +1698,12 @@ app.post('/api/solicitudes-compra', async (req, res) => {
     }
 
     await client.query('COMMIT');
+    emitComprasRealtimeEvent({
+      action: 'created',
+      id: inserted[0]?.id || null,
+      ids: inserted.map((r) => r.id).filter(Boolean),
+      estado: inserted[0]?.estado || 'Pendiente',
+    });
     res.status(201).json({
       success: true,
       data: inserted,
@@ -1673,9 +1796,16 @@ const handleUpdateSolicitudCompra = async (req, res) => {
       });
     }
 
+    const formattedUpdated = formatSolicitudCompraRow(updRes.rows[0]);
+    emitComprasRealtimeEvent({
+      action: 'updated',
+      id: formattedUpdated?.id || targetId,
+      estado: formattedUpdated?.estado || body.estado || null,
+    });
+
     res.json({
       success: true,
-      data: formatSolicitudCompraRow(updRes.rows[0]),
+      data: formattedUpdated,
     });
   } catch (err) {
     console.error('Error al actualizar solicitud de compra:', err);
@@ -1777,9 +1907,15 @@ app.post('/api/solicitudes-compra/:id/ingresar-inventario', async (req, res) => 
     }
 
     await client.query('COMMIT');
+    const formattedUpdated = formatSolicitudCompraRow(updRes.rows[0]);
+    emitComprasRealtimeEvent({
+      action: 'ingresado_inventario',
+      id: formattedUpdated?.id || targetId,
+      estado: formattedUpdated?.estado || 'Comprada',
+    });
     res.status(200).json({
       success: true,
-      data: formatSolicitudCompraRow(updRes.rows[0]),
+      data: formattedUpdated,
       item: itemInsertado,
     });
   } catch (err) {
@@ -1788,6 +1924,52 @@ app.post('/api/solicitudes-compra/:id/ingresar-inventario', async (req, res) => 
     res.status(500).json({ success: false, error: err.message || 'Error al ingresar compra al inventario' });
   } finally {
     client.release();
+  }
+});
+
+// 14.5 DELETE /api/solicitudes-compra/:id - Eliminar solicitud de compra en PostgreSQL y notificar en tiempo real
+app.delete('/api/solicitudes-compra/:id', async (req, res) => {
+  try {
+    const caller = await decodeCallerFromRequest(req);
+    if (!caller || caller.expired || caller.invalid) {
+      return res.status(401).json({ success: false, error: 'Token de autenticación requerido, inválido o expirado' });
+    }
+    if (!['administrador', 'supervisor', 'coordinador', 'operador'].includes(caller.rol)) {
+      return res.status(403).json({ success: false, error: 'Rol no autorizado para eliminar solicitudes de compra' });
+    }
+
+    await ensureComprasSchema();
+    const rawId = String(req.params.id || '').trim();
+    const uuidMatch = rawId.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+    const targetId = uuidMatch ? uuidMatch[0] : rawId;
+
+    const delRes = await pool.query(
+      `DELETE FROM solicitudes_compra
+       WHERE id::text = $1
+       RETURNING id, estado`,
+      [targetId]
+    );
+
+    if (delRes.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: `No se encontró la solicitud de compra con ID ${targetId} en PostgreSQL.`,
+      });
+    }
+
+    emitComprasRealtimeEvent({
+      action: 'deleted',
+      id: delRes.rows[0].id || targetId,
+      estado: delRes.rows[0].estado || null,
+    });
+
+    res.json({
+      success: true,
+      id: delRes.rows[0].id,
+    });
+  } catch (err) {
+    console.error('Error al eliminar solicitud de compra:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al eliminar solicitud de compra' });
   }
 });
 

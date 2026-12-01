@@ -24,6 +24,7 @@ import TablePagination from '../components/common/TablePagination';
 import ModuleConnectionState from '../components/common/ModuleConnectionState';
 import { useToast } from '../context/ToastContext';
 import inventoryApi, { API_BASE_URL } from '../services/inventoryApi';
+import { subscribeComprasRealtime } from '../services/comprasRealtimeService';
 import { formatItemOptionLabel } from '../services/prestamosCatalogService';
 
 const renderTipoSolicitud = (solicitud) => {
@@ -234,9 +235,11 @@ export default function PrestamosView({
   const [solicitudesPerPage, setSolicitudesPerPage] = useState(5);
   const SOLICITUDES_PER_PAGE = solicitudesPerPage;
 
-  const fetchSolicitudes = async () => {
+  const fetchSolicitudes = async ({ silent = false } = {}) => {
     try {
-      setSolicitudesLoading(true);
+      if (!silent) {
+        setSolicitudesLoading(true);
+      }
       let dataFinal = [];
 
       // Consulta prioritaria vía backend Express autenticado (evita bloqueos RLS en solicitudes_compra/inventario)
@@ -252,9 +255,13 @@ export default function PrestamosView({
       setSolicitudesList(dataFinal);
     } catch (err) {
       console.warn('Aviso: no se pudieron cargar solicitudes:', err.message);
-      setSolicitudesList([]);
+      if (!silent) {
+        setSolicitudesList([]);
+      }
     } finally {
-      setSolicitudesLoading(false);
+      if (!silent) {
+        setSolicitudesLoading(false);
+      }
     }
   };
 
@@ -291,6 +298,17 @@ export default function PrestamosView({
 
   useEffect(() => {
     fetchSolicitudes();
+
+    let comprasDebounce = null;
+    const unsubscribeCompras = subscribeComprasRealtime({
+      onEvent: () => {
+        if (comprasDebounce) clearTimeout(comprasDebounce);
+        comprasDebounce = setTimeout(() => {
+          comprasDebounce = null;
+          fetchSolicitudes({ silent: true });
+        }, 300);
+      },
+    });
 
     // Suscripción Realtime a cambios en solicitudes (para reflejar inserciones, aprobaciones y rechazos en vivo)
     let canal = null;
@@ -331,8 +349,8 @@ export default function PrestamosView({
           .on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'solicitudes_compra' },
-            (payload) => {
-              fetchSolicitudes();
+            () => {
+              fetchSolicitudes({ silent: true });
             }
           )
           .subscribe();
@@ -347,6 +365,8 @@ export default function PrestamosView({
     window.addEventListener('siga:solicitud_resuelta', handleLocalSol);
 
     return () => {
+      if (comprasDebounce) clearTimeout(comprasDebounce);
+      unsubscribeCompras();
       if (canal && supabase) supabase.removeChannel(canal);
       window.removeEventListener('siga:solicitud_creada', handleLocalSol);
       window.removeEventListener('siga:solicitud_resuelta', handleLocalSol);

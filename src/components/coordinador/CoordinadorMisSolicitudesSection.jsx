@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   PackagePlus,
   ClipboardList,
@@ -15,6 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { supabase } from '../../services/supabase';
 import inventoryApi from '../../services/inventoryApi';
+import { subscribeComprasRealtime } from '../../services/comprasRealtimeService';
 import { fmtDate, formatearFechaSegura, today, SEDES, PROYECTOS } from '../../services/mockData';
 import { normalizeProyectoNombre } from '../../constants/proyectos';
 import ModalSolicitudMaterial from '../modals/ModalSolicitudMaterial';
@@ -88,9 +89,13 @@ export default function CoordinadorMisSolicitudesSection({
     [currentUser, currentUserNameNorm]
   );
 
-  const fetchMisSolicitudes = useCallback(async () => {
+  const comprasDebounceRef = useRef(null);
+
+  const fetchMisSolicitudes = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoadingSolicitudes(true);
+      if (!silent) {
+        setLoadingSolicitudes(true);
+      }
       let dataFinal = [];
 
       const apiData = await inventoryApi.getSolicitudes();
@@ -102,14 +107,30 @@ export default function CoordinadorMisSolicitudesSection({
       setSolicitudes(misSols);
     } catch (err) {
       console.warn('Error cargando solicitudes propias del coordinador:', err?.message);
-      setSolicitudes([]);
+      if (!silent) {
+        setSolicitudes([]);
+      }
     } finally {
-      setLoadingSolicitudes(false);
+      if (!silent) {
+        setLoadingSolicitudes(false);
+      }
     }
   }, [matchesCurrentUser]);
 
   useEffect(() => {
-    fetchMisSolicitudes();
+    fetchMisSolicitudes({ silent: false });
+
+    const scheduleSilent = () => {
+      if (comprasDebounceRef.current) clearTimeout(comprasDebounceRef.current);
+      comprasDebounceRef.current = setTimeout(() => {
+        comprasDebounceRef.current = null;
+        fetchMisSolicitudes({ silent: true });
+      }, 300);
+    };
+
+    const unsubscribeCompras = subscribeComprasRealtime({
+      onEvent: scheduleSilent,
+    });
 
     let canal = null;
     try {
@@ -117,10 +138,7 @@ export default function CoordinadorMisSolicitudesSection({
         canal = supabase
           .channel(`coord-mis-solicitudes-${currentUser?.id || 'anon'}`)
           .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_inventario' }, () => {
-            fetchMisSolicitudes();
-          })
-          .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_compra' }, () => {
-            fetchMisSolicitudes();
+            fetchMisSolicitudes({ silent: true });
           })
           .subscribe();
       }
@@ -128,11 +146,16 @@ export default function CoordinadorMisSolicitudesSection({
       // Realtime opcional
     }
 
-    const handleRefresh = () => fetchMisSolicitudes();
+    const handleRefresh = () => fetchMisSolicitudes({ silent: true });
     window.addEventListener('siga:solicitud_creada', handleRefresh);
     window.addEventListener('siga:solicitud_resuelta', handleRefresh);
 
     return () => {
+      if (comprasDebounceRef.current) {
+        clearTimeout(comprasDebounceRef.current);
+        comprasDebounceRef.current = null;
+      }
+      unsubscribeCompras();
       if (canal && supabase) {
         supabase.removeChannel(canal).catch?.(() => {});
       }
