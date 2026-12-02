@@ -862,10 +862,10 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
               >
                 Correo:{' '}
                 <a
-                  href="mailto:soporte@fmo.org"
+                  href="mailto:sgaleano@fundaorth.org"
                   style={{ color: '#84CC16', fontWeight: 600, textDecoration: 'underline' }}
                 >
-                  soporte@fmo.org
+                  sgaleano@fundaorth.org
                 </a>
               </p>
             </div>
