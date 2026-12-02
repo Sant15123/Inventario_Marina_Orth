@@ -83,12 +83,14 @@ const SHEET_THEMES = {
     text: COLORS.white,
   },
   mobiliario: {
-    tab: COLORS.purplePrimary, // #7B2CBF (General / Institucional)
-    banner: COLORS.purplePrimary,
-    sub: COLORS.purpleDark,
-    header: COLORS.purplePrimary,
-    total: COLORS.purpleDark,
-    text: COLORS.white,
+    tab: COLORS.lime, // #ABD037 (Verde Institucional)
+    banner: COLORS.lime,
+    sub: 'FF8EB122',
+    header: COLORS.lime,
+    total: 'FF8EB122',
+    text: COLORS.navy,
+    subText: COLORS.navy,
+    accentBorder: COLORS.navy,
   },
   papeleria: {
     tab: hexToArgb(brandTokens.programs.TL.hex, 'FF73479C'), // #73479C (TeachLabs)
@@ -234,22 +236,31 @@ function applyBadgeStyle(cell, rawValue) {
 /**
  * Aplica estilos limpios y estrictos a cabeceras de tablas según el tema de la hoja.
  */
-function styleHeaderCell(cell, headerColorArgb = COLORS.purplePrimary, textColorArgb = COLORS.white, align = 'center') {
+function styleHeaderCell(
+  cell,
+  headerColorArgb = COLORS.purplePrimary,
+  textColorArgb = COLORS.white,
+  align = 'center',
+  bottomBorderArgb = COLORS.lime
+) {
   cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: textColorArgb } };
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: headerColorArgb } };
   cell.alignment = { horizontal: align, vertical: 'middle', wrapText: true };
   cell.border = {
     top: { style: 'thin', color: { argb: headerColorArgb } },
-    bottom: { style: 'medium', color: { argb: COLORS.lime } },
+    bottom: { style: 'medium', color: { argb: bottomBorderArgb } },
     left: { style: 'thin', color: { argb: COLORS.borderLight } },
     right: { style: 'thin', color: { argb: COLORS.borderLight } },
   };
 }
 
 /**
- * Crea banner superior + franja de subtítulo con borde inferior lima #ABD037 para hojas de detalle.
+ * Crea banner superior + franja de subtítulo con borde inferior institucional para hojas de detalle.
  */
 function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme) {
+  const accentBorder = theme.accentBorder || COLORS.lime;
+  const subTextColor = theme.subText || COLORS.white;
+
   ws.mergeCells(`A1:${lastColLetter}1`);
   const t1 = ws.getCell('A1');
   t1.value = title;
@@ -263,13 +274,13 @@ function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme)
   subRow.height = 22;
   const t2 = ws.getCell('A2');
   t2.value = subtitle;
-  t2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
+  t2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: subTextColor } };
   t2.alignment = { horizontal: 'center', vertical: 'middle' };
   for (let c = 1; c <= totalCols; c++) {
     const cell = subRow.getCell(c);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.sub } };
     cell.border = {
-      bottom: { style: 'medium', color: { argb: COLORS.lime } },
+      bottom: { style: 'medium', color: { argb: accentBorder } },
     };
   }
 
@@ -281,6 +292,7 @@ function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme)
  * Estiliza la fila de totales de una hoja de detalle de forma uniforme.
  */
 function styleDetailTotalRow(row, totalCols, theme, alignMap = {}) {
+  const accentBorder = theme.accentBorder || COLORS.lime;
   row.height = 24;
   for (let c = 1; c <= totalCols; c++) {
     const cell = row.getCell(c);
@@ -288,8 +300,8 @@ function styleDetailTotalRow(row, totalCols, theme, alignMap = {}) {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.total } };
     cell.alignment = { horizontal: alignMap[c] || 'center', vertical: 'middle' };
     cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.lime } },
-      bottom: { style: 'medium', color: { argb: COLORS.lime } },
+      top: { style: 'medium', color: { argb: accentBorder } },
+      bottom: { style: 'medium', color: { argb: accentBorder } },
       left: { style: 'thin', color: { argb: theme.total } },
       right: { style: 'thin', color: { argb: theme.total } },
     };
@@ -510,24 +522,23 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   });
 
   sheetResumen.getColumn(1).width = 4;   // Margen izquierdo
-  sheetResumen.getColumn(2).width = 42;  // Concepto / Nombre
-  sheetResumen.getColumn(3).width = 24;  // Tipo / Detalle
-  sheetResumen.getColumn(4).width = 18;  // Stock / Sede
-  sheetResumen.getColumn(5).width = 18;  // Mínimo / Equipos
-  sheetResumen.getColumn(6).width = 20;  // Estado / Mobiliario
+  sheetResumen.getColumn(2).width = 52;  // Concepto / Nombre
+  sheetResumen.getColumn(3).width = 30;  // Tipo / Detalle
+  sheetResumen.getColumn(4).width = 22;  // Stock / Sede
+  sheetResumen.getColumn(5).width = 22;  // Mínimo / Equipos
+  sheetResumen.getColumn(6).width = 24;  // Estado / Mobiliario
 
-  // Banner principal (B2:F2)
+  // Banner principal (B2:F2) alargado para dar holgura limpia al logo
   sheetResumen.mergeCells('B2:F2');
   const cellTitulo = sheetResumen.getCell('B2');
   cellTitulo.value = 'FUNDACIÓN MARINA ORTH — BALANCE CONSOLIDADO DE INVENTARIO';
   cellTitulo.font = { name: 'Calibri', size: 14.5, bold: true, color: { argb: COLORS.white } };
   cellTitulo.alignment = {
-    horizontal: logoBuffer ? 'center' : 'center',
+    horizontal: 'center',
     vertical: 'middle',
-    indent: logoBuffer ? 6 : 0,
   };
   cellTitulo.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.purplePrimary } };
-  sheetResumen.getRow(2).height = 36;
+  sheetResumen.getRow(2).height = 52;
 
   if (logoBuffer) {
     try {
@@ -536,8 +547,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
         extension: 'png',
       });
       sheetResumen.addImage(logoImageId, {
-        tl: { col: 1.06, row: 1.08 },
-        ext: { width: 96, height: 39 },
+        tl: { col: 1.04, row: 1.14 },
+        ext: { width: 122, height: 50 },
       });
     } catch (_) {}
   }
@@ -576,7 +587,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
   const aplicarFilaSubheader = (rowNum, valores) => {
     const row = sheetResumen.getRow(rowNum);
-    row.height = 26;
+    row.height = 28;
     valores.forEach((val, i) => {
       const c = row.getCell(i + 2);
       c.value = val;
@@ -595,7 +606,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     ['Equipos de Electrónica e Instrumentación', 'Placa ELE-FMO / Serial', totalElectronica, `${electronica.filter((e) => (e.estado || '').toLowerCase() === 'disponible').length} en bodega`, 'Reutilizable'],
     ['Consumibles de Robótica STEAM', 'Código Rob-XXXX', totalConsumibles, `${roboticaAlertas.length} en alerta`, roboticaAlertas.length > 0 ? 'Reabastecer' : 'Óptimo'],
     ['Referencias de Papelería e Insumos', 'Código Pape-XXXX', totalPapeleria, `${papeleriaAlertas.length} en alerta`, papeleriaAlertas.length > 0 ? 'Reabastecer' : 'Óptimo'],
-    ['Mobiliario y Enseres de Sedes', 'Placa MOB-XXXX', totalMobiliario, `${mobiliario.filter((m) => (m.estado || '').toLowerCase() === 'bueno' || (m.estado_conservacion || '').toLowerCase() === 'bueno').length} operativos`, 'Dotación'],
+    ['Mobiliario', 'Placa MOB-XXXX', totalMobiliario, `${mobiliario.filter((m) => (m.estado || '').toLowerCase() === 'bueno' || (m.estado_conservacion || '').toLowerCase() === 'bueno').length} operativos`, 'Dotación'],
   ];
 
   existenciasData.forEach((rowVals, idx) => {
@@ -1018,10 +1029,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsConsumibles, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 5: "Mobiliario y Enseres" (Institucional · #7B2CBF)
+  // HOJA 5: "Mobiliario" (Verde Institucional · #ABD037)
   // =========================================================================
   const themeMobiliario = SHEET_THEMES.mobiliario;
-  const wsMobiliario = workbook.addWorksheet('Mobiliario y Enseres', {
+  const wsMobiliario = workbook.addWorksheet('Mobiliario', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
     views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
     properties: { tabColor: { argb: themeMobiliario.tab } },
@@ -1031,7 +1042,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     wsMobiliario,
     'N',
     14,
-    'FUNDACIÓN MARINA ORTH — INVENTARIO DE MOBILIARIO Y ENSERES',
+    'FUNDACIÓN MARINA ORTH — INVENTARIO DE MOBILIARIO',
     `Dotación, Mesas de Robótica y Sillería · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${mobiliario.length} muebles`,
     themeMobiliario
   );
@@ -1057,7 +1068,13 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   headerMobRow.values = colsMobiliarioDef.map((c) => c.header);
   headerMobRow.height = 26;
   headerMobRow.eachCell((cell, colNumber) => {
-    styleHeaderCell(cell, themeMobiliario.header, themeMobiliario.text, colsMobiliarioDef[colNumber - 1]?.align || 'center');
+    styleHeaderCell(
+      cell,
+      themeMobiliario.header,
+      themeMobiliario.text,
+      colsMobiliarioDef[colNumber - 1]?.align || 'center',
+      themeMobiliario.accentBorder
+    );
   });
 
   let rMIdx = 6;
