@@ -267,6 +267,24 @@ app.get('/api/consumibles', async (req, res) => {
   }
 });
 
+// 4.0 GET /api/consumibles/:id - Obtiene un consumible por su id real
+app.get('/api/consumibles/:id', async (req, res) => {
+  try {
+    const targetId = String(req.params.id || '').trim();
+    const result = await pool.query(
+      'SELECT * FROM consumibles WHERE LOWER(id) = LOWER($1) LIMIT 1',
+      [targetId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: `Consumible "${targetId}" no encontrado` });
+    }
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    console.error('Error al consultar consumible:', err);
+    res.status(500).json({ success: false, error: 'Error al consultar consumible' });
+  }
+});
+
 // Whitelists estrictas alineadas con el esquema real en Supabase / PostgreSQL
 const MOBILIARIO_COLUMNS = [
   'placa',
@@ -503,6 +521,23 @@ app.get('/api/equipos-electronica/siguiente-placa', async (req, res) => {
   }
 });
 
+app.get('/api/equipos-electronica/:placa', async (req, res) => {
+  try {
+    const target = String(req.params.placa || '').trim();
+    const result = await pool.query(
+      'SELECT * FROM equipos_electronica WHERE LOWER(placa) = LOWER($1) OR id::text = $1 LIMIT 1',
+      [target]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: `No se encontró el equipo de electrónica con placa "${target}"` });
+    }
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    console.error('Error al consultar equipo de electrónica:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al obtener equipo de electrónica' });
+  }
+});
+
 app.post('/api/equipos-electronica', async (req, res) => {
   try {
     const cleanBody = pickWhitelistedFields(req.body, ELECTRONICA_COLUMNS);
@@ -674,6 +709,23 @@ app.get('/api/mobiliario/siguiente-placa', async (req, res) => {
     res.json({ success: true, data: { placa: `MOB-${String(nextNum).padStart(4, '0')}`, numero: nextNum } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/mobiliario/:placa', async (req, res) => {
+  try {
+    const target = String(req.params.placa || '').trim();
+    const result = await pool.query(
+      'SELECT * FROM mobiliario WHERE LOWER(placa) = LOWER($1) OR id::text = $1 LIMIT 1',
+      [target]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: `No se encontró el mobiliario con placa "${target}"` });
+    }
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    console.error('Error al consultar mobiliario:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al obtener mobiliario' });
   }
 });
 

@@ -149,9 +149,13 @@ export default function ModalDetalleActivo({
           detalle.categoria === 'Mobiliario' ||
           detalle.category === 'Mobiliario' ||
           (detalle.placa && String(detalle.placa).toUpperCase().startsWith('MOB-')) ||
-          (detalle.codigo && String(detalle.codigo).toUpperCase().startsWith('MOB-')) ||
-          Boolean(detalle.material_fabricacion) ||
-          Boolean(detalle.dimensiones)
+          Boolean(
+            detalle.material_fabricacion ||
+            detalle.estado_conservacion ||
+            detalle.ubicacion_especifica ||
+            detalle.proveedor_origen ||
+            detalle.dimensiones
+          )
         )
       : fetchTipo === 'mobiliario'
   );
@@ -445,8 +449,8 @@ export default function ModalDetalleActivo({
               </div>
 
               <div className="grid grid-cols-2 gap-y-3 gap-x-4">
-                {renderKeyValue('Categoría', detalle.categoria || detalle.category)}
-                {renderKeyValue('Condición', detalle.condicion || detalle.estado_fisico)}
+                {renderKeyValue('Categoría', detalle.subcategoria || detalle.categoria || detalle.category)}
+                {renderKeyValue('Condición', detalle.estado_conservacion || detalle.condicion || detalle.estado_fisico)}
                 <div
                   className="flex flex-col items-start gap-1 min-w-0"
                   style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px', minWidth: 0 }}
@@ -465,6 +469,8 @@ export default function ModalDetalleActivo({
                         ? 'TeachLabs'
                         : detalle.itemType === 'consumible' || detalle.subtipo === 'robotica' || String(detalle.id || '').toLowerCase().startsWith('rob')
                         ? 'Robótica'
+                        : esMobiliario
+                        ? 'Administrativo'
                         : 'Nuevas Tecnologías')
                     }
                     defaultProgram={
@@ -489,7 +495,9 @@ export default function ModalDetalleActivo({
                 </div>
                 {renderKeyValue(
                   'Stock Registrado',
-                  `${detalle.cantidad ?? 1} und (${detalle.disponible !== undefined ? detalle.disponible : 1} disp.)`
+                  esElectronica || esMobiliario || esActivo
+                    ? `${Math.max(1, Number(detalle.cantidad ?? 1) || 1)} und`
+                    : `${Number(detalle.cantidad ?? detalle.disponible ?? 0)} und (${Number(detalle.disponible ?? detalle.cantidad ?? 0)} disp.)`
                 )}
               </div>
 
@@ -499,13 +507,24 @@ export default function ModalDetalleActivo({
                 </span>
                 <p
                   className={`text-xs m-0 leading-relaxed ${
-                    detalle.descripcion || detalle.description
+                    detalle.descripcion || detalle.description || (esMobiliario && (detalle.material || detalle.color || detalle.dimensiones))
                       ? 'text-slate-700 dark:text-slate-300'
                       : 'text-slate-400 dark:text-slate-500 italic'
                   }`}
                   style={{ fontSize: '13px', lineHeight: 1.45 }}
                 >
-                  {detalle.descripcion || detalle.description || 'Sin descripción registrada.'}
+                  {detalle.descripcion ||
+                    detalle.description ||
+                    (esMobiliario
+                      ? [
+                          detalle.material ? `Material: ${detalle.material}` : '',
+                          detalle.color ? `Color: ${detalle.color}` : '',
+                          detalle.dimensiones ? `Dimensiones: ${detalle.dimensiones}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : '') ||
+                    'Sin descripción registrada.'}
                 </p>
               </div>
             </div>
@@ -531,9 +550,19 @@ export default function ModalDetalleActivo({
               </div>
 
               <div className="grid grid-cols-2 gap-y-3 gap-x-4">
-                {renderKeyValue('Marca / Fabricante', detalle.marca)}
-                {renderKeyValue('Modelo Técnico', detalle.modelo || detalle.model)}
-                {renderKeyValue('Serial de Fábrica', detalle.serial, { isMono: true })}
+                {renderKeyValue(
+                  esMobiliario ? 'Material' : 'Marca / Fabricante',
+                  esMobiliario ? (detalle.material || detalle.marca) : detalle.marca
+                )}
+                {renderKeyValue(
+                  esMobiliario ? 'Color' : 'Modelo Técnico',
+                  esMobiliario ? (detalle.color || detalle.modelo) : (detalle.modelo || detalle.model)
+                )}
+                {renderKeyValue(
+                  esMobiliario ? 'Dimensiones' : 'Serial de Fábrica',
+                  esMobiliario ? (detalle.dimensiones || detalle.serial) : detalle.serial,
+                  { isMono: !esMobiliario }
+                )}
                 {renderKeyValue(
                   'Responsable / Custodio',
                   detalle.responsable || detalle.custodio
@@ -555,9 +584,9 @@ export default function ModalDetalleActivo({
                     className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
                     style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.04em' }}
                   >
-                    Estante / Caja / Gaveta:
+                    {esMobiliario ? 'Ubicación Específica:' : 'Estante / Caja / Gaveta:'}
                   </span>
-                  {detalle.ubicacion_estante ? (
+                  {(detalle.ubicacion_especifica || detalle.ubicacion_estante) ? (
                     <span
                       className="inline-flex items-center gap-1.5 w-fit max-w-full self-start px-3 py-1 rounded-md text-xs font-semibold bg-lime-50 text-lime-800 dark:bg-lime-950/60 dark:text-lime-300 border border-lime-200 dark:border-lime-700/60"
                       style={{
@@ -577,7 +606,7 @@ export default function ModalDetalleActivo({
                       }}
                     >
                       <span>📦</span>
-                      <span>{detalle.ubicacion_estante}</span>
+                      <span>{detalle.ubicacion_especifica || detalle.ubicacion_estante}</span>
                     </span>
                   ) : (
                     <span className="text-sm text-slate-400 dark:text-slate-500 font-normal">No registrado</span>
@@ -632,7 +661,7 @@ export default function ModalDetalleActivo({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-3 gap-x-4">
-                {renderKeyValue('Proveedor', detalle.proveedor)}
+                {renderKeyValue('Proveedor', detalle.proveedor_origen || detalle.proveedor)}
                 {renderKeyValue(
                   esElectronica ? 'Valor Estimado (COP)' : 'Valor Compra',
                   (detalle.valor_compra ?? detalle.valor_estimado) != null &&

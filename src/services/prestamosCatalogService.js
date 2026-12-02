@@ -248,7 +248,8 @@ export async function fetchFreshPrestamosCatalog(fallbackItems = []) {
           area_asignada: e.area_asignada || 'Robótica',
           minStock: 1,
           units: [unitObj],
-          quantity: 1,
+          quantity: Math.max(1, Number(e.cantidad ?? 1) || 1),
+          cantidad: Math.max(1, Number(e.cantidad ?? 1) || 1),
         });
       });
     }

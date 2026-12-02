@@ -671,7 +671,7 @@ export default function InventarioView({
   const handleOpenDetalleElectronica = (e) => {
     if (!e) return;
     abrirModalDetalle(
-      e.placa || e.codigo || e.id,
+      e.placa || e.id,
       { nombre: e.nombre || e.material || e.name || 'Equipo de Electrónica' },
       'electronica'
     );
@@ -2462,24 +2462,26 @@ export default function InventarioView({
   const mapDetalleByTipo = (raw, tipo = 'equipo') => {
     if (!raw) return null;
     if (tipo === 'electronica') {
+      const cantReal = Math.max(1, Number(raw.cantidad ?? 1) || 1);
       return {
         ...raw,
         itemType: 'electronica',
         isEquipo: true,
-        placa: raw.placa || raw.codigo || raw.id || 'S/C',
+        placa: raw.placa || raw.id || 'S/C',
         nombre: raw.nombre || raw.material || raw.name || 'Equipo de Electrónica',
         categoria: raw.subcategoria || raw.categoria || 'Equipos de Electrónica',
         subcategoria: raw.subcategoria || raw.categoria || 'Instrumentación',
-        area_asignada: raw.area_asignada || raw.area || raw.programa || 'Robótica',
+        area_asignada: raw.area_asignada || raw.area || 'Robótica',
         condicion: raw.condicion || raw.estado_fisico || '',
-        cantidad: raw.cantidad ?? 1,
-        disponible: raw.disponible ?? raw.cantidad ?? 1,
+        cantidad: cantReal,
+        disponible: cantReal,
         sede: raw.sede || 'Medellín',
         ubicacion: raw.ubicacion || '',
-        responsable: raw.responsable || raw.custodio || '',
-        fecha_compra: raw.fecha_compra || raw.fecha_adquisicion || null,
-        valor_compra: raw.valor_compra ?? raw.valor_estimado ?? null,
-        observaciones: raw.observaciones || raw.notas || raw.descripcion || '',
+        responsable: raw.responsable || '',
+        fecha_compra: raw.fecha_adquisicion || raw.fecha_compra || null,
+        valor_compra: raw.valor_estimado ?? raw.valor_compra ?? null,
+        observaciones: raw.observaciones || '',
+        descripcion: raw.observaciones || raw.descripcion || '',
       };
     }
     if (tipo === 'consumible') {
@@ -2510,14 +2512,36 @@ export default function InventarioView({
       };
     }
     if (tipo === 'mobiliario') {
+      const cantReal = Math.max(1, Number(raw.cantidad ?? 1) || 1);
       return {
         ...raw,
         itemType: 'mobiliario',
         isEquipo: false,
-        placa: raw.placa || raw.codigo || raw.id || 'S/C',
+        placa: raw.placa || raw.id || 'S/C',
         nombre: raw.nombre || raw.material || raw.name || 'Mobiliario',
         categoria: raw.categoria || 'Mobiliario',
         category: raw.categoria || 'Mobiliario',
+        cantidad: cantReal,
+        disponible: cantReal,
+        condicion: raw.estado_conservacion || raw.condicion || 'Bueno',
+        estado: raw.estado_conservacion || raw.estado || 'Disponible',
+        sede: raw.sede || 'Medellín',
+        ubicacion: raw.ubicacion_especifica || raw.sede || 'Medellín',
+        ubicacion_estante: raw.ubicacion_especifica || '',
+        proveedor: raw.proveedor_origen || '',
+        area_asignada: 'Administrativo',
+        descripcion:
+          [
+            raw.material ? `Material: ${raw.material}` : '',
+            raw.color ? `Color: ${raw.color}` : '',
+            raw.dimensiones ? `Dim: ${raw.dimensiones}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ') ||
+          raw.observaciones ||
+          '',
+        observaciones: raw.observaciones || '',
+        en_contabilidad: Boolean(raw.en_contabilidad),
       };
     }
     return mapEquipoItem(raw);
@@ -3990,25 +4014,28 @@ export default function InventarioView({
                         title="Seleccionar o deseleccionar todos los equipos visibles"
                       />
                     </th>
-                    <th style={{ width: '12%', minWidth: '110px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '11%', minWidth: '105px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       PLACA / CÓDIGO
                     </th>
-                    <th style={{ width: '23%', minWidth: '220px', padding: '10px 10px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '20%', minWidth: '195px', padding: '10px 10px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       EQUIPO & MODELO
                     </th>
-                    <th style={{ width: '14%', minWidth: '135px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '8%', minWidth: '80px', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                      CANTIDAD
+                    </th>
+                    <th style={{ width: '13%', minWidth: '125px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       SUBCATEGORÍA
                     </th>
-                    <th style={{ width: '12%', minWidth: '120px', padding: '10px 8px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '12%', minWidth: '115px', padding: '10px 8px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       PROGRAMA FMO
                     </th>
-                    <th style={{ width: '15%', minWidth: '150px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '13%', minWidth: '135px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       SEDE / UBICACIÓN
                     </th>
                     <th style={{ width: '10%', minWidth: '95px', padding: '10px 8px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       ESTADO
                     </th>
-                    <th style={{ width: '14%', minWidth: '130px', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '13%', minWidth: '125px', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       ACCIONES
                     </th>
                   </tr>
@@ -4019,6 +4046,7 @@ export default function InventarioView({
                     const nombre = e.nombre || e.material || e.name || 'Equipo de Electrónica';
                     const sede = e.sede || e.ubicacion || 'Medellín';
                     const subcat = e.subcategoria || e.categoria || 'Instrumentación';
+                    const cant = Math.max(1, Number(e.cantidad ?? 1) || 1);
                     const estado = e.estado || 'Disponible';
                     const estadoLower = estado.toLowerCase();
                     const isSelected = isQRSelected(code);
@@ -4098,8 +4126,14 @@ export default function InventarioView({
                             >
                               {[e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipo institucional'}
                               {e.serial ? ` · S/N: ${e.serial}` : ''}
-                              {` · ${Math.max(1, Number(e.cantidad ?? 1) || 1)} und`}
                             </span>
+                          </div>
+                        </td>
+
+                        {/* Cantidad */}
+                        <td style={{ padding: '8px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                          <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            {cant} <span className="text-xs text-slate-500 font-normal">und</span>
                           </div>
                         </td>
 

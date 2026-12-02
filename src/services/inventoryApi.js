@@ -263,135 +263,8 @@ export const extraerArreglo = (res) => {
   return []; // Fallback seguro para no romper la interfaz
 };
 
-// Catálogo semilla oficial de Equipos de Electrónica & Instrumentación Reutilizables (SIGA-FMO)
-export const DEFAULT_EQUIPOS_ELECTRONICA = [
-  {
-    id: 1,
-    placa: 'ELE-FMO-001',
-    nombre: 'Multímetro Digital Automotriz True RMS',
-    subcategoria: 'Instrumentación',
-    marca: 'Uni-T',
-    modelo: 'UT61E+',
-    serial: 'UT2026-001',
-    cantidad: 1,
-    condicion: 'Excelente / Nuevo',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Medellín',
-    ubicacion: 'Taller de Electrónica - Estante A1',
-    fecha_adquisicion: '2026-01-15',
-    valor_estimado: 380000,
-    observaciones: 'Equipo de alta precisión para talleres STEAM y medición de circuitos.',
-  },
-  {
-    id: 2,
-    placa: 'ELE-FMO-002',
-    nombre: 'Estación de Soldadura y Cautín Digital 60W',
-    subcategoria: 'Herramienta Electrónica',
-    marca: 'Yihua',
-    modelo: '936B',
-    serial: 'YH-936-042',
-    cantidad: 1,
-    condicion: 'Bueno',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Medellín',
-    ubicacion: 'Mesa de Trabajo 3',
-    fecha_adquisicion: '2026-02-01',
-    valor_estimado: 240000,
-    observaciones: 'Control térmico ESD Safe con soporte y esponja limpiadora.',
-  },
-  {
-    id: 3,
-    placa: 'ELE-FMO-003',
-    nombre: 'Fuente de Poder Regulable DC 30V 10A',
-    subcategoria: 'Instrumentación',
-    marca: 'Wanptek',
-    modelo: 'DPS3010U',
-    serial: 'WP-3010-88',
-    cantidad: 1,
-    condicion: 'Bueno',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Medellín',
-    ubicacion: 'Laboratorio de Robótica',
-    fecha_adquisicion: '2026-02-10',
-    valor_estimado: 450000,
-    observaciones: 'Display digital de 4 dígitos con protección contra sobrecorriente.',
-  },
-  {
-    id: 4,
-    placa: 'ELE-FMO-004',
-    nombre: 'Osciloscopio Digital Portátil 100MHz 2CH',
-    subcategoria: 'Instrumentación',
-    marca: 'Hantek',
-    modelo: 'DSO2D10',
-    serial: 'HT-2D10-15',
-    cantidad: 1,
-    condicion: 'Bueno',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Carmen de Viboral',
-    ubicacion: 'Laboratorio STEAM Sede Carmen',
-    fecha_adquisicion: '2026-01-20',
-    valor_estimado: 1250000,
-    observaciones: 'Incluye 2 sondas x1/x10 y generador de funciones integrado.',
-  },
-  {
-    id: 5,
-    placa: 'ELE-FMO-005',
-    nombre: 'Kit Educativo Arduino UNO R3 Reutilizable',
-    subcategoria: 'Placas de Desarrollo',
-    marca: 'Arduino',
-    modelo: 'UNO R3 Oficial',
-    serial: 'ARD-UNO-501',
-    cantidad: 1,
-    condicion: 'Excelente / Nuevo',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Medellín',
-    ubicacion: 'Caja Organizadora 12',
-    fecha_adquisicion: '2026-02-15',
-    valor_estimado: 115000,
-    observaciones: 'Microcontrolador ATmega328P para semilleros y clubes formativos.',
-  },
-  {
-    id: 6,
-    placa: 'ELE-FMO-006',
-    nombre: 'Tarjeta de Desarrollo ESP32 Wi-Fi + BT',
-    subcategoria: 'Placas de Desarrollo',
-    marca: 'Espressif',
-    modelo: 'NodeMCU-32S',
-    serial: 'ESP32-WROOM-09',
-    cantidad: 1,
-    condicion: 'Excelente / Nuevo',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Medellín',
-    ubicacion: 'Gaveta E-02',
-    fecha_adquisicion: '2026-02-18',
-    valor_estimado: 55000,
-    observaciones: 'Módulo IoT dual-core para proyectos conectados.',
-  },
-  {
-    id: 7,
-    placa: 'ELE-FMO-007',
-    nombre: 'Generador de Señales DDS Arbitrario 60MHz',
-    subcategoria: 'Instrumentación',
-    marca: 'FeelTech',
-    modelo: 'FY6900',
-    serial: 'FT-6900-22',
-    cantidad: 1,
-    condicion: 'Bueno',
-    estado: 'Disponible',
-    area_asignada: 'Robótica',
-    sede: 'Medellín',
-    ubicacion: 'Taller Central',
-    fecha_adquisicion: '2026-02-22',
-    valor_estimado: 520000,
-    observaciones: 'Generador de onda senoidal, cuadrada, rampa y pulsos.',
-  },
-];
+const isUuidValue = (val) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(val || '').trim());
 
 // Notificador ligero entre pestañas del mismo navegador (sin crear dependencia circular)
 const notifyComprasSyncChannel = (payload = {}) => {
@@ -463,11 +336,9 @@ export const inventoryApi = {
         if (targetId) {
           await supabase.from('equipos').update(patch).eq('id', targetId);
           await supabase.from('activos').update(patch).eq('id', targetId);
-          await supabase.from('equipos_electronica').update(patch).eq('id', targetId);
         } else if (targetPlaca) {
           await supabase.from('equipos').update(patch).eq('placa', targetPlaca);
           await supabase.from('activos').update(patch).eq('placa', targetPlaca);
-          await supabase.from('equipos_electronica').update(patch).eq('placa', targetPlaca);
         }
       }
     } catch (sbE) {
@@ -555,15 +426,24 @@ export const inventoryApi = {
 
   getEquipoElectronicaById: async (idOrPlaca, options = {}) => {
     const rawId = String(idOrPlaca || '').trim();
-    const normalizedId = rawId.toLowerCase();
+    if (!rawId) {
+      throw new Error('Identificador de equipo de electrónica no proporcionado');
+    }
+
+    try {
+      const json = await request(`/equipos-electronica/${encodeURIComponent(rawId)}`, options);
+      const data = json?.data !== undefined ? json.data : json;
+      if (data && (data.placa || data.id)) return data;
+    } catch (err) {
+      if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
+    }
+
     try {
       const { supabase } = await import('./supabase');
       if (supabase) {
-        let query = supabase
-          .from('equipos_electronica')
-          .select('*')
-          .or(`placa.ilike.${rawId},id.ilike.${rawId}`)
-          .limit(1);
+        let query = supabase.from('equipos_electronica').select('*');
+        query = isUuidValue(rawId) ? query.eq('id', rawId) : query.ilike('placa', rawId);
+        query = query.limit(1);
         if (options?.signal && typeof query.abortSignal === 'function') {
           query = query.abortSignal(options.signal);
         }
@@ -579,13 +459,7 @@ export const inventoryApi = {
       if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
     }
 
-    const fallback = DEFAULT_EQUIPOS_ELECTRONICA.find(
-      (it) => String(it.placa || it.codigo || it.id || '').toLowerCase().trim() === normalizedId
-    );
-    if (!fallback) {
-      throw new Error(`No se encontró el equipo de electrónica con código "${rawId}"`);
-    }
-    return fallback;
+    throw new Error(`No se encontró el equipo de electrónica con placa "${rawId}"`);
   },
 
   getPapeleriaById: async (id, options = {}) => {
@@ -626,14 +500,24 @@ export const inventoryApi = {
 
   getMobiliarioById: async (idOrPlaca, options = {}) => {
     const rawId = String(idOrPlaca || '').trim();
+    if (!rawId) {
+      throw new Error('Identificador de mobiliario no proporcionado');
+    }
+
+    try {
+      const json = await request(`/mobiliario/${encodeURIComponent(rawId)}`, options);
+      const data = json?.data !== undefined ? json.data : json;
+      if (data && (data.placa || data.id)) return data;
+    } catch (err) {
+      if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
+    }
+
     try {
       const { supabase } = await import('./supabase');
       if (supabase) {
-        let query = supabase
-          .from('mobiliario')
-          .select('*')
-          .or(`placa.ilike.${rawId},id.ilike.${rawId}`)
-          .limit(1);
+        let query = supabase.from('mobiliario').select('*');
+        query = isUuidValue(rawId) ? query.eq('id', rawId) : query.ilike('placa', rawId);
+        query = query.limit(1);
         if (options?.signal && typeof query.abortSignal === 'function') {
           query = query.abortSignal(options.signal);
         }
@@ -649,12 +533,7 @@ export const inventoryApi = {
       if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
     }
 
-    const json = await request(`/mobiliario/${encodeURIComponent(rawId)}`, options);
-    const data = json?.data !== undefined ? json.data : json;
-    if (!data || (!data.placa && !data.id)) {
-      throw new Error(`No se encontró el mobiliario con código "${rawId}"`);
-    }
-    return data;
+    throw new Error(`No se encontró el mobiliario con placa "${rawId}"`);
   },
 
   // Obtener ítem universal (sea equipo tecnológico, mobiliario, robótica o papelería)
@@ -665,17 +544,9 @@ export const inventoryApi = {
     // 0. Si es Equipo de Electrónica (ELE-XXXX)
     if (idLower.startsWith('ele')) {
       try {
-        const { supabase } = await import('./supabase');
-        if (supabase) {
-          const { data, error } = await supabase
-            .from('equipos_electronica')
-            .select('*')
-            .or(`placa.ilike.${rawId},id.ilike.${rawId}`)
-            .limit(1)
-            .maybeSingle();
-          if (!error && data) {
-            return { ...data, __tipo: 'electronica', tipo: 'electronica' };
-          }
+        const data = await inventoryApi.getEquipoElectronicaById(rawId);
+        if (data) {
+          return { ...data, __tipo: 'electronica', tipo: 'electronica' };
         }
       } catch (_) { }
     }
@@ -683,24 +554,8 @@ export const inventoryApi = {
     // 1. Si es Mobiliario (MOB-XXXX)
     if (idLower.startsWith('mob')) {
       try {
-        const { supabase } = await import('./supabase');
-        if (supabase) {
-          const { data, error } = await supabase
-            .from('mobiliario')
-            .select('*')
-            .or(`placa.ilike.${rawId},id.ilike.${rawId}`)
-            .limit(1)
-            .maybeSingle();
-          if (!error && data) {
-            return { ...data, __tipo: 'mobiliario', tipo: 'mobiliario' };
-          }
-        }
-      } catch (_) { }
-
-      try {
-        const json = await request(`/mobiliario/${encodeURIComponent(rawId)}`);
-        const data = json?.data !== undefined ? json.data : json;
-        if (data && (data.placa || data.id)) {
+        const data = await inventoryApi.getMobiliarioById(rawId);
+        if (data) {
           return { ...data, __tipo: 'mobiliario', tipo: 'mobiliario' };
         }
       } catch (_) { }
@@ -786,17 +641,18 @@ export const inventoryApi = {
       } catch (_) { }
 
       try {
+        const mob = await inventoryApi.getMobiliarioById(rawId);
+        if (mob) return { ...mob, __tipo: 'mobiliario', tipo: 'mobiliario' };
+      } catch (_) { }
+
+      try {
+        const ele = await inventoryApi.getEquipoElectronicaById(rawId);
+        if (ele) return { ...ele, __tipo: 'electronica', tipo: 'electronica' };
+      } catch (_) { }
+
+      try {
         const { supabase } = await import('./supabase');
         if (supabase) {
-          // Intentar en mobiliario
-          const { data: mob } = await supabase
-            .from('mobiliario')
-            .select('*')
-            .or(`placa.ilike.${rawId},id.ilike.${rawId}`)
-            .limit(1)
-            .maybeSingle();
-          if (mob) return { ...mob, __tipo: 'mobiliario', tipo: 'mobiliario' };
-
           // Intentar en papeleria
           const { data: pap } = await supabase
             .from('papeleria')
@@ -1049,8 +905,15 @@ export const inventoryApi = {
 
   createMobiliario: async (data) => {
     const payload = pickMobiliarioPayload(data, true);
-    let result = null;
     try {
+      const json = await request('/mobiliario', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const resData = json?.data !== undefined ? json.data : json;
+      if (resData) return resData;
+    } catch (apiErr) {
+      console.warn('Aviso createMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: supaData, error } = await supabase
@@ -1058,59 +921,39 @@ export const inventoryApi = {
           .insert([payload])
           .select()
           .single();
-        if (!error && supaData) {
-          result = supaData;
-        }
+        if (error) throw new Error(error.message || apiErr.message);
+        if (supaData) return supaData;
       }
-    } catch (_) {}
-
-    if (!result) {
-      const json = await request('/mobiliario', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      result = json?.data !== undefined ? json.data : json;
+      throw apiErr;
     }
-    return result;
+    return payload;
   },
 
   updateMobiliario: async (idOrPlaca, data) => {
     const target = String(idOrPlaca || data?.id || data?.placa || '').trim();
     const payload = pickMobiliarioPayload(data, false);
-    let updatedResult = null;
-    let supaErrLast = null;
 
     try {
+      const json = await request(`/mobiliario/${encodeURIComponent(target)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const resData = json?.data !== undefined ? json.data : json;
+      if (resData) return resData;
+    } catch (apiErr) {
+      console.warn('Aviso updateMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase && target) {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(target);
         let query = supabase.from('mobiliario').update(payload);
-        query = isUuid ? query.eq('id', target) : query.eq('placa', target);
+        query = isUuidValue(target) ? query.eq('id', target) : query.ilike('placa', target);
         const { data: supaData, error } = await query.select();
-        if (error) {
-          supaErrLast = error;
-        } else if (Array.isArray(supaData) && supaData.length > 0) {
-          updatedResult = supaData[0];
-        }
+        if (error) throw new Error(error.message || apiErr.message);
+        if (Array.isArray(supaData) && supaData.length > 0) return supaData[0];
       }
-    } catch (err) {
-      supaErrLast = err;
+      throw apiErr;
     }
 
-    if (!updatedResult) {
-      try {
-        const json = await request(`/mobiliario/${encodeURIComponent(target)}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
-        updatedResult = json?.data !== undefined ? json.data : json;
-      } catch (apiErr) {
-        if (supaErrLast) throw new Error(supaErrLast.message || apiErr.message);
-        throw apiErr;
-      }
-    }
-
-    return updatedResult;
+    return { ...payload, placa: payload.placa || target };
   },
 
   // 2.3 Equipos de Electrónica & Instrumentación Reutilizables (SIGA-FMO)
@@ -1118,7 +961,7 @@ export const inventoryApi = {
     try {
       const json = await request('/equipos-electronica', options);
       const list = extraerArreglo(json);
-      if (Array.isArray(list) && list.length > 0) {
+      if (Array.isArray(list)) {
         return list;
       }
     } catch (err) {
@@ -1141,7 +984,7 @@ export const inventoryApi = {
           abortErr.name = 'AbortError';
           throw abortErr;
         }
-        if (!error && Array.isArray(data) && data.length > 0) {
+        if (!error && Array.isArray(data)) {
           return data;
         }
       }
@@ -1149,8 +992,7 @@ export const inventoryApi = {
       if (options?.signal?.aborted || err?.name === 'AbortError') throw err;
     }
 
-    // Fallback con catálogo oficial de semillas FMO si Supabase estuviera temporalmente inaccesible
-    return DEFAULT_EQUIPOS_ELECTRONICA;
+    return [];
   },
 
   getSiguientePlacaElectronica: async () => {
@@ -1179,16 +1021,6 @@ export const inventoryApi = {
       }
     } catch (_) { }
 
-    if (maxNum === 0) {
-      DEFAULT_EQUIPOS_ELECTRONICA.forEach((it) => {
-        const m = String(it.placa || '').match(/ELE-FMO-(\d+)/i);
-        if (m && m[1]) {
-          const n = parseInt(m[1], 10);
-          if (n > maxNum) maxNum = n;
-        }
-      });
-    }
-
     const nextNum = maxNum + 1;
     const formattedNum = String(nextNum).padStart(3, '0');
     return { placa: `ELE-FMO-${formattedNum}`, numero: nextNum };
@@ -1199,6 +1031,13 @@ export const inventoryApi = {
 
     let result = null;
     try {
+      const json = await request('/equipos-electronica', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      result = json?.data !== undefined ? json.data : json;
+    } catch (apiErr) {
+      console.warn('Aviso insert equipos_electronica API, intentando Supabase:', apiErr.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: inserted, error } = await supabase
@@ -1206,23 +1045,10 @@ export const inventoryApi = {
           .insert(payload)
           .select()
           .single();
-        if (!error && inserted) {
-          result = inserted;
-        }
-      }
-    } catch (err) {
-      console.warn('Aviso insert equipos_electronica Supabase:', err.message);
-    }
-
-    if (!result) {
-      try {
-        const json = await request('/equipos-electronica', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        result = json?.data !== undefined ? json.data : json;
-      } catch (apiErr) {
-        console.warn('Aviso insert equipos_electronica API:', apiErr.message);
+        if (error) throw new Error(error.message || apiErr.message);
+        result = inserted;
+      } else {
+        throw apiErr;
       }
     }
 
@@ -1247,58 +1073,52 @@ export const inventoryApi = {
     const patch = pickElectronicaPayload(updates, false);
     let updatedRow = null;
     try {
+      const json = await request(`/equipos-electronica/${encodeURIComponent(targetPlaca)}`, {
+        method: 'PUT',
+        body: JSON.stringify(patch),
+      });
+      updatedRow = json?.data !== undefined ? json.data : json;
+    } catch (apiErr) {
+      console.warn('Aviso API update equipos_electronica, intentando Supabase:', apiErr.message);
       const { supabase } = await import('./supabase');
       if (supabase && targetPlaca) {
-        const { data: supaData, error } = await supabase
-          .from('equipos_electronica')
-          .update(patch)
-          .eq('placa', targetPlaca)
-          .select();
-        if (!error && Array.isArray(supaData) && supaData.length > 0) {
+        let query = supabase.from('equipos_electronica').update(patch);
+        query = isUuidValue(targetPlaca) ? query.eq('id', targetPlaca) : query.ilike('placa', targetPlaca);
+        const { data: supaData, error } = await query.select();
+        if (error) throw new Error(error.message || apiErr.message);
+        if (Array.isArray(supaData) && supaData.length > 0) {
           updatedRow = supaData[0];
         }
-      }
-    } catch (err) {
-      console.warn('Aviso update equipos_electronica:', err.message);
-    }
-
-    if (!updatedRow && targetPlaca) {
-      try {
-        const json = await request(`/equipos-electronica/${encodeURIComponent(targetPlaca)}`, {
-          method: 'PUT',
-          body: JSON.stringify(patch),
-        });
-        updatedRow = json?.data !== undefined ? json.data : json;
-      } catch (apiErr) {
-        console.warn('Aviso API update equipos_electronica:', apiErr.message);
+      } else {
+        throw apiErr;
       }
     }
 
     // Registrar en auditoría / movimientos
     try {
       const descCambios = [
-        updates.nombre ? `Nombre: ${updates.nombre}` : null,
-        updates.subcategoria ? `Subcategoría: ${updates.subcategoria}` : null,
-        updates.area_asignada || updates.area ? `Programa FMO: ${updates.area_asignada || updates.area}` : null,
-        updates.condicion ? `Condición: ${updates.condicion}` : null,
-        updates.estado ? `Estado: ${updates.estado}` : null,
-        updates.sede ? `Sede: ${updates.sede}` : null,
-        updates.ubicacion ? `Ubicación: ${updates.ubicacion}` : null,
-        updates.responsable !== undefined ? `Custodio: ${updates.responsable || 'Sin asignar'}` : null,
+        patch.nombre ? `Nombre: ${patch.nombre}` : null,
+        patch.subcategoria ? `Subcategoría: ${patch.subcategoria}` : null,
+        patch.area_asignada ? `Programa FMO: ${patch.area_asignada}` : null,
+        patch.condicion ? `Condición: ${patch.condicion}` : null,
+        patch.estado ? `Estado: ${patch.estado}` : null,
+        patch.sede ? `Sede: ${patch.sede}` : null,
+        patch.ubicacion ? `Ubicación: ${patch.ubicacion}` : null,
+        patch.responsable !== undefined ? `Custodio: ${patch.responsable || 'Sin asignar'}` : null,
       ].filter(Boolean).join(' | ');
 
       await registrarAuditoria({
         tipo: 'Actualizaciones',
-        elemento: `Equipo de Electrónica (${placa})`,
-        id_referencia: placa,
-        cantidad: 1,
-        responsable: updates.responsable || 'Administrador',
-        sede: updates.sede || 'Medellín',
-        motivo: `Actualización de ficha técnica ${placa}. ${descCambios || 'Modificación técnica de parámetros'}`,
+        elemento: `Equipo de Electrónica (${targetPlaca})`,
+        id_referencia: targetPlaca,
+        cantidad: Number(patch.cantidad) || 1,
+        responsable: patch.responsable || 'Administrador',
+        sede: patch.sede || 'Medellín',
+        motivo: `Actualización de ficha técnica ${targetPlaca}. ${descCambios || 'Modificación técnica de parámetros'}`,
       });
     } catch (_) { }
 
-    return { placa, ...updates };
+    return updatedRow || { placa: targetPlaca, ...patch };
   },
 
   deleteEquipoElectronica: async (placa, motivo = 'Baja de equipo') => {
