@@ -1,4 +1,5 @@
-import { LogoBlanco } from '../components/ProgramBadge';
+import { LogoBlanco, PROGRAM_ASSETS } from '../components/ProgramBadge';
+import TrazoMoradoBg from '../assets/SIGA_FMO_Brand_Assets_PNG/Trazo_morado.png';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -15,6 +16,53 @@ import {
   Clock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+
+const FLOATING_PROGRAM_BADGES = [
+  {
+    key: 'NT',
+    title: 'Nuevas Tecnologías (NT)',
+    src: PROGRAM_ASSETS.NT.circleSrc,
+    style: { top: '-28px', left: '26%', width: '56px', height: '56px' },
+    delay: '0s',
+  },
+  {
+    key: 'ROB',
+    title: 'Robótica (ROB)',
+    src: PROGRAM_ASSETS.ROB.circleSrc,
+    style: { top: '-36px', left: '48%', transform: 'translateX(-50%)', width: '64px', height: '64px' },
+    delay: '0.7s',
+  },
+  {
+    key: 'BE',
+    title: 'Becas (BE)',
+    src: PROGRAM_ASSETS.BE.circleSrc,
+    style: { top: '-28px', right: '24%', width: '56px', height: '56px' },
+    delay: '1.4s',
+  },
+  {
+    key: 'HSPV',
+    title: 'Habilidades para la Vida (HSPV)',
+    src: PROGRAM_ASSETS.HSPV.circleSrc,
+    style: { bottom: '64px', left: '-28px', width: '56px', height: '56px' },
+    delay: '2.1s',
+  },
+  {
+    key: 'TL',
+    title: 'TeachLabs (TL)',
+    src: PROGRAM_ASSETS.TL.circleSrc,
+    style: { bottom: '-32px', left: '46%', transform: 'translateX(-50%)', width: '64px', height: '64px' },
+    delay: '2.8s',
+  },
+  {
+    key: 'INGLES',
+    title: 'Inglés (INGLES)',
+    src: PROGRAM_ASSETS.INGLES.circleSrc,
+    style: { bottom: '-28px', right: '-24px', width: '56px', height: '56px' },
+    delay: '3.5s',
+  },
+];
+
+const VISORTH_STRIPE_COLORS = ['#EF4625', '#F9B217', '#00ABCC', '#73479C', '#103B56', '#ABD037'];
 
 export default function LoginView({ theme = 'light', onToggleTheme }) {
   const navigate = useNavigate();
@@ -192,48 +240,21 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
   };
 
   return (
-    <div
-      className="login-page-container"
-      style={{
-        minHeight: '100vh',
-        width: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '2.5rem 1rem',
-        boxSizing: 'border-box',
-        backgroundColor: isDark ? '#140E21' : '#F4F4F2',
-        fontFamily: 'var(--font-sans)',
-        transition: 'background-color 0.2s ease',
-        position: 'relative',
-        overflowY: 'auto',
-      }}
-    >
-      {/* Botón flotante superior derecho de Modo Claro / Modo Oscuro */}
+    <div className="login-page-container login-page-visorth">
+      {/* Marca de agua institucional Visorth con Trazo_morado.png */}
+      <div className="login-watermark-layer" aria-hidden="true">
+        <img
+          src={TrazoMoradoBg}
+          alt=""
+          className="login-watermark-img"
+        />
+      </div>
+
+      {/* Botón píldora traslúcida de Modo Claro / Modo Oscuro */}
       <button
         type="button"
         onClick={handleToggleTheme}
-        className="theme-toggle-floating-btn"
-        style={{
-          position: 'fixed',
-          top: '1rem',
-          right: '1rem',
-          zIndex: 100,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '8px 14px',
-          borderRadius: '12px',
-          fontSize: '12px',
-          fontWeight: 700,
-          cursor: 'pointer',
-          backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
-          border: isDark ? '1px solid #352654' : '1px solid #E5E7EB',
-          color: isDark ? '#F8FAFC' : '#013A53',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
-          transition: 'all 0.15s ease',
-        }}
+        className="theme-toggle-floating-btn login-theme-pill"
         title={isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
         aria-label="Alternar tema visual"
       >
@@ -244,171 +265,181 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
           </>
         ) : (
           <>
-            <Moon className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#7B2CBF' }} />
+            <Moon className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#ABD037' }} />
             <span>Modo Oscuro</span>
           </>
         )}
       </button>
 
-      {/* Tarjeta Principal Dividida estilo Visorth */}
-      <div
-        className={`visorth-login-grid ${shakeCard ? 'animate-login-shake' : ''}`}
-        onAnimationEnd={() => setShakeCard(false)}
-        style={{
-          margin: 'auto',
-          backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
-          borderColor: isDark ? '#352654' : '#E5E7EB',
-        }}
-      >
-        {/* Panel Izquierdo / Superior de Marca (Degradado #7B2CBF -> #5A189A + Logo Blanco) */}
-        <div
-          style={{
-            position: 'relative',
-            overflow: 'hidden',
-            padding: '2.5rem 2.25rem',
-            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
-            color: '#FFFFFF',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            gap: '1.75rem',
-          }}
-        >
-          <svg
-            viewBox="0 0 320 160"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              right: '-14px',
-              bottom: '-14px',
-              width: '240px',
-              height: '120px',
-              pointerEvents: 'none',
-            }}
-          >
-            <path
-              d="M320 160H30C78 128 118 98 168 94C218 90 250 56 286 24C302 10 312 4 320 0V160Z"
-              fill="#ABD037"
-              fillOpacity="0.22"
-            />
-            <path
-              d="M320 160H96C136 136 168 114 214 110C256 106 284 78 320 48V160Z"
-              fill="#ABD037"
-              fillOpacity="0.4"
-            />
-          </svg>
-
-          <div style={{ position: 'relative', zIndex: 2 }}>
-            <img
-              src={LogoBlanco}
-              alt="Fundación Marina Orth"
-              style={{
-                width: '100%',
-                maxWidth: '210px',
-                height: 'auto',
-                objectFit: 'contain',
-                marginBottom: '1.5rem',
-                display: 'block',
-              }}
-            />
-            <span
-              style={{
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase',
-                padding: '0.25rem 0.75rem',
-                borderRadius: '9999px',
-                display: 'inline-block',
-                backgroundColor: '#ABD037',
-                color: '#013A53',
-                marginBottom: '0.85rem',
-              }}
-            >
-              SIGA-FMO · v2.0
-            </span>
-            <h2
-              style={{
-                fontSize: '1.55rem',
-                fontWeight: 800,
-                lineHeight: 1.22,
-                color: '#FFFFFF',
-                margin: '0 0 0.65rem 0',
-              }}
-            >
-              Sistema de Inventario, Préstamos y Compras STEAM
-            </h2>
-            <p
-              style={{
-                fontSize: '0.85rem',
-                lineHeight: 1.55,
-                color: 'rgba(255, 255, 255, 0.86)',
-                margin: 0,
-              }}
-            >
-              Control institucional de activos tecnológicos, electrónica, consumibles, mobiliario y dotaciones por sede.
-            </p>
-          </div>
-
-          <div
-            style={{
-              position: 'relative',
-              zIndex: 2,
-              fontSize: '0.75rem',
-              color: 'rgba(255, 255, 255, 0.78)',
-              borderTop: '1px solid rgba(255, 255, 255, 0.2)',
-              paddingTop: '0.9rem',
-            }}
-          >
-            Fundación Marina Orth · Educating for the Future
-          </div>
+      {/* Escenario central con tarjeta flotante + 6 íconos circulares de programas FMO */}
+      <div className="login-main-stage">
+        {/* Fila compacta en móviles (< 820px) para evitar superposición sobre los inputs */}
+        <div className="login-mobile-badges-row" aria-label="Programas oficiales Fundación Marina Orth">
+          {FLOATING_PROGRAM_BADGES.map((badge) => (
+            <div key={`mobile-${badge.key}`} className="login-mobile-badge" title={badge.title}>
+              <img src={badge.src} alt={badge.title} />
+            </div>
+          ))}
         </div>
 
-        {/* Panel Derecho de Formulario sobre #FFFFFF / #1F1633 */}
         <div
-          style={{
-            padding: '2.25rem 2rem',
-            position: 'relative',
-            backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
-            color: isDark ? '#F8FAFC' : '#013A53',
-          }}
+          className={`login-card-frame ${shakeCard ? 'animate-login-shake' : ''}`}
+          onAnimationEnd={() => setShakeCard(false)}
         >
-          <div style={{ marginBottom: '1.5rem' }}>
-            <span
+          {/* Los 6 íconos oficiales circulares flotando sobre los bordes (escritorio) */}
+          {FLOATING_PROGRAM_BADGES.map((badge) => (
+            <div
+              key={badge.key}
+              className="login-floating-badge-wrap"
+              style={badge.style}
+              title={badge.title}
+            >
+              <div className="login-floating-badge-float" style={{ animationDelay: badge.delay }}>
+                <div className="login-floating-badge-inner">
+                  <img src={badge.src} alt={badge.title} />
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {/* Tarjeta Principal Dividida estilo Visorth */}
+          <div className="visorth-login-grid">
+            {/* Panel Izquierdo de Marca (Degradado #7B2CBF -> #5A189A + Logo Blanco) */}
+            <div className="login-left-brand-panel">
+              <svg
+                viewBox="0 0 320 160"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  right: '-14px',
+                  bottom: '-14px',
+                  width: '240px',
+                  height: '120px',
+                  pointerEvents: 'none',
+                }}
+              >
+                <path
+                  d="M320 160H30C78 128 118 98 168 94C218 90 250 56 286 24C302 10 312 4 320 0V160Z"
+                  fill="#ABD037"
+                  fillOpacity="0.22"
+                />
+                <path
+                  d="M320 160H96C136 136 168 114 214 110C256 106 284 78 320 48V160Z"
+                  fill="#ABD037"
+                  fillOpacity="0.4"
+                />
+              </svg>
+
+              <div style={{ position: 'relative', zIndex: 2 }}>
+                <img
+                  src={LogoBlanco}
+                  alt="Fundación Marina Orth"
+                  style={{
+                    width: '100%',
+                    maxWidth: '210px',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    marginBottom: '1.35rem',
+                    display: 'block',
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.12em',
+                    textTransform: 'uppercase',
+                    padding: '0.25rem 0.75rem',
+                    borderRadius: '9999px',
+                    display: 'inline-block',
+                    backgroundColor: '#ABD037',
+                    color: '#013A53',
+                    marginBottom: '0.85rem',
+                  }}
+                >
+                  SIGA-FMO · V2.0
+                </span>
+                <h2
+                  style={{
+                    fontSize: '1.5rem',
+                    fontWeight: 800,
+                    lineHeight: 1.24,
+                    color: '#FFFFFF',
+                    margin: '0 0 0.65rem 0',
+                  }}
+                >
+                  Sistema de Inventario, Préstamos y Compras STEAM
+                </h2>
+                <p
+                  style={{
+                    fontSize: '0.85rem',
+                    lineHeight: 1.55,
+                    color: 'rgba(255, 255, 255, 0.88)',
+                    margin: 0,
+                  }}
+                >
+                  Control institucional de activos tecnológicos, electrónica, consumibles, mobiliario y dotaciones por sede.
+                </p>
+              </div>
+
+              <div
+                style={{
+                  position: 'relative',
+                  zIndex: 2,
+                  fontSize: '0.75rem',
+                  color: 'rgba(255, 255, 255, 0.8)',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.22)',
+                  paddingTop: '0.9rem',
+                }}
+              >
+                Fundación Marina Orth · Educando para el futuro
+              </div>
+            </div>
+
+            {/* Panel Derecho de Formulario traslúcido/esmerilado */}
+            <div
+              className="login-right-form-panel"
               style={{
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                textTransform: 'uppercase',
-                color: isDark ? '#C084FC' : '#7B2CBF',
+                backgroundColor: isDark ? 'rgba(31, 22, 51, 0.92)' : 'rgba(255, 255, 255, 0.92)',
+                color: isDark ? '#F8FAFC' : '#013A53',
               }}
             >
-              Portal Institucional
-            </span>
-            <h1
-              style={{
-                fontSize: '1.5rem',
-                fontWeight: 800,
-                lineHeight: '2rem',
-                margin: '0.2rem 0 0 0',
-                color: isDark ? '#FFFFFF' : '#013A53',
-              }}
-            >
-              Iniciar Sesión
-            </h1>
-            <p
-              style={{
-                fontSize: '0.825rem',
-                marginTop: '0.25rem',
-                marginBottom: 0,
-                color: isDark ? '#CBD5E1' : '#6D6E71',
-              }}
-            >
-              Ingresa tus credenciales oficiales para continuar
-            </p>
-          </div>
+              <div style={{ marginBottom: '1.4rem' }}>
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.1em',
+                    textTransform: 'uppercase',
+                    color: isDark ? '#C084FC' : '#7B2CBF',
+                  }}
+                >
+                  PORTAL INSTITUCIONAL
+                </span>
+                <h1
+                  style={{
+                    fontSize: '1.5rem',
+                    fontWeight: 800,
+                    lineHeight: '2rem',
+                    margin: '0.2rem 0 0 0',
+                    color: isDark ? '#FFFFFF' : '#013A53',
+                  }}
+                >
+                  Iniciar Sesión
+                </h1>
+                <p
+                  style={{
+                    fontSize: '0.825rem',
+                    marginTop: '0.25rem',
+                    marginBottom: 0,
+                    color: isDark ? '#CBD5E1' : '#6D6E71',
+                  }}
+                >
+                  Ingresa tus credenciales oficiales para continuar
+                </p>
+              </div>
 
         {/* Banner de alerta destacado por inactividad (2 Horas) o token caducado */}
         {expiredReason && (
@@ -576,7 +607,7 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                 color: isDark ? '#CBD5E1' : '#334155',
               }}
             >
-              Correo Electrónico o Documento
+              Correo electrónico o documento
             </label>
             <div style={{ position: 'relative', width: '100%' }}>
               <span
@@ -589,7 +620,7 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                   display: 'flex',
                   alignItems: 'center',
                   pointerEvents: 'none',
-                  color: isDark ? '#64748B' : '#94A3B8',
+                  color: isDark ? '#94A3B8' : '#94A3B8',
                 }}
               >
                 <Mail className="w-5 h-5" style={{ width: '18px', height: '18px' }} />
@@ -608,9 +639,9 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                   fontSize: '0.875rem',
                   borderRadius: '12px',
                   boxSizing: 'border-box',
-                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                  border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-                  color: isDark ? '#FFFFFF' : '#0F172A',
+                  backgroundColor: isDark ? '#271C3F' : '#FFFFFF',
+                  border: isDark ? '1px solid #352654' : '1px solid #CBD5E1',
+                  color: isDark ? '#F8FAFC' : '#013A53',
                   outline: 'none',
                   transition: 'all 0.15s ease',
                 }}
@@ -662,9 +693,9 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                   fontSize: '0.875rem',
                   borderRadius: '12px',
                   boxSizing: 'border-box',
-                  backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                  border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-                  color: isDark ? '#FFFFFF' : '#0F172A',
+                  backgroundColor: isDark ? '#271C3F' : '#FFFFFF',
+                  border: isDark ? '1px solid #352654' : '1px solid #CBD5E1',
+                  color: isDark ? '#F8FAFC' : '#013A53',
                   outline: 'none',
                   transition: 'all 0.15s ease',
                 }}
@@ -795,9 +826,24 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
               </>
             )}
           </button>
-        </form>
+            </form>
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* Franja multicolor institucional + Footer oscuro Visorth */}
+      <footer className="login-bottom-chrome">
+        <div className="login-stripe-6" aria-hidden="true">
+          {VISORTH_STRIPE_COLORS.map((hex) => (
+            <div key={hex} style={{ backgroundColor: hex, height: '100%' }} />
+          ))}
+        </div>
+        <div className="login-footer-dark">
+          <span>© 2026 Fundación Marina Orth</span>
+          <span>Acceso exclusivo para el equipo de la Fundación</span>
+        </div>
+      </footer>
 
       {/* Modal Informativo de Recuperación de Contraseña */}
       {showForgotModal && (
