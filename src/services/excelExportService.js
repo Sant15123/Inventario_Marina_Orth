@@ -189,7 +189,7 @@ function applyBadgeStyle(cell, rawValue) {
     est.includes('rechaz')
   ) {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.criticoBg } };
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.criticoText } };
+    cell.font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.criticoText } };
     return true;
   }
 
@@ -205,7 +205,7 @@ function applyBadgeStyle(cell, rawValue) {
     est.includes('pendiente')
   ) {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.alertaBg } };
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.alertaText } };
+    cell.font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.alertaText } };
     return true;
   }
 
@@ -226,7 +226,7 @@ function applyBadgeStyle(cell, rawValue) {
     est.includes('aprobad')
   ) {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.operativoBg } };
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.operativoText } };
+    cell.font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.operativoText } };
     return true;
   }
 
@@ -243,7 +243,7 @@ function styleHeaderCell(
   align = 'center',
   bottomBorderArgb = COLORS.lime
 ) {
-  cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: textColorArgb } };
+  cell.font = { name: 'Poppins', size: 10, bold: true, color: { argb: textColorArgb } };
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: headerColorArgb } };
   cell.alignment = { horizontal: align, vertical: 'middle', wrapText: true };
   cell.border = {
@@ -264,7 +264,7 @@ function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme)
   ws.mergeCells(`A1:${lastColLetter}1`);
   const t1 = ws.getCell('A1');
   t1.value = title;
-  t1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: theme.text } };
+  t1.font = { name: 'Poppins', size: 14, bold: true, color: { argb: theme.text } };
   t1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.banner } };
   t1.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 34;
@@ -274,7 +274,7 @@ function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme)
   subRow.height = 22;
   const t2 = ws.getCell('A2');
   t2.value = subtitle;
-  t2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: subTextColor } };
+  t2.font = { name: 'Poppins', size: 10, italic: true, color: { argb: subTextColor } };
   t2.alignment = { horizontal: 'center', vertical: 'middle' };
   for (let c = 1; c <= totalCols; c++) {
     const cell = subRow.getCell(c);
@@ -296,7 +296,7 @@ function styleDetailTotalRow(row, totalCols, theme, alignMap = {}) {
   row.height = 24;
   for (let c = 1; c <= totalCols; c++) {
     const cell = row.getCell(c);
-    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: theme.text } };
+    cell.font = { name: 'Poppins', size: 10.5, bold: true, color: { argb: theme.text } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.total } };
     cell.alignment = { horizontal: alignMap[c] || 'center', vertical: 'middle' };
     cell.border = {
@@ -532,7 +532,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   sheetResumen.mergeCells('B2:F2');
   const cellTitulo = sheetResumen.getCell('B2');
   cellTitulo.value = 'FUNDACIÓN MARINA ORTH — BALANCE CONSOLIDADO DE INVENTARIO';
-  cellTitulo.font = { name: 'Calibri', size: 14.5, bold: true, color: { argb: COLORS.white } };
+  cellTitulo.font = { name: 'Poppins', size: 14.5, bold: true, color: { argb: COLORS.white } };
   cellTitulo.alignment = {
     horizontal: 'center',
     vertical: 'middle',
@@ -559,7 +559,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   rowSubResumen.height = 22;
   const cellSub = sheetResumen.getCell('B3');
   cellSub.value = `SIGA-FMO | Reporte Oficial emitido el ${fechaEmisionDDMMAAAA} | Total Existencias: ${totalActivos + totalElectronica + totalMobiliario + totalConsumibles + totalPapeleria} registros`;
-  cellSub.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
+  cellSub.font = { name: 'Poppins', size: 10, italic: true, color: { argb: COLORS.white } };
   cellSub.alignment = { horizontal: 'center', vertical: 'middle' };
   for (let c = 2; c <= 6; c++) {
     const cell = rowSubResumen.getCell(c);
@@ -578,7 +578,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     row.height = 25;
     const c = sheetResumen.getCell(`B${rowNum}`);
     c.value = titulo;
-    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: COLORS.white } };
+    c.font = { name: 'Poppins', size: 11, bold: true, color: { argb: COLORS.white } };
     c.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
     for (let col = 2; col <= 6; col++) {
       row.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.navy } };
@@ -615,7 +615,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     rowVals.forEach((val, cIdx) => {
       const c = row.getCell(cIdx + 2);
       c.value = val;
-      c.font = { name: 'Calibri', size: 10, bold: cIdx === 0 || cIdx === 2, color: { argb: COLORS.textPrimary } };
+      c.font = { name: 'Poppins', size: 10, bold: cIdx === 0 || cIdx === 2, color: { argb: COLORS.textPrimary } };
       c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       c.alignment = { horizontal: cIdx >= 2 ? 'center' : 'left', vertical: 'middle' };
       c.border = THIN_LIGHT_BORDER;
@@ -636,7 +636,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const rowSem = sheetResumen.getRow(rIdx);
   sheetResumen.mergeCells(`B${rIdx}:C${rIdx}`);
   rowSem.getCell(2).value = `Insumos de Robótica con Stock Bajo (≤ Mínimo): ${roboticaAlertas.length}`;
-  rowSem.getCell(2).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.navy } };
+  rowSem.getCell(2).font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.navy } };
   rowSem.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
   for (let col = 2; col <= 3; col++) {
     rowSem.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.alertaBg } };
@@ -645,7 +645,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
   sheetResumen.mergeCells(`D${rIdx}:F${rIdx}`);
   rowSem.getCell(4).value = `Insumos de Papelería con Stock Bajo (≤ Mínimo): ${papeleriaAlertas.length}`;
-  rowSem.getCell(4).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.criticoText } };
+  rowSem.getCell(4).font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.criticoText } };
   rowSem.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
   for (let col = 4; col <= 6; col++) {
     rowSem.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.criticoBg } };
@@ -661,7 +661,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     const row = sheetResumen.getRow(rIdx);
     sheetResumen.mergeCells(`B${rIdx}:F${rIdx}`);
     row.getCell(2).value = 'Todos los insumos de Robótica y Papelería se encuentran por encima del umbral mínimo de seguridad.';
-    row.getCell(2).font = { name: 'Calibri', size: 10, bold: true, italic: true, color: { argb: COLORS.operativoText } };
+    row.getCell(2).font = { name: 'Poppins', size: 10, bold: true, italic: true, color: { argb: COLORS.operativoText } };
     row.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
     for (let col = 2; col <= 6; col++) {
       row.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.operativoBg } };
@@ -677,7 +677,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       rowVals.forEach((val, cIdx) => {
         const c = row.getCell(cIdx + 2);
         c.value = val;
-        c.font = { name: 'Calibri', size: 10, bold: cIdx === 2 || cIdx === 4, color: { argb: COLORS.textPrimary } };
+        c.font = { name: 'Poppins', size: 10, bold: cIdx === 2 || cIdx === 4, color: { argb: COLORS.textPrimary } };
         c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
         c.alignment = { horizontal: cIdx >= 2 ? 'center' : 'left', vertical: 'middle' };
         c.border = THIN_LIGHT_BORDER;
@@ -720,27 +720,27 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     const bg = i % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
 
     row.getCell(2).value = est.label;
-    row.getCell(2).font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+    row.getCell(2).font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
     row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
     row.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
 
     row.getCell(3).value = est.val;
-    row.getCell(3).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
+    row.getCell(3).font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
     row.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
     row.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
 
     row.getCell(4).value = s.sede;
-    row.getCell(4).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
+    row.getCell(4).font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
     row.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
     row.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
 
     row.getCell(5).value = `${s.eq} equipos`;
-    row.getCell(5).font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+    row.getCell(5).font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
     row.getCell(5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
     row.getCell(5).alignment = { horizontal: 'center', vertical: 'middle' };
 
     row.getCell(6).value = `${s.mob} muebles`;
-    row.getCell(6).font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+    row.getCell(6).font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
     row.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
     row.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
 
@@ -813,13 +813,13 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsActivosDef[colNumber - 1];
-      cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
       cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
-        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
       } else if (colNumber === 11) {
         cell.numFmt = '"$"#,##0.00';
       } else if (colNumber === 9) {
@@ -909,12 +909,12 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     row.height = 21;
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsElectronicaDef[colNumber - 1];
-      cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef?.align || 'left', vertical: 'middle' };
       cell.border = THIN_LIGHT_BORDER;
       if (colNumber === 1) {
-        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
       } else if (colDef?.key === 'valor') {
         cell.numFmt = '"$"#,##0';
       } else if (colDef?.key === 'estado') {
@@ -998,16 +998,16 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsConsumiblesDef[colNumber - 1];
-      cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
       cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
-        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
       } else if (colNumber === 4 && esAlerta) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.criticoBg } };
-        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.criticoText } };
+        cell.font = { name: 'Poppins', size: 10.5, bold: true, color: { argb: COLORS.criticoText } };
       } else if (colNumber === 7) {
         applyBadgeStyle(cell, cell.value);
       }
@@ -1101,13 +1101,13 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsMobiliarioDef[colNumber - 1];
-      cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
       cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
-        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
       } else if (colNumber === 9) {
         applyBadgeStyle(cell, cell.value);
       }
@@ -1186,13 +1186,13 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsPapeleriaDef[colNumber - 1];
-      cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
       cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
-        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
       } else if (colNumber === 7) {
         applyBadgeStyle(cell, cell.value);
       }
@@ -1271,13 +1271,13 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsPrestamosDef[colNumber - 1];
-      cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
       cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
-        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
       } else if (colNumber === 7) {
         applyBadgeStyle(cell, cell.value);
       }
@@ -1354,7 +1354,7 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
   ws.mergeCells('A1:L1');
   const titleCell = ws.getCell('A1');
   titleCell.value = 'FUNDACIÓN MARINA ORTH — SISTEMA DE GESTIÓN Y ADQUISICIONES STEAM (SIGA-FMO)';
-  titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: COLORS.white } };
+  titleCell.font = { name: 'Poppins', size: 13, bold: true, color: { argb: COLORS.white } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.banner } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(1).height = 32;
@@ -1364,7 +1364,7 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
   subRow.height = 22;
   const subtitleCell = ws.getCell('A2');
   subtitleCell.value = `REPORTE OFICIAL DE SUGERENCIAS DE COMPRA${filtroTexto} · Generado el ${fechaStr} a las ${horaStr}`;
-  subtitleCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
+  subtitleCell.font = { name: 'Poppins', size: 10, italic: true, color: { argb: COLORS.white } };
   subtitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
   for (let c = 1; c <= 12; c++) {
     subRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.sub } };
@@ -1452,13 +1452,13 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
 
       for (let c = 1; c <= 12; c++) {
         const cell = row.getCell(c);
-        cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
+        cell.font = { name: 'Poppins', size: 10, color: { argb: COLORS.textPrimary } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
         cell.border = THIN_LIGHT_BORDER;
         cell.alignment = { vertical: 'middle', horizontal: 'left' };
       }
 
-      row.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
+      row.getCell(1).font = { name: 'Poppins', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
       row.getCell(2).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(5).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(5).numFmt = '#,##0';
@@ -1467,7 +1467,7 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
       row.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
       row.getCell(7).numFmt = '"$"#,##0';
       if (urlCompra) {
-        row.getCell(8).font = { name: 'Calibri', size: 9.5, color: { argb: COLORS.purplePrimary }, underline: true };
+        row.getCell(8).font = { name: 'Poppins', size: 9.5, color: { argb: COLORS.purplePrimary }, underline: true };
       }
       row.getCell(9).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1523,7 +1523,7 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
   ws.mergeCells('A1:K1');
   const bannerCell = ws.getCell('A1');
   bannerCell.value = 'FUNDACIÓN MARINA ORTH — BITÁCORA GENERAL DE AUDITORÍA Y MOVIMIENTOS HISTÓRICOS';
-  bannerCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: COLORS.white } };
+  bannerCell.font = { name: 'Poppins', size: 13, bold: true, color: { argb: COLORS.white } };
   bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.banner } };
   bannerCell.alignment = { vertical: 'middle', horizontal: 'center' };
   ws.getRow(1).height = 32;
@@ -1534,7 +1534,7 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
   const subCell = ws.getCell('A2');
   const hoyStr = new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
   subCell.value = `Generado el ${hoyStr} | Sistema Integrado de Gestión y Auditoría (SIGA-FMO) | Total de registros: ${movimientos.length}`;
-  subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: COLORS.white } };
+  subCell.font = { name: 'Poppins', size: 9.5, italic: true, color: { argb: COLORS.white } };
   subCell.alignment = { vertical: 'middle', horizontal: 'center' };
   for (let c = 1; c <= 11; c++) {
     subRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.sub } };
@@ -1610,7 +1610,7 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
 
     for (let c = 1; c <= 11; c++) {
       const cell = row.getCell(c);
-      cell.font = { name: 'Calibri', size: 9.5, color: { argb: COLORS.textPrimary } };
+      cell.font = { name: 'Poppins', size: 9.5, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
       cell.alignment = {
         vertical: 'middle',

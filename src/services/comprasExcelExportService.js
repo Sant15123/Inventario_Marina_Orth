@@ -257,19 +257,19 @@ export async function construirLibroComprasExcel({
   worksheet.mergeCells('C1:I1');
   const titleCell = worksheet.getCell('C1');
   titleCell.value = 'FUNDACIÓN MARINA ORTH';
-  titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: FMO_COLORS.blanco } };
+  titleCell.font = { name: 'Poppins', size: 15, bold: true, color: { argb: FMO_COLORS.blanco } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   worksheet.mergeCells('C2:I2');
   const subtitleCell = worksheet.getCell('C2');
   subtitleCell.value = 'REPORTE DE GESTIÓN DE COMPRAS Y ADQUISICIONES STEAM';
-  subtitleCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: FMO_COLORS.verdeLima } };
+  subtitleCell.font = { name: 'Poppins', size: 11, bold: true, color: { argb: FMO_COLORS.verdeLima } };
   subtitleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   worksheet.mergeCells('C3:I3');
   const mottoCell = worksheet.getCell('C3');
   mottoCell.value = 'Educating for the Future  •  Sistema SIGA-FMO';
-  mottoCell.font = { name: 'Calibri', size: 9, italic: true, color: { argb: FMO_COLORS.textoSubtituloHeader } };
+  mottoCell.font = { name: 'Poppins', size: 9, italic: true, color: { argb: FMO_COLORS.textoSubtituloHeader } };
   mottoCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   // Incrustar Logo FMO manteniendo proporción 1:1 original (447x447)
@@ -343,13 +343,13 @@ export async function construirLibroComprasExcel({
   auditLabels.forEach(({ row, label, value, wrap }) => {
     const lblCell = worksheet.getCell(row, 1);
     lblCell.value = label;
-    lblCell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: FMO_COLORS.textoEtiqueta } };
+    lblCell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: FMO_COLORS.textoEtiqueta } };
     lblCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
     worksheet.mergeCells(row, 2, row, 5);
     const valCell = worksheet.getCell(row, 2);
     valCell.value = sanitizarTexto(value);
-    valCell.font = { name: 'Calibri', size: 9.5, bold: row === 6, color: { argb: FMO_COLORS.textoPrincipal } };
+    valCell.font = { name: 'Poppins', size: 9.5, bold: row === 6, color: { argb: FMO_COLORS.textoPrincipal } };
     valCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: Boolean(wrap) };
   });
 
@@ -357,31 +357,31 @@ export async function construirLibroComprasExcel({
   worksheet.mergeCells('F5:H5');
   const kpiLbl1 = worksheet.getCell('F5');
   kpiLbl1.value = 'Total solicitudes exportadas:';
-  kpiLbl1.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: FMO_COLORS.textoEtiqueta } };
+  kpiLbl1.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: FMO_COLORS.textoEtiqueta } };
   kpiLbl1.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   const kpiVal1 = worksheet.getCell('I5');
   kpiVal1.value = totalSolicitudes;
   kpiVal1.numFmt = '#,##0';
-  kpiVal1.font = { name: 'Calibri', size: 10, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
+  kpiVal1.font = { name: 'Poppins', size: 10, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
   kpiVal1.alignment = { vertical: 'middle', horizontal: 'right' };
 
   worksheet.mergeCells('F6:H6');
   const kpiLbl2 = worksheet.getCell('F6');
   kpiLbl2.value = 'Compras realizadas / entregadas:';
-  kpiLbl2.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: FMO_COLORS.textoEtiqueta } };
+  kpiLbl2.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: FMO_COLORS.textoEtiqueta } };
   kpiLbl2.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   const kpiVal2 = worksheet.getCell('I6');
   kpiVal2.value = totalCompradasEntregadas;
   kpiVal2.numFmt = '#,##0';
-  kpiVal2.font = { name: 'Calibri', size: 10, bold: true, color: { argb: FMO_COLORS.badgeCompText } };
+  kpiVal2.font = { name: 'Poppins', size: 10, bold: true, color: { argb: FMO_COLORS.badgeCompText } };
   kpiVal2.alignment = { vertical: 'middle', horizontal: 'right' };
 
   worksheet.mergeCells('F7:H7');
   const kpiLbl3 = worksheet.getCell('F7');
   kpiLbl3.value = 'Inversión total del reporte (COP):';
-  kpiLbl3.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
+  kpiLbl3.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
   kpiLbl3.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   const kpiVal3 = worksheet.getCell('I7');
@@ -390,7 +390,7 @@ export async function construirLibroComprasExcel({
       ? { formula: `I${filaTotal}`, result: totalInversionPrecalculada }
       : 0;
   kpiVal3.numFmt = '"$"#,##0';
-  kpiVal3.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
+  kpiVal3.font = { name: 'Poppins', size: 10.5, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
   kpiVal3.alignment = { vertical: 'middle', horizontal: 'right' };
 
   // Fila 8: Separador compacto
@@ -416,7 +416,7 @@ export async function construirLibroComprasExcel({
   headers.forEach((h, idx) => {
     const cell = headerRow.getCell(idx + 1);
     cell.value = h;
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
+    cell.font = { name: 'Poppins', size: 10, bold: true, color: { argb: FMO_COLORS.azulInstitucional } };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
@@ -443,7 +443,7 @@ export async function construirLibroComprasExcel({
     emptyRow.height = 30;
     const emptyCell = worksheet.getCell('A10');
     emptyCell.value = 'No se encontraron solicitudes de compra que coincidan con los filtros aplicados.';
-    emptyCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: FMO_COLORS.textoPie } };
+    emptyCell.font = { name: 'Poppins', size: 10, italic: true, color: { argb: FMO_COLORS.textoPie } };
     emptyCell.alignment = { vertical: 'middle', horizontal: 'center' };
     for (let c = 1; c <= 9; c++) {
       worksheet.getCell(10, c).border = {
@@ -535,12 +535,12 @@ export async function construirLibroComprasExcel({
             pattern: 'solid',
             fgColor: { argb: estadoStyle.bg },
           };
-          cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: estadoStyle.text } };
+          cell.font = { name: 'Poppins', size: 9.5, bold: true, color: { argb: estadoStyle.text } };
           cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         } else {
           cell.fill = zebraFill;
           cell.font = {
-            name: 'Calibri',
+            name: 'Poppins',
             size: 9.5,
             bold: c === 1 || c === 9,
             color: { argb: c === 1 ? FMO_COLORS.azulInstitucional : FMO_COLORS.textoPrincipal },
@@ -581,7 +581,7 @@ export async function construirLibroComprasExcel({
   worksheet.mergeCells(filaTotal, 1, filaTotal, 8);
   const totalLabelCell = worksheet.getCell(filaTotal, 1);
   totalLabelCell.value = 'TOTAL INVERSIÓN (COP):';
-  totalLabelCell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: FMO_COLORS.blanco } };
+  totalLabelCell.font = { name: 'Poppins', size: 10.5, bold: true, color: { argb: FMO_COLORS.blanco } };
   totalLabelCell.alignment = { vertical: 'middle', horizontal: 'right' };
 
   const totalValueCell = worksheet.getCell(filaTotal, 9);
@@ -590,7 +590,7 @@ export async function construirLibroComprasExcel({
       ? { formula: `SUM(I${primeraFilaDatos}:I${ultimaFilaDatos})`, result: totalInversionPrecalculada }
       : 0;
   totalValueCell.numFmt = '"$"#,##0';
-  totalValueCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: FMO_COLORS.verdeLima } };
+  totalValueCell.font = { name: 'Poppins', size: 11, bold: true, color: { argb: FMO_COLORS.verdeLima } };
   totalValueCell.alignment = { vertical: 'middle', horizontal: 'right' };
 
   // Pie institucional 2 filas debajo
@@ -600,7 +600,7 @@ export async function construirLibroComprasExcel({
   const footerCell = worksheet.getCell(filaPie, 1);
   footerCell.value =
     'Documento de control interno generado por SIGA-FMO • Fundación Marina Orth • Todos los valores en Pesos Colombianos (COP).';
-  footerCell.font = { name: 'Calibri', size: 8.5, italic: true, color: { argb: FMO_COLORS.textoPie } };
+  footerCell.font = { name: 'Poppins', size: 8.5, italic: true, color: { argb: FMO_COLORS.textoPie } };
   footerCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
   // =========================================================================
