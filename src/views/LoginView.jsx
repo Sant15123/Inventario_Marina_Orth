@@ -338,10 +338,10 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                   alt="Fundación Marina Orth"
                   style={{
                     width: '100%',
-                    maxWidth: '210px',
+                    maxWidth: '215px',
                     height: 'auto',
                     objectFit: 'contain',
-                    marginBottom: '1.35rem',
+                    margin: '0 auto 1.4rem auto',
                     display: 'block',
                   }}
                 />

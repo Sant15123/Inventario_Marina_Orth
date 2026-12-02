@@ -7889,7 +7889,7 @@ html.dark .btn.ghost {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 3.75rem 2.5rem 3.25rem;
+  padding: 2.25rem 2.5rem;
   position: relative;
   z-index: 10;
   box-sizing: border-box;
@@ -7988,11 +7988,15 @@ html.dark .btn.ghost {
   display: none;
 }
 
+footer.login-bottom-chrome,
 .login-bottom-chrome {
+  margin: 0;
   margin-top: auto;
+  padding: 0;
   position: relative;
   z-index: 10;
   width: 100%;
+  flex-shrink: 0;
 }
 
 .login-stripe-6 {
@@ -8003,8 +8007,8 @@ html.dark .btn.ghost {
 }
 
 .login-footer-dark {
-  background: rgba(26, 8, 48, 0.9);
-  padding: 12px 24px;
+  background: rgba(26, 8, 48, 0.92);
+  padding: 10px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8012,7 +8016,6 @@ html.dark .btn.ghost {
   gap: 8px;
   font-size: 12px;
   color: rgba(255, 255, 255, 0.8);
-  margin-top: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
