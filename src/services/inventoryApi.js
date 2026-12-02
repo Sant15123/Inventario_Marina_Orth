@@ -23,6 +23,153 @@ export const getBaseUrl = () => {
 export const API_BASE = getBaseUrl();
 export const API_BASE_URL = API_BASE.replace(/\/api\/?$/, '');
 
+export const MOBILIARIO_COLUMNS = [
+  'placa',
+  'nombre',
+  'categoria',
+  'sede',
+  'ubicacion_especifica',
+  'material',
+  'color',
+  'dimensiones',
+  'estado_conservacion',
+  'cantidad',
+  'fecha_adquisicion',
+  'proveedor_origen',
+  'observaciones',
+  'en_contabilidad',
+];
+
+export const ELECTRONICA_COLUMNS = [
+  'placa',
+  'nombre',
+  'subcategoria',
+  'marca',
+  'modelo',
+  'serial',
+  'cantidad',
+  'condicion',
+  'estado',
+  'area_asignada',
+  'sede',
+  'ubicacion',
+  'responsable',
+  'fecha_adquisicion',
+  'valor_estimado',
+  'observaciones',
+];
+
+export const CONSUMIBLES_COLUMNS = [
+  'id',
+  'material',
+  'categoria',
+  'disponible',
+  'minimo',
+  'ubicacion',
+  'descripcion',
+  'caracteristicas',
+  'estado',
+  'condicion',
+  'observaciones',
+  'valor_compra',
+  'fecha_compra',
+  'fecha_vencimiento_garantia',
+  'area',
+  'ubicacion_estante',
+  'tipo_inventario',
+];
+
+export function pickMobiliarioPayload(data = {}, withDefaults = false) {
+  const mapped = {
+    placa: data.placa ?? data.codigo ?? data.id_referencia,
+    nombre: data.nombre ?? data.elemento ?? data.material ?? data.name,
+    categoria: data.categoria ?? data.subcategoria,
+    sede: data.sede ?? data.ubicacion_fisica,
+    ubicacion_especifica: data.ubicacion_especifica ?? data.ubicacion_estante ?? data.espacio ?? data.ubicacion,
+    material: data.material ?? data.material_fabricacion,
+    color: data.color,
+    dimensiones: data.dimensiones,
+    estado_conservacion: data.estado_conservacion ?? data.condicion_fisica ?? data.condicion ?? data.estado,
+    cantidad: data.cantidad !== undefined ? Math.max(1, parseInt(data.cantidad, 10) || 1) : (data.disponible !== undefined ? Math.max(1, parseInt(data.disponible, 10) || 1) : (withDefaults ? 1 : undefined)),
+    fecha_adquisicion: data.fecha_adquisicion === '' ? null : data.fecha_adquisicion,
+    proveedor_origen: data.proveedor_origen ?? data.proveedor ?? data.origen,
+    observaciones: data.observaciones,
+    en_contabilidad: data.en_contabilidad !== undefined ? Boolean(data.en_contabilidad) : (withDefaults ? false : undefined),
+  };
+  if (withDefaults) {
+    mapped.categoria = mapped.categoria || 'Mobiliario';
+    mapped.sede = mapped.sede || 'Medellín';
+    mapped.estado_conservacion = mapped.estado_conservacion || 'Bueno';
+  }
+  const out = {};
+  for (const col of MOBILIARIO_COLUMNS) {
+    if (mapped[col] !== undefined) out[col] = mapped[col];
+  }
+  return out;
+}
+
+export function pickElectronicaPayload(data = {}, withDefaults = false) {
+  const mapped = {
+    placa: data.placa,
+    nombre: data.nombre,
+    subcategoria: data.subcategoria,
+    marca: data.marca,
+    modelo: data.modelo,
+    serial: data.serial,
+    cantidad: data.cantidad !== undefined ? Math.max(1, parseInt(data.cantidad, 10) || 1) : (withDefaults ? 1 : undefined),
+    condicion: data.condicion,
+    estado: data.estado,
+    area_asignada: data.area_asignada ?? data.area,
+    sede: data.sede,
+    ubicacion: data.ubicacion,
+    responsable: data.responsable === '' ? null : data.responsable,
+    fecha_adquisicion: data.fecha_adquisicion === '' ? null : data.fecha_adquisicion,
+    valor_estimado: data.valor_estimado !== undefined && data.valor_estimado !== '' ? Number(data.valor_estimado) || 0 : (withDefaults ? 0 : undefined),
+    observaciones: data.observaciones,
+  };
+  if (withDefaults) {
+    mapped.subcategoria = mapped.subcategoria || 'Instrumentación';
+    mapped.condicion = mapped.condicion || 'Bueno';
+    mapped.estado = mapped.estado || 'Disponible';
+    mapped.area_asignada = mapped.area_asignada || 'Robótica';
+    mapped.sede = mapped.sede || 'Medellín';
+    mapped.ubicacion = mapped.ubicacion || 'Laboratorio de Robótica';
+    mapped.fecha_adquisicion = mapped.fecha_adquisicion || new Date().toISOString().split('T')[0];
+  }
+  const out = {};
+  for (const col of ELECTRONICA_COLUMNS) {
+    if (mapped[col] !== undefined) out[col] = mapped[col];
+  }
+  return out;
+}
+
+export function pickConsumiblePayload(data = {}) {
+  const mapped = {
+    id: data.id,
+    material: data.material ?? data.name,
+    categoria: data.categoria ?? data.category,
+    disponible: data.disponible !== undefined && data.disponible !== '' ? (parseInt(data.disponible, 10) || 0) : undefined,
+    minimo: data.minimo !== undefined && data.minimo !== '' ? (parseInt(data.minimo, 10) || 0) : undefined,
+    ubicacion: data.ubicacion ?? data.location,
+    descripcion: data.descripcion ?? data.description,
+    caracteristicas: data.caracteristicas,
+    estado: data.estado,
+    condicion: data.condicion,
+    observaciones: data.observaciones ?? data.notas,
+    valor_compra: data.valor_compra === '' ? null : data.valor_compra,
+    fecha_compra: data.fecha_compra === '' ? null : data.fecha_compra,
+    fecha_vencimiento_garantia: data.fecha_vencimiento_garantia === '' ? null : data.fecha_vencimiento_garantia,
+    area: data.area ?? data.area_asignada,
+    ubicacion_estante: data.ubicacion_estante ?? data.caja,
+    tipo_inventario: data.tipo_inventario,
+  };
+  const out = {};
+  for (const col of CONSUMIBLES_COLUMNS) {
+    if (mapped[col] !== undefined) out[col] = mapped[col];
+  }
+  return out;
+}
+
 export function getAuthToken() {
   try {
     return typeof window !== 'undefined' ? localStorage.getItem('siga_token') : null;
@@ -901,11 +1048,69 @@ export const inventoryApi = {
   },
 
   createMobiliario: async (data) => {
-    const json = await request('/mobiliario', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-    return json?.data !== undefined ? json.data : json;
+    const payload = pickMobiliarioPayload(data, true);
+    let result = null;
+    try {
+      const { supabase } = await import('./supabase');
+      if (supabase) {
+        const { data: supaData, error } = await supabase
+          .from('mobiliario')
+          .insert([payload])
+          .select()
+          .single();
+        if (!error && supaData) {
+          result = supaData;
+        }
+      }
+    } catch (_) {}
+
+    if (!result) {
+      const json = await request('/mobiliario', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      result = json?.data !== undefined ? json.data : json;
+    }
+    return result;
+  },
+
+  updateMobiliario: async (idOrPlaca, data) => {
+    const target = String(idOrPlaca || data?.id || data?.placa || '').trim();
+    const payload = pickMobiliarioPayload(data, false);
+    let updatedResult = null;
+    let supaErrLast = null;
+
+    try {
+      const { supabase } = await import('./supabase');
+      if (supabase && target) {
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(target);
+        let query = supabase.from('mobiliario').update(payload);
+        query = isUuid ? query.eq('id', target) : query.eq('placa', target);
+        const { data: supaData, error } = await query.select();
+        if (error) {
+          supaErrLast = error;
+        } else if (Array.isArray(supaData) && supaData.length > 0) {
+          updatedResult = supaData[0];
+        }
+      }
+    } catch (err) {
+      supaErrLast = err;
+    }
+
+    if (!updatedResult) {
+      try {
+        const json = await request(`/mobiliario/${encodeURIComponent(target)}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        updatedResult = json?.data !== undefined ? json.data : json;
+      } catch (apiErr) {
+        if (supaErrLast) throw new Error(supaErrLast.message || apiErr.message);
+        throw apiErr;
+      }
+    }
+
+    return updatedResult;
   },
 
   // 2.3 Equipos de Electrónica & Instrumentación Reutilizables (SIGA-FMO)
@@ -990,26 +1195,7 @@ export const inventoryApi = {
   },
 
   createEquipoElectronica: async (data) => {
-    const payload = {
-      placa: data.placa,
-      nombre: data.nombre,
-      subcategoria: data.subcategoria || 'Instrumentación',
-      marca: data.marca || '',
-      modelo: data.modelo || '',
-      serial: data.serial || '',
-      cantidad: Number(data.cantidad) || 1,
-      condicion: data.condicion || 'Bueno',
-      estado: data.estado || 'Disponible',
-      area_asignada: data.area_asignada || data.area || 'Robótica',
-      sede: data.sede || 'Medellín',
-      ubicacion: data.ubicacion || 'Laboratorio de Robótica',
-      responsable: data.responsable || null,
-      fecha_adquisicion: data.fecha_adquisicion || new Date().toISOString().split('T')[0],
-      valor_estimado: Number(data.valor_estimado) || 0,
-      observaciones: data.observaciones || '',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
+    const payload = pickElectronicaPayload(data, true);
 
     let result = null;
     try {
@@ -1026,6 +1212,18 @@ export const inventoryApi = {
       }
     } catch (err) {
       console.warn('Aviso insert equipos_electronica Supabase:', err.message);
+    }
+
+    if (!result) {
+      try {
+        const json = await request('/equipos-electronica', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        result = json?.data !== undefined ? json.data : json;
+      } catch (apiErr) {
+        console.warn('Aviso insert equipos_electronica API:', apiErr.message);
+      }
     }
 
     // Registrar en auditoría / movimientos
@@ -1045,24 +1243,35 @@ export const inventoryApi = {
   },
 
   updateEquipoElectronica: async (placa, updates) => {
-    const patch = {
-      ...updates,
-      updated_at: new Date().toISOString(),
-    };
+    const targetPlaca = String(placa || updates?.placa || '').trim();
+    const patch = pickElectronicaPayload(updates, false);
+    let updatedRow = null;
     try {
       const { supabase } = await import('./supabase');
-      if (supabase && placa) {
-        await supabase
+      if (supabase && targetPlaca) {
+        const { data: supaData, error } = await supabase
           .from('equipos_electronica')
           .update(patch)
-          .eq('placa', placa);
-        await supabase
-          .from('activos')
-          .update(patch)
-          .eq('placa', placa);
+          .eq('placa', targetPlaca)
+          .select();
+        if (!error && Array.isArray(supaData) && supaData.length > 0) {
+          updatedRow = supaData[0];
+        }
       }
     } catch (err) {
       console.warn('Aviso update equipos_electronica:', err.message);
+    }
+
+    if (!updatedRow && targetPlaca) {
+      try {
+        const json = await request(`/equipos-electronica/${encodeURIComponent(targetPlaca)}`, {
+          method: 'PUT',
+          body: JSON.stringify(patch),
+        });
+        updatedRow = json?.data !== undefined ? json.data : json;
+      } catch (apiErr) {
+        console.warn('Aviso API update equipos_electronica:', apiErr.message);
+      }
     }
 
     // Registrar en auditoría / movimientos
@@ -1847,9 +2056,10 @@ export const inventoryApi = {
     if (data.itemType === 'equipo' || data.placa) {
       return inventoryApi.createActivo(data);
     }
+    const cleanConsumible = pickConsumiblePayload(data);
     const json = await request('/consumibles', {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify(cleanConsumible),
     });
     return json.data;
   },
@@ -1857,9 +2067,17 @@ export const inventoryApi = {
   update: async (id, patch) => {
     if (!id) return patch;
     const targetId = String(id).trim();
+    const idLower = targetId.toLowerCase();
+
+    if (patch?.itemType === 'mobiliario' || idLower.startsWith('mob-')) {
+      return inventoryApi.updateMobiliario(targetId, patch);
+    }
+    if (patch?.itemType === 'electronica' || idLower.startsWith('ele-')) {
+      return inventoryApi.updateEquipoElectronica(targetId, patch);
+    }
 
     // Guardar en cache local persistente para resistencia inmediata
-    const areaVal = patch.area_asignada || patch.area;
+    const areaVal = patch.area || patch.area_asignada;
     if (typeof window !== 'undefined' && areaVal) {
       try {
         const customAreas = JSON.parse(localStorage.getItem('siga_custom_areas') || '{}');
@@ -1868,18 +2086,16 @@ export const inventoryApi = {
       } catch (_) { }
     }
 
+    const cleanConsumible = pickConsumiblePayload(patch);
+
     // Actualizar en Supabase de forma segura filtrando estrictamente por id único
     try {
       const { supabase } = await import('./supabase');
       if (supabase && targetId) {
-        const idLower = targetId.toLowerCase();
         if (idLower.startsWith('pape')) {
-          await supabase.from('papeleria').update(patch).eq('id', targetId);
-        } else if (idLower.startsWith('ele')) {
-          await supabase.from('equipos_electronica').update(patch).eq('placa', targetId);
-          await supabase.from('activos').update(patch).eq('placa', targetId);
+          await supabase.from('papeleria').update(cleanConsumible).eq('id', targetId);
         } else if (idLower.startsWith('rob')) {
-          await supabase.from('consumibles').update(patch).eq('id', targetId);
+          await supabase.from('consumibles').update(cleanConsumible).eq('id', targetId);
         } else {
           await supabase.from('equipos').update(patch).eq('id', targetId);
           await supabase.from('activos').update(patch).eq('id', targetId);
@@ -1890,16 +2106,16 @@ export const inventoryApi = {
     }
 
     // Actualizar consumible o activo con token de autorización
-    const json = await request(/consumibles/, {
+    const json = await request(`/consumibles/${encodeURIComponent(targetId)}`, {
       method: 'PUT',
-      body: JSON.stringify(patch),
+      body: JSON.stringify(cleanConsumible),
     }).catch(async () => {
-      return await request(/activos/, {
+      return await request(`/activos/${encodeURIComponent(targetId)}`, {
         method: 'PUT',
         body: JSON.stringify(patch),
       });
     });
-    return json?.data || patch;
+    return json?.data || cleanConsumible;
   },
 
   remove: async (id) => {

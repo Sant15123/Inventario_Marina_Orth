@@ -614,7 +614,8 @@ async function main() {
       const serial = toNullableStr(row['Serial']);
       const espec = toNullableStr(row['Especificaciones']);
       const desc = toNullableStr(row['Descripción']);
-      const cantidad = Math.max(1, toInt(row['Cantidad'], 1));
+      const cantidadRaw = Math.max(1, toInt(row['Cantidad'], 1));
+      const cantidad = 1; // La tabla activos exige chk_activos_cantidad_unitaria (cantidad = 1)
       const sede = cleanStr(row['Sede']) || 'Medellín';
       const estadoRaw = cleanStr(row['Estado']);
       const estado = estadoRaw.toLowerCase().includes('campo') ? 'En campo' : (estadoRaw || 'Disponible');
@@ -630,6 +631,7 @@ async function main() {
       // Conservar datos enriquecidos en observaciones si no existen columnas dedicadas
       const extras = [
         obsOriginal,
+        cantidadRaw > 1 ? `Cantidad Excel: ${cantidadRaw} uds` : null,
         !activosCols.has('especificaciones') && espec ? `Specs: ${espec}` : null,
         !activosCols.has('origen') && origen ? `Origen: ${origen}` : null,
         !activosCols.has('valor_compra') && valorCompra !== null ? `Valor Compra: $${valorCompra} COP` : null,
@@ -693,31 +695,25 @@ async function main() {
 
       const obsFull = [
         desc,
-        !elecCols.has('caracteristicas') && caract ? `Características: ${caract}` : null,
-        !elecCols.has('codigo_origen') && codOrigen ? `Código origen: ${codOrigen}` : null,
-        !elecCols.has('unidad_medida') && unidad ? `Unidad: ${unidad}` : null,
+        caract ? `Características: ${caract}` : null,
+        codOrigen ? `Código origen: ${codOrigen}` : null,
+        unidad ? `Unidad: ${unidad}` : null,
         obs,
       ].filter(Boolean);
 
       const fieldMap = {
         placa,
-        codigo_origen: codOrigen,
         nombre,
         subcategoria,
         marca: caract || '',
         modelo: codOrigen ? `Ref. ${codOrigen}` : '',
         serial: codOrigen || '',
         cantidad,
-        unidad_medida: unidad,
-        unidad,
+        condicion,
+        estado,
         area_asignada: programa,
-        programa,
-        descripcion: desc,
-        caracteristicas: caract,
         sede,
         ubicacion,
-        estado,
-        condicion,
         responsable: 'Bodega Central',
         observaciones: obsFull.length > 0 ? obsFull.join(' | ') : '',
       };
@@ -733,7 +729,6 @@ async function main() {
     // =========================================================================
     // PASO 4: 4_Consumibles_Robotica -> consumibles
     // =========================================================================
-    const consCols = schemaByTable.get('consumibles');
     let consCount = 0;
 
     for (const row of consumiblesRows) {
@@ -750,9 +745,7 @@ async function main() {
       const obs = toNullableStr(row['Observaciones']);
 
       const obsFull = [
-        !consCols.has('descripcion') && desc ? desc : null,
-        !consCols.has('caracteristicas') && caract ? `Características: ${caract}` : null,
-        !consCols.has('unidad_medida') && unidad ? `Unidad: ${unidad}` : null,
+        unidad ? `Unidad: ${unidad}` : null,
         obs,
       ].filter(Boolean);
 
@@ -761,21 +754,15 @@ async function main() {
         material,
         categoria: subcategoria,
         disponible,
-        unidad_medida: unidad,
-        unidad,
         minimo,
-        stock_minimo: minimo,
+        ubicacion: sede,
         descripcion: desc,
         caracteristicas: caract,
-        ubicacion: sede,
-        sede,
         estado,
         condicion: obs && obs.toLowerCase().includes('nuevo') ? 'Nuevo' : 'Bueno',
         observaciones: obsFull.length > 0 ? obsFull.join(' | ') : null,
         area: 'Robótica',
-        area_asignada: 'Robótica',
         tipo_inventario: 'consumible',
-        subtipo: 'robotica',
       };
 
       await insertDynamic(client, schemaByTable, 'consumibles', fieldMap);
@@ -791,7 +778,7 @@ async function main() {
     let mobCount = 0;
 
     for (const row of mobiliarioRows) {
-      const codigo = cleanStr(row['Código (MOB-XXXX)']).toUpperCase();
+      const placa = cleanStr(row['Código (MOB-XXXX)']).toUpperCase();
       const nombre = cleanStr(row['Nombre del Mobiliario / Enser']);
       const categoria = cleanStr(row['Categoría']) || 'Otros';
       const cantidad = Math.max(1, toInt(row['Cantidad'], 1));
@@ -813,46 +800,24 @@ async function main() {
         alto !== null ? `${alto}` : null,
       ].filter(Boolean);
       const dimensiones = dimParts.length > 0 ? `${dimParts.join(' x ')} cm` : '';
+      const obsMobFull = [
+        desc,
+        marca ? `Marca: ${marca}` : null,
+        obs,
+      ].filter(Boolean);
 
       const fieldMap = {
-        codigo,
-        placa: codigo,
-        id_referencia: codigo,
+        placa,
         nombre,
-        elemento: nombre,
-        categoria: 'Mobiliario',
-        subcategoria: categoria,
-        cantidad,
-        disponible: cantidad,
-        stock: cantidad,
-        marca,
-        descripcion: [desc, dimensiones ? `Dim: ${dimensiones}` : null, obs].filter(Boolean).join(' | ') || nombre,
-        largo_cm: largo,
-        ancho_cm: ancho,
-        alto_cm: alto,
-        largo,
-        ancho,
-        alto,
-        dimensiones,
+        categoria,
         sede,
-        ubicacion: sede,
-        ubicacion_fisica: sede,
         ubicacion_especifica: ubicacionEsp,
-        ubicacion_estante: ubicacionEsp,
-        espacio: ubicacionEsp,
-        espacio_asignado: ubicacionEsp,
-        estado: estadoCons,
-        condicion: estadoCons,
-        condicion_fisica: estadoCons,
+        dimensiones,
         estado_conservacion: estadoCons,
-        estado_operativo: 'Disponible',
-        en_contabilidad: enContabilidad,
-        proveedor: origen,
+        cantidad,
         proveedor_origen: origen,
-        origen,
-        observaciones: obs,
-        responsable: 'Bodega Central',
-        custodio: 'Bodega Central',
+        observaciones: obsMobFull.length > 0 ? obsMobFull.join(' | ') : null,
+        en_contabilidad: enContabilidad,
       };
       if (mobIdIsUuid) {
         fieldMap.id = crypto.randomUUID();

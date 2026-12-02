@@ -267,39 +267,98 @@ app.get('/api/consumibles', async (req, res) => {
   }
 });
 
+// Whitelists estrictas alineadas con el esquema real en Supabase / PostgreSQL
+const MOBILIARIO_COLUMNS = [
+  'placa',
+  'nombre',
+  'categoria',
+  'sede',
+  'ubicacion_especifica',
+  'material',
+  'color',
+  'dimensiones',
+  'estado_conservacion',
+  'cantidad',
+  'fecha_adquisicion',
+  'proveedor_origen',
+  'observaciones',
+  'en_contabilidad',
+];
+
+const ELECTRONICA_COLUMNS = [
+  'placa',
+  'nombre',
+  'subcategoria',
+  'marca',
+  'modelo',
+  'serial',
+  'cantidad',
+  'condicion',
+  'estado',
+  'area_asignada',
+  'sede',
+  'ubicacion',
+  'responsable',
+  'fecha_adquisicion',
+  'valor_estimado',
+  'observaciones',
+];
+
+const CONSUMIBLES_COLUMNS = [
+  'id',
+  'material',
+  'categoria',
+  'disponible',
+  'minimo',
+  'ubicacion',
+  'descripcion',
+  'caracteristicas',
+  'estado',
+  'condicion',
+  'observaciones',
+  'valor_compra',
+  'fecha_compra',
+  'fecha_vencimiento_garantia',
+  'area',
+  'ubicacion_estante',
+  'tipo_inventario',
+];
+
+const pickWhitelistedFields = (source, allowedColumns) => {
+  const out = {};
+  if (!source || typeof source !== 'object') return out;
+  for (const col of allowedColumns) {
+    if (Object.prototype.hasOwnProperty.call(source, col) && source[col] !== undefined) {
+      out[col] = source[col];
+    }
+  }
+  return out;
+};
+
 // 4.1 POST /api/consumibles - Registra un nuevo consumible / insumo
 app.post('/api/consumibles', async (req, res) => {
   try {
-    const {
-      id,
-      material,
-      categoria = 'Robótica',
-      disponible = 0,
-      minimo = 5,
-      ubicacion = 'Oficina FMO',
-      ubicacion_estante = null
-    } = req.body;
+    const cleanBody = pickWhitelistedFields(req.body, CONSUMIBLES_COLUMNS);
+    const id = String(cleanBody.id || '').trim();
+    const material = String(cleanBody.material || '').trim();
 
     if (!id || !material) {
       return res.status(400).json({ success: false, message: 'El id/código y el nombre del material son obligatorios.' });
     }
 
-    const result = await pool.query(
-      `INSERT INTO consumibles (id, material, categoria, disponible, minimo, ubicacion, ubicacion_estante)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING *`,
-      [
-        id.trim(),
-        material.trim(),
-        categoria,
-        Number(disponible) || 0,
-        Number(minimo) || 5,
-        ubicacion,
-        ubicacion_estante ? ubicacion_estante.trim() : null
-      ]
-    );
+    const fieldMap = {
+      ...cleanBody,
+      id,
+      material,
+      categoria: cleanBody.categoria || 'Robótica',
+      disponible: cleanBody.disponible !== undefined ? (parseInt(cleanBody.disponible, 10) || 0) : 0,
+      minimo: cleanBody.minimo !== undefined ? (parseInt(cleanBody.minimo, 10) || 5) : 5,
+      ubicacion: cleanBody.ubicacion || 'Oficina FMO',
+      ubicacion_estante: cleanBody.ubicacion_estante ? String(cleanBody.ubicacion_estante).trim() : null,
+    };
 
-    res.status(201).json({ success: true, message: 'Consumible registrado exitosamente', data: result.rows[0] });
+    const inserted = await insertDynamicRow(pool, 'consumibles', fieldMap);
+    res.status(201).json({ success: true, message: 'Consumible registrado exitosamente', data: inserted });
   } catch (err) {
     console.error('Error al registrar consumible:', err);
     if (err.code === '23505') {
@@ -312,42 +371,32 @@ app.post('/api/consumibles', async (req, res) => {
 // 4.2 PUT /api/consumibles/:id - Actualiza un consumible / insumo
 app.put('/api/consumibles/:id', async (req, res) => {
   try {
-    const { id } = req.params;
-    const {
-      material,
-      categoria,
-      disponible,
-      minimo,
-      ubicacion,
-      ubicacion_estante
-    } = req.body;
+    const targetId = String(req.params.id || '').trim();
+    const cleanBody = pickWhitelistedFields(req.body, CONSUMIBLES_COLUMNS);
+    if (cleanBody.disponible !== undefined && cleanBody.disponible !== null && cleanBody.disponible !== '') {
+      cleanBody.disponible = parseInt(cleanBody.disponible, 10);
+      if (Number.isNaN(cleanBody.disponible)) delete cleanBody.disponible;
+    }
+    if (cleanBody.minimo !== undefined && cleanBody.minimo !== null && cleanBody.minimo !== '') {
+      cleanBody.minimo = parseInt(cleanBody.minimo, 10);
+      if (Number.isNaN(cleanBody.minimo)) delete cleanBody.minimo;
+    }
+    if (cleanBody.valor_compra === '') {
+      cleanBody.valor_compra = null;
+    }
+    if (cleanBody.fecha_compra === '') {
+      cleanBody.fecha_compra = null;
+    }
+    if (cleanBody.fecha_vencimiento_garantia === '') {
+      cleanBody.fecha_vencimiento_garantia = null;
+    }
 
-    const result = await pool.query(
-      `UPDATE consumibles
-       SET material = COALESCE($1, material),
-           categoria = COALESCE($2, categoria),
-           disponible = COALESCE($3, disponible),
-           minimo = COALESCE($4, minimo),
-           ubicacion = COALESCE($5, ubicacion),
-           ubicacion_estante = COALESCE($6, ubicacion_estante)
-       WHERE LOWER(id) = LOWER($7)
-       RETURNING *`,
-      [
-        material,
-        categoria,
-        disponible !== undefined ? Number(disponible) : null,
-        minimo !== undefined ? Number(minimo) : null,
-        ubicacion,
-        ubicacion_estante !== undefined ? ubicacion_estante : null,
-        id.trim()
-      ]
-    );
-
-    if (result.rows.length === 0) {
+    const updated = await updateDynamicRow(pool, 'consumibles', cleanBody, 'LOWER(id) = LOWER($?)', [targetId]);
+    if (!updated) {
       return res.status(404).json({ success: false, message: 'Consumible no encontrado' });
     }
 
-    res.json({ success: true, data: result.rows[0] });
+    res.json({ success: true, data: updated });
   } catch (err) {
     console.error('Error al actualizar consumible:', err);
     res.status(500).json({ success: false, error: 'Error al actualizar consumible' });
@@ -397,6 +446,34 @@ const insertDynamicRow = async (clientOrPool, tableName, fieldMap) => {
   return res.rows[0] || null;
 };
 
+const updateDynamicRow = async (clientOrPool, tableName, fieldMap, whereTemplate, whereParams = []) => {
+  const colSet = await getTableColumnSet(clientOrPool, tableName);
+  if (colSet.size === 0) {
+    throw new Error(`La tabla "${tableName}" no existe o no es accesible en PostgreSQL.`);
+  }
+  const setClauses = [];
+  const vals = [];
+  let idx = 1;
+  for (const [col, val] of Object.entries(fieldMap || {})) {
+    if (val === undefined) continue;
+    if (!colSet.has(col)) continue;
+    setClauses.push(`"${col}" = $${idx++}`);
+    vals.push(val);
+  }
+  if (colSet.has('updated_at')) {
+    setClauses.push(`"updated_at" = NOW()`);
+  }
+  if (setClauses.length === 0) {
+    throw new Error(`No hay columnas válidas para actualizar en "${tableName}".`);
+  }
+  let pOffset = idx;
+  const whereSql = String(whereTemplate).replace(/\$\?/g, () => `$${pOffset++}`);
+  vals.push(...whereParams);
+  const q = `UPDATE "${tableName}" SET ${setClauses.join(', ')} WHERE ${whereSql} RETURNING *`;
+  const res = await clientOrPool.query(q, vals);
+  return res.rows[0] || null;
+};
+
 // 4.3 Endpoints de lectura y consecutivos para Electrónica, Papelería y Mobiliario
 app.get('/api/equipos-electronica', async (req, res) => {
   try {
@@ -426,6 +503,73 @@ app.get('/api/equipos-electronica/siguiente-placa', async (req, res) => {
   }
 });
 
+app.post('/api/equipos-electronica', async (req, res) => {
+  try {
+    const cleanBody = pickWhitelistedFields(req.body, ELECTRONICA_COLUMNS);
+    const placa = String(cleanBody.placa || '').trim().toUpperCase();
+    const nombre = String(cleanBody.nombre || '').trim();
+    if (!placa || !nombre) {
+      return res.status(400).json({ success: false, message: 'La placa y el nombre del equipo son obligatorios.' });
+    }
+    const fieldMap = {
+      ...cleanBody,
+      placa,
+      nombre,
+      subcategoria: cleanBody.subcategoria || 'Instrumentación',
+      cantidad: Math.max(1, parseInt(cleanBody.cantidad, 10) || 1),
+      condicion: cleanBody.condicion || 'Bueno',
+      estado: cleanBody.estado || 'Disponible',
+      area_asignada: cleanBody.area_asignada || 'Robótica',
+      sede: cleanBody.sede || 'Medellín',
+      ubicacion: cleanBody.ubicacion || 'Laboratorio de Robótica',
+      fecha_adquisicion: cleanBody.fecha_adquisicion || null,
+      valor_estimado: Number(cleanBody.valor_estimado) || 0,
+    };
+    const inserted = await insertDynamicRow(pool, 'equipos_electronica', fieldMap);
+    res.status(201).json({ success: true, data: inserted });
+  } catch (err) {
+    console.error('Error al crear equipo de electrónica:', err);
+    if (err.code === '23505') {
+      return res.status(400).json({ success: false, message: 'Ya existe un equipo de electrónica con esa placa.' });
+    }
+    res.status(500).json({ success: false, error: err.message || 'Error al registrar equipo de electrónica' });
+  }
+});
+
+app.put('/api/equipos-electronica/:placa', async (req, res) => {
+  try {
+    const target = String(req.params.placa || '').trim();
+    const cleanBody = pickWhitelistedFields(req.body, ELECTRONICA_COLUMNS);
+    if (cleanBody.placa) {
+      cleanBody.placa = String(cleanBody.placa).trim().toUpperCase();
+    }
+    if (cleanBody.cantidad !== undefined && cleanBody.cantidad !== null && cleanBody.cantidad !== '') {
+      cleanBody.cantidad = Math.max(1, parseInt(cleanBody.cantidad, 10) || 1);
+    }
+    if (cleanBody.fecha_adquisicion === '') {
+      cleanBody.fecha_adquisicion = null;
+    }
+    if (cleanBody.valor_estimado !== undefined && cleanBody.valor_estimado !== null && cleanBody.valor_estimado !== '') {
+      cleanBody.valor_estimado = Number(cleanBody.valor_estimado) || 0;
+    }
+
+    const updated = await updateDynamicRow(
+      pool,
+      'equipos_electronica',
+      cleanBody,
+      '(LOWER(placa) = LOWER($?) OR id::text = $?)',
+      [target, target]
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Equipo de electrónica no encontrado' });
+    }
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    console.error('Error al actualizar equipo de electrónica:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al actualizar equipo de electrónica' });
+  }
+});
+
 app.get('/api/papeleria', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM papeleria ORDER BY id ASC');
@@ -446,15 +590,79 @@ app.get('/api/mobiliario', async (req, res) => {
   }
 });
 
+app.post('/api/mobiliario', async (req, res) => {
+  try {
+    const cleanBody = pickWhitelistedFields(req.body, MOBILIARIO_COLUMNS);
+    const placa = String(cleanBody.placa || '').trim().toUpperCase();
+    const nombre = String(cleanBody.nombre || '').trim();
+    if (!placa || !nombre) {
+      return res.status(400).json({ success: false, message: 'La placa y el nombre del mobiliario son obligatorios.' });
+    }
+    const fieldMap = {
+      ...cleanBody,
+      placa,
+      nombre,
+      categoria: cleanBody.categoria || 'Mobiliario',
+      sede: cleanBody.sede || 'Medellín',
+      estado_conservacion: cleanBody.estado_conservacion || 'Bueno',
+      cantidad: Math.max(1, parseInt(cleanBody.cantidad, 10) || 1),
+      fecha_adquisicion: cleanBody.fecha_adquisicion || null,
+      en_contabilidad: Boolean(cleanBody.en_contabilidad),
+    };
+    const inserted = await insertDynamicRow(pool, 'mobiliario', fieldMap);
+    res.status(201).json({ success: true, data: inserted });
+  } catch (err) {
+    console.error('Error al crear mobiliario:', err);
+    if (err.code === '23505') {
+      return res.status(400).json({ success: false, message: 'Ya existe un registro de mobiliario con esa placa.' });
+    }
+    res.status(500).json({ success: false, error: err.message || 'Error al registrar mobiliario' });
+  }
+});
+
+app.put('/api/mobiliario/:placa', async (req, res) => {
+  try {
+    const target = String(req.params.placa || '').trim();
+    const cleanBody = pickWhitelistedFields(req.body, MOBILIARIO_COLUMNS);
+    if (cleanBody.placa) {
+      cleanBody.placa = String(cleanBody.placa).trim().toUpperCase();
+    }
+    if (cleanBody.cantidad !== undefined && cleanBody.cantidad !== null && cleanBody.cantidad !== '') {
+      cleanBody.cantidad = Math.max(1, parseInt(cleanBody.cantidad, 10) || 1);
+    }
+    if (cleanBody.fecha_adquisicion === '') {
+      cleanBody.fecha_adquisicion = null;
+    }
+    if (cleanBody.en_contabilidad !== undefined) {
+      cleanBody.en_contabilidad = Boolean(cleanBody.en_contabilidad);
+    }
+
+    const updated = await updateDynamicRow(
+      pool,
+      'mobiliario',
+      cleanBody,
+      '(LOWER(placa) = LOWER($?) OR id::text = $?)',
+      [target, target]
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Registro de mobiliario no encontrado' });
+    }
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    console.error('Error al actualizar mobiliario:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al actualizar mobiliario' });
+  }
+});
+
 app.get('/api/mobiliario/siguiente-placa', async (req, res) => {
   try {
     const colSet = await getTableColumnSet(pool, 'mobiliario');
-    const selectCols = ['placa', 'codigo', 'id_referencia'].filter((c) => colSet.has(c));
+    const selectCols = ['placa'].filter((c) => colSet.has(c));
     let maxNum = 0;
     if (selectCols.length > 0) {
       const result = await pool.query(`SELECT ${selectCols.join(', ')} FROM mobiliario`);
       for (const row of result.rows || []) {
-        const raw = row.placa || row.codigo || row.id_referencia || '';
+        const raw = row.placa || '';
         const m = String(raw).match(/MOB[-_]?(\d+)/i);
         if (m && m[1]) {
           const n = parseInt(m[1], 10);

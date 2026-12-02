@@ -3,8 +3,7 @@ import {
   X,
   Loader2,
 } from 'lucide-react';
-import { inventoryApi } from '../../services/inventoryApi';
-import { supabase } from '../../services/supabase';
+import { inventoryApi, pickMobiliarioPayload } from '../../services/inventoryApi';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramTheme } from '../../utils/programThemes';
@@ -96,20 +95,20 @@ export default function ModalRegistroMobiliario({
 
     if (muebleAEditar) {
       setPaso(1);
-      const codigoReal = muebleAEditar.codigo || muebleAEditar.placa || muebleAEditar.id_referencia || muebleAEditar.code || '';
-      const cantReal = Number(muebleAEditar.disponible ?? muebleAEditar.stock ?? muebleAEditar.cantidad ?? 1);
+      const placaReal = muebleAEditar.placa || muebleAEditar.codigo || muebleAEditar.id_referencia || muebleAEditar.code || '';
+      const cantReal = Math.max(1, parseInt(muebleAEditar.cantidad ?? muebleAEditar.disponible ?? muebleAEditar.stock ?? 1, 10) || 1);
       setFormData({
         id: muebleAEditar.id || '',
-        codigo: codigoReal,
-        placa: codigoReal,
+        codigo: placaReal,
+        placa: placaReal,
         nombre: muebleAEditar.nombre || muebleAEditar.elemento || muebleAEditar.material || muebleAEditar.name || '',
-        categoria: muebleAEditar.categoria || muebleAEditar.subcategoria || muebleAEditar.category || 'Mobiliario',
-        material: muebleAEditar.material_fabricacion || muebleAEditar.material || 'Madera / MDF',
+        categoria: muebleAEditar.categoria || muebleAEditar.subcategoria || muebleAEditar.category || 'Otros',
+        material: muebleAEditar.material || muebleAEditar.material_fabricacion || 'Madera / MDF',
         color: muebleAEditar.color || '',
         dimensiones: muebleAEditar.dimensiones || '',
         sede: muebleAEditar.sede || muebleAEditar.ubicacion_fisica || muebleAEditar.ubicacion || sedes[0] || 'Medellín',
         ubicacion: muebleAEditar.ubicacion_especifica || muebleAEditar.ubicacion_estante || muebleAEditar.espacio || '',
-        condicion_fisica: muebleAEditar.condicion_fisica || muebleAEditar.estado_conservacion || muebleAEditar.estado || muebleAEditar.condicion || 'Bueno',
+        condicion_fisica: muebleAEditar.estado_conservacion || muebleAEditar.condicion_fisica || muebleAEditar.estado || muebleAEditar.condicion || 'Bueno',
         disponible: cantReal,
         cantidad: cantReal,
         area_proceso: muebleAEditar.area_proceso || muebleAEditar.area || 'General',
@@ -210,149 +209,30 @@ export default function ModalRegistroMobiliario({
 
     setSubmitting(true);
     try {
-      const codigoFinal = (formData.codigo || formData.placa || '').trim().toUpperCase();
-      const cantFinal = Number(formData.disponible ?? formData.cantidad ?? 1) || 1;
+      const placaFinal = (formData.codigo || formData.placa || '').trim().toUpperCase();
+      const cantFinal = Math.max(1, parseInt(formData.disponible ?? formData.cantidad, 10) || 1);
 
-      const payload = {
-        codigo: codigoFinal,
-        placa: codigoFinal,
-        id_referencia: codigoFinal,
+      const payload = pickMobiliarioPayload({
+        placa: placaFinal,
         nombre: formData.nombre.trim(),
-        elemento: formData.nombre.trim(),
-        categoria: 'Mobiliario',
-        subcategoria: formData.categoria,
-        category: 'Mobiliario',
-        itemType: 'mobiliario',
+        categoria: formData.categoria || 'Mobiliario',
         sede: formData.sede,
-        ubicacion: formData.sede,
-        ubicacion_fisica: formData.sede,
-        ubicacion_estante: formData.ubicacion.trim() || 'Área General',
-        espacio: formData.ubicacion.trim(),
-        cantidad: cantFinal,
-        disponible: cantFinal,
-        stock: cantFinal,
+        ubicacion_especifica: formData.ubicacion.trim() || 'Área General',
         material: formData.material,
-        material_fabricacion: formData.material,
         color: formData.color.trim(),
         dimensiones: formData.dimensiones.trim(),
-        estado: formData.condicion_fisica,
-        condicion: formData.condicion_fisica,
-        condicion_fisica: formData.condicion_fisica,
         estado_conservacion: formData.condicion_fisica,
-        espacio_asignado: formData.ubicacion.trim() || formData.sede,
-        responsable: formData.responsable.trim(),
-        custodio: formData.responsable.trim(),
-        estado_operativo: formData.estado_operativo,
+        cantidad: cantFinal,
         fecha_adquisicion: formData.fecha_adquisicion || null,
-        proveedor: formData.proveedor.trim(),
-        origen: formData.proveedor.trim(),
+        proveedor_origen: formData.proveedor.trim(),
         observaciones: formData.observaciones.trim(),
-        descripcion: [
-          formData.categoria,
-          formData.material ? `Material: ${formData.material}` : '',
-          formData.dimensiones ? `Dim: ${formData.dimensiones}` : '',
-          formData.color ? `Color: ${formData.color}` : '',
-          formData.observaciones ? `Notas: ${formData.observaciones}` : '',
-        ]
-          .filter(Boolean)
-          .join(' | '),
         en_contabilidad: Boolean(formData.en_contabilidad),
-      };
-
-      // Salvaguarda explícita contra columnas no existentes en la tabla mobiliario de Supabase
-      delete payload.area;
-      delete payload.area_proceso;
+      }, !isEditing);
 
       if (isEditing) {
-        // === MODO EDICIÓN (UPDATE) ===
-        const updatePayload = {
-          nombre: formData.nombre.trim(),
-          elemento: formData.nombre.trim(),
-          codigo: codigoFinal,
-          placa: codigoFinal,
-          id_referencia: codigoFinal,
-          categoria: formData.categoria,
-          subcategoria: formData.categoria,
-          sede: formData.sede,
-          ubicacion: formData.sede,
-          ubicacion_fisica: formData.sede,
-          ubicacion_especifica: formData.ubicacion.trim(),
-          ubicacion_estante: formData.ubicacion.trim() || 'Área General',
-          espacio: formData.ubicacion.trim(),
-          espacio_asignado: formData.ubicacion.trim() || formData.sede,
-          material: formData.material,
-          material_fabricacion: formData.material,
-          color: formData.color.trim(),
-          dimensiones: formData.dimensiones.trim(),
-          estado_conservacion: formData.condicion_fisica,
-          condicion_fisica: formData.condicion_fisica,
-          estado: formData.condicion_fisica,
-          condicion: formData.condicion_fisica,
-          cantidad: cantFinal,
-          disponible: cantFinal,
-          stock: cantFinal,
-          responsable: formData.responsable.trim(),
-          custodio: formData.responsable.trim(),
-          estado_operativo: formData.estado_operativo,
-          fecha_adquisicion: formData.fecha_adquisicion || null,
-          proveedor_origen: formData.proveedor.trim(),
-          proveedor: formData.proveedor.trim(),
-          origen: formData.proveedor.trim(),
-          observaciones: formData.observaciones.trim(),
-          descripcion: [
-            formData.categoria,
-            formData.material ? `Material: ${formData.material}` : '',
-            formData.dimensiones ? `Dim: ${formData.dimensiones}` : '',
-            formData.color ? `Color: ${formData.color}` : '',
-            formData.observaciones ? `Notas: ${formData.observaciones}` : '',
-          ]
-            .filter(Boolean)
-            .join(' | '),
-          updated_at: new Date().toISOString(),
-          en_contabilidad: Boolean(formData.en_contabilidad),
-        };
-
-        // Salvaguarda explícita contra columnas no existentes en la tabla mobiliario de Supabase
-        delete updatePayload.area;
-        delete updatePayload.area_proceso;
-
-        let updatedResult = null;
-        try {
-          if (supabase) {
-            const query = supabase
-              .from('mobiliario')
-              .update(updatePayload);
-
-            if (muebleAEditar.id) {
-              query.eq('id', muebleAEditar.id);
-            } else {
-              query.eq('placa', codigoFinal);
-            }
-
-            const { data: supaUpdated, error: supaUpErr } = await query.select();
-            if (supaUpErr) {
-              console.error('Error al actualizar mobiliario en Supabase:', supaUpErr);
-              throw supaUpErr;
-            }
-            if (supaUpdated && supaUpdated.length > 0) {
-              updatedResult = supaUpdated[0];
-            }
-          }
-        } catch (sUpErr) {
-          console.error('Fallo update directo en Supabase:', sUpErr);
-          throw sUpErr;
-        }
-
-        if (!updatedResult) {
-          try {
-            updatedResult = await inventoryApi.update(muebleAEditar.id || codigoFinal, updatePayload);
-          } catch (apiUpErr) {
-            console.warn('API update advertencia, usando payload local:', apiUpErr.message);
-            updatedResult = { ...muebleAEditar, ...updatePayload, id: muebleAEditar.id || codigoFinal, placa: codigoFinal, codigo: codigoFinal };
-          }
-        }
-
-        const finalItem = updatedResult || { ...muebleAEditar, ...updatePayload, id: muebleAEditar.id || codigoFinal, placa: codigoFinal, codigo: codigoFinal };
+        // === MODO EDICIÓN (UPDATE estrictamente whitelisted) ===
+        const updatedResult = await inventoryApi.updateMobiliario(muebleAEditar.id || placaFinal, payload);
+        const finalItem = updatedResult || { ...muebleAEditar, ...payload, id: muebleAEditar.id || placaFinal, placa: placaFinal };
 
         if (onMobiliarioSaved) {
           onMobiliarioSaved(finalItem);
@@ -362,7 +242,7 @@ export default function ModalRegistroMobiliario({
 
         showEditSuccess({
           nombre: formData.nombre,
-          codigo: codigoFinal,
+          codigo: placaFinal,
           tipo: 'Mobiliario',
         });
 
@@ -370,34 +250,8 @@ export default function ModalRegistroMobiliario({
         return;
       }
 
-      // === MODO CREACIÓN (INSERT) ===
-      let result = null;
-      try {
-        if (supabase) {
-          const { data: supaData, error: supaErr } = await supabase
-            .from('mobiliario')
-            .insert([payload])
-            .select()
-            .single();
-
-          if (!supaErr && supaData) {
-            result = supaData;
-          } else if (supaErr) {
-            console.warn('Supabase insert advertencia (intentando vía API REST):', supaErr.message);
-          }
-        }
-      } catch (sErr) {
-        console.warn('Fallo directo en Supabase:', sErr.message);
-      }
-
-      if (!result) {
-        try {
-          result = await inventoryApi.createMobiliario(payload);
-        } catch (apiErr) {
-          console.warn('API error al crear mobiliario, usando respuesta local:', apiErr);
-          result = { ...payload, id: payload.placa, localSaved: true };
-        }
-      }
+      // === MODO CREACIÓN (INSERT estrictamente whitelisted) ===
+      const result = await inventoryApi.createMobiliario(payload);
 
       if (onMobiliarioSaved) {
         onMobiliarioSaved(result || payload);

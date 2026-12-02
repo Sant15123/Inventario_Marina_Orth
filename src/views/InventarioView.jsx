@@ -23,7 +23,7 @@ import ModalBajaConsumible from '../components/modals/ModalBajaConsumible';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { available, SEDES, EMPLOYEES, PROYECTOS, today } from '../services/mockData';
-import inventoryApi, { API_BASE_URL } from '../services/inventoryApi';
+import inventoryApi, { API_BASE_URL, pickConsumiblePayload } from '../services/inventoryApi';
 import { exportarLibroMaestroExcelFMO } from '../services/excelExportService';
 import { supabase } from '../services/supabase';
 import { SUBCATEGORIAS_CONSUMIBLES_ROBOTICA } from '../constants/consumibles';
@@ -999,14 +999,14 @@ export default function InventarioView({
         if (item.id) {
           deleteQuery = deleteQuery.eq('id', item.id);
         } else {
-          deleteQuery = deleteQuery.eq('placa', item.placa || item.codigo);
+          deleteQuery = deleteQuery.eq('placa', item.placa);
         }
         const { error: errorDelete } = await deleteQuery;
         if (errorDelete) throw errorDelete;
       }
 
       try {
-        await inventoryApi.remove(item.placa || item.codigo || item.id);
+        await inventoryApi.remove(item.placa || item.id);
       } catch (_) {}
 
       // 3. Actualizar estado local
@@ -2320,21 +2320,12 @@ export default function InventarioView({
       setEditConsumibleSubmitting(true);
       const categoriaFinal = esPapeleria ? 'Papelería' : (formDataEditar.categoria?.trim() || 'Robótica');
       const finalId = nuevoId || idOriginal;
-      const payload = {
-        id: finalId,
-        nuevo_id: finalId,
-        placa: finalId,
-        codigo: finalId,
+      const payloadConsumibleDb = pickConsumiblePayload({
         material: formDataEditar.material?.trim(),
         categoria: categoriaFinal,
-        category: categoriaFinal,
         area: areaAsignada,
-        area_asignada: areaAsignada,
-        subtipo: esPapeleria ? 'papeleria' : (formDataEditar.subtipo || 'robotica'),
         ubicacion: formDataEditar.ubicacion?.trim() || 'Oficina FMO',
-        sede: formDataEditar.ubicacion?.trim() || 'Oficina FMO',
         ubicacion_estante: formDataEditar.ubicacion_estante?.trim() || '',
-        caja: formDataEditar.ubicacion_estante?.trim() || '',
         disponible: parseInt(formDataEditar.disponible, 10) || 0,
         minimo: parseInt(formDataEditar.minimo, 10) || (esPapeleria ? 3 : 5),
         caracteristicas: formDataEditar.caracteristicas?.trim() || null,
@@ -2345,6 +2336,11 @@ export default function InventarioView({
         fecha_compra: formDataEditar.fecha_compra || null,
         fecha_vencimiento_garantia: formDataEditar.fecha_vencimiento_garantia || null,
         observaciones: formDataEditar.observaciones?.trim() || null,
+        tipo_inventario: esPapeleria ? 'papeleria' : 'consumible',
+      });
+      const payload = {
+        ...payloadConsumibleDb,
+        id: finalId,
       };
 
       // 1. Mantener área personalizada solo si aplica
@@ -2409,39 +2405,20 @@ export default function InventarioView({
 
       // 4. UPDATE en Supabase para consumibles / papelería filtrando estrictamente por id único
       if (supabase && idOriginal) {
-        const payloadConsumibleSb = {
-          material: payload.material,
-          categoria: payload.categoria,
-          ubicacion: payload.ubicacion,
-          ubicacion_estante: payload.ubicacion_estante,
-          disponible: payload.disponible,
-          minimo: payload.minimo,
-          estado: payload.estado,
-          condicion: payload.condicion,
-          descripcion: payload.descripcion,
-          observaciones: payload.observaciones,
-          area_asignada: areaAsignada,
-          area: areaAsignada,
-        };
-
         try {
           if (esPapeleria) {
-            await supabase.from('papeleria').update(payloadConsumibleSb).eq('id', idOriginal);
+            await supabase.from('papeleria').update(payloadConsumibleDb).eq('id', idOriginal);
           } else {
-            await supabase.from('consumibles').update(payloadConsumibleSb).eq('id', idOriginal);
+            await supabase.from('consumibles').update(payloadConsumibleDb).eq('id', idOriginal);
           }
         } catch (sbE) {
           console.warn('Aviso Supabase update consumible:', sbE?.message);
         }
       }
 
-      // 5. UPDATE al backend vía inventoryApi con token de autorización
+      // 5. UPDATE al backend vía inventoryApi con token de autorización (solo columnas reales)
       try {
-        await inventoryApi.update(idOriginal, {
-          ...payload,
-          area: areaAsignada,
-          area_asignada: areaAsignada,
-        });
+        await inventoryApi.update(idOriginal, payloadConsumibleDb);
       } catch (apiErr) {
         console.warn('Aviso API update consumible:', apiErr?.message);
       }
@@ -2751,12 +2728,31 @@ export default function InventarioView({
         });
       }
 
-      // 1. Enviar directamente a la API de consumibles con fetch POST
+      // 1. Enviar directamente a la API de consumibles con columnas reales de Supabase
+      const payloadConsumibleDb = pickConsumiblePayload({
+        id,
+        material,
+        categoria,
+        disponible,
+        minimo,
+        ubicacion,
+        ubicacion_estante,
+        descripcion,
+        caracteristicas,
+        estado,
+        condicion,
+        valor_compra,
+        fecha_compra,
+        fecha_vencimiento_garantia: garantia,
+        observaciones,
+        area: categoria === 'Papelería' ? 'Administrativo' : 'Robótica',
+        tipo_inventario: categoria === 'Papelería' ? 'papeleria' : 'consumible',
+      });
       try {
         const response = await fetch(`${API_BASE_URL}/api/consumibles`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(payloadConsumibleDb),
         });
         if (response.ok) {
           await cargarConsumibles();
@@ -4102,6 +4098,7 @@ export default function InventarioView({
                             >
                               {[e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipo institucional'}
                               {e.serial ? ` · S/N: ${e.serial}` : ''}
+                              {` · ${Math.max(1, Number(e.cantidad ?? 1) || 1)} und`}
                             </span>
                           </div>
                         </td>
@@ -5481,7 +5478,7 @@ export default function InventarioView({
                     const code = m.placa || m.code || m.id;
                     const nombre = m.nombre || m.material || m.name || 'Mueble Modular';
                     const sede = m.sede || m.ubicacion || 'Medellín';
-                    const cant = Number(m.disponible ?? m.quantity ?? 1);
+                    const cant = Math.max(1, Number(m.cantidad ?? m.disponible ?? m.quantity ?? 1) || 1);
                     const isChecked = isQRSelected(code);
 
                     return (
@@ -5534,10 +5531,10 @@ export default function InventarioView({
                             <span className="inline-block px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase rounded bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/50">
                               {sede}
                             </span>
-                            {m.ubicacion_estante && (
+                            {(m.ubicacion_especifica || m.ubicacion_estante) && (
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
                                 <span>📦</span>
-                                <span className="font-semibold text-lime-700 dark:text-lime-400">{m.ubicacion_estante}</span>
+                                <span className="font-semibold text-lime-700 dark:text-lime-400">{m.ubicacion_especifica || m.ubicacion_estante}</span>
                               </span>
                             )}
                           </div>
@@ -5546,7 +5543,7 @@ export default function InventarioView({
                         {/* 5. Estado */}
                         <td className="py-2.5" style={{ textAlign: 'center', verticalAlign: 'middle' }}>
                           <span className="pill ok" style={{ fontWeight: 700, fontSize: '11px', padding: '2px 8px' }}>
-                            {m.condicion || m.estado || 'Buen Estado'}
+                            {m.estado_conservacion || m.condicion || m.estado || 'Buen Estado'}
                           </span>
                         </td>
 

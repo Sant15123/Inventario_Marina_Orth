@@ -11,8 +11,7 @@ import {
   Wrench,
   DollarSign,
 } from 'lucide-react';
-import { inventoryApi } from '../../services/inventoryApi';
-import { supabase } from '../../services/supabase';
+import { inventoryApi, pickElectronicaPayload } from '../../services/inventoryApi';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramTheme } from '../../utils/programThemes';
@@ -227,27 +226,34 @@ export default function ModalRegistroElectronica({
       const areaAsignada = (typeof formData.area_asignada === 'string' && formData.area_asignada)
         ? formData.area_asignada
         : ((typeof formData.area === 'string' && formData.area) ? formData.area : 'Robótica');
-      const payload = {
-        ...formData,
-        area_asignada: areaAsignada,
-        area: areaAsignada,
-        nombre: nombreLimpio,
+      const payload = pickElectronicaPayload({
         placa: placaLimpia,
-        cantidad: Math.max(1, Number(formData.cantidad) || 1),
+        nombre: nombreLimpio,
+        subcategoria: formData.subcategoria,
+        marca: formData.marca,
+        modelo: formData.modelo,
+        serial: formData.serial,
+        cantidad: Math.max(1, parseInt(formData.cantidad, 10) || 1),
+        condicion: formData.condicion,
+        estado: formData.estado,
+        area_asignada: areaAsignada,
+        sede: formData.sede,
+        ubicacion: formData.ubicacion,
+        responsable: formData.responsable,
+        fecha_adquisicion: formData.fecha_adquisicion,
         valor_estimado: formData.valor_estimado === '' ? 0 : Number(formData.valor_estimado),
-        itemType: 'electronica',
-        tipo: 'electronica',
-      };
+        observaciones: formData.observaciones,
+      }, !isEditing);
 
       if (isEditing) {
-        // Actualizar registro existente
-        await inventoryApi.updateEquipoElectronica(placaLimpia, payload);
+        // Actualizar registro existente con columnas reales
+        const updated = await inventoryApi.updateEquipoElectronica(placaLimpia, payload);
         if (onEquipoSaved) {
-          onEquipoSaved(payload);
+          onEquipoSaved(updated || { ...equipoAEditar, ...payload });
         }
         showEditSuccess(nombreLimpio, `Placa ${placaLimpia} actualizada exitosamente en inventario.`);
       } else {
-        // Crear nuevo registro
+        // Crear nuevo registro con columnas reales
         const nuevo = await inventoryApi.createEquipoElectronica(payload);
         if (onEquipoCreated) {
           onEquipoCreated(nuevo || payload);
