@@ -1362,6 +1362,19 @@ function App() {
   };
 
   // Exportar Libro Maestro Excel corporativo institucional (.xlsx) con exceljs y file-saver
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const viewTitleMap = {
+    resumen: 'Resumen',
+    inventario: 'Inventario',
+    prestamos: 'Préstamos y entregas',
+    compras: 'Gestión de Compras',
+    historial: isUsuario ? 'Historial Personal' : 'Historial',
+    usuarios: 'Usuarios',
+    'mi-panel': 'Mis Asignaciones',
+  };
+  const activeViewTitle = viewTitleMap[currentView] || 'SIGA-FMO';
+
   const handleExportExcel = async () => {
     try {
       await exportarLibroMaestroExcelFMO();
@@ -1402,8 +1415,17 @@ function App() {
               onComplete={() => setDashboardEntering(false)}
             />
             <div className={`layout ${dashboardEntering ? 'animate-dashboard-enter' : ''}`}>
+              {mobileSidebarOpen && (
+                <div
+                  className="sidebar-mobile-backdrop"
+                  onClick={() => setMobileSidebarOpen(false)}
+                  aria-hidden="true"
+                />
+              )}
               <Sidebar
                 currentView={currentView}
+                mobileOpen={mobileSidebarOpen}
+                onCloseMobile={() => setMobileSidebarOpen(false)}
                 onViewChange={(view) => {
                   if (view === 'prestamos') {
                     setPrestamosParams({ section: 'all', estado: 'todos' });
@@ -1414,6 +1436,8 @@ function App() {
 
               <div className="main-wrapper">
                 <Header
+                  viewTitle={activeViewTitle}
+                  onOpenMobileMenu={() => setMobileSidebarOpen(true)}
                   searchTerm={searchTerm}
                   onSearchChange={setSearchTerm}
                   placeholder={

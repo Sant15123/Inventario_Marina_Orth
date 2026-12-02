@@ -164,21 +164,23 @@ export default function ActualizarTelefonoModal({ isOpen, onClose }) {
         aria-modal="true"
         aria-labelledby="modal-telefono-titulo"
       >
-        {/* LÍNEA DECORATIVA SUPERIOR CON IDENTIDAD DE MARCA FMO */}
+        {/* LÍNEA DECORATIVA SUPERIOR EN VERDE LIMA */}
         <div
           style={{
             height: '4px',
             width: '100%',
-            background: 'linear-gradient(90deg, #abd037 0%, #013a52 100%)',
+            background: '#ABD037',
           }}
         />
 
-        {/* CABECERA INSTITUCIONAL */}
+        {/* CABECERA INSTITUCIONAL VISORTH */}
         <div
+          className="visorth-modal-header"
           style={{
             padding: '16px 20px',
-            backgroundColor: 'var(--surface-2, #f8fafc)',
-            borderBottom: '1px solid var(--line, #e2e8f0)',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            color: '#FFFFFF',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.15)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -191,15 +193,15 @@ export default function ActualizarTelefonoModal({ isOpen, onClose }) {
                 width: '38px',
                 height: '38px',
                 borderRadius: '10px',
-                backgroundColor: 'rgba(171, 208, 55, 0.2)',
+                backgroundColor: 'rgba(171, 208, 55, 0.22)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#013a52',
+                color: '#ABD037',
                 flexShrink: 0,
               }}
             >
-              <Phone size={18} style={{ width: '18px', height: '18px', color: '#013a52', strokeWidth: 2.2 }} />
+              <Phone size={18} style={{ width: '18px', height: '18px', color: '#ABD037', strokeWidth: 2.2 }} />
             </div>
             <div style={{ overflow: 'hidden' }}>
               <span
@@ -208,7 +210,7 @@ export default function ActualizarTelefonoModal({ isOpen, onClose }) {
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
-                  color: '#6d6e71',
+                  color: '#ABD037',
                   display: 'block',
                   lineHeight: 1.2,
                 }}
@@ -220,7 +222,7 @@ export default function ActualizarTelefonoModal({ isOpen, onClose }) {
                 style={{
                   fontSize: '15px',
                   fontWeight: 700,
-                  color: 'var(--text-h, #013a52)',
+                  color: '#FFFFFF',
                   margin: '2px 0 0 0',
                   lineHeight: 1.25,
                   whiteSpace: 'nowrap',

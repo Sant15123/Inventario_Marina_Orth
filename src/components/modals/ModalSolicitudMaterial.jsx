@@ -851,19 +851,20 @@ export default function ModalSolicitudMaterial({
       >
         {/* 2. Header */}
         <div
-          className="flex items-center justify-between px-6 py-5 border-b"
+          className="visorth-modal-header flex items-center justify-between px-6 py-5 border-b"
           style={{
-            borderBottom: '1px solid var(--line, #1e293b)',
-            backgroundColor: 'var(--surface-2, rgba(15, 23, 42, 0.85))',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            color: '#FFFFFF',
           }}
         >
           <div className="flex items-center gap-2.5">
             <div
               className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
               style={{
-                backgroundColor: 'rgba(132, 204, 22, 0.15)',
-                border: '1px solid rgba(132, 204, 22, 0.35)',
-                color: '#84CC16',
+                backgroundColor: 'rgba(171, 208, 55, 0.22)',
+                border: '1px solid rgba(171, 208, 55, 0.5)',
+                color: '#ABD037',
               }}
             >
               <PackagePlus size={20} />
@@ -871,13 +872,13 @@ export default function ModalSolicitudMaterial({
             <div>
               <h2
                 className="text-xl font-bold flex items-center gap-2.5"
-                style={{ color: 'var(--text, #f8fafc)', margin: 0 }}
+                style={{ color: '#FFFFFF', margin: 0 }}
               >
                 Solicitud de Equipos e Insumos
               </h2>
               <p
                 className="text-xs font-normal mt-0.5"
-                style={{ color: 'var(--text-dim, #94a3b8)', margin: 0 }}
+                style={{ color: 'rgba(255, 255, 255, 0.85)', margin: 0 }}
               >
                 Radica requerimientos de materiales tecnológicos para tus actividades pedagógicas
               </p>
@@ -890,9 +891,9 @@ export default function ModalSolicitudMaterial({
             className="p-2 rounded-xl transition-all cursor-pointer border-0 outline-none"
             title="Cerrar ventana"
             style={{
-              background: 'transparent',
+              background: 'rgba(255, 255, 255, 0.14)',
               border: 'none',
-              color: 'var(--text-dim, #94a3b8)',
+              color: '#FFFFFF',
               cursor: 'pointer',
               padding: '6px',
               display: 'flex',
@@ -2099,6 +2100,8 @@ export default function ModalSolicitudMaterial({
                 fontSize: '13px',
                 fontWeight: 600,
                 cursor: 'pointer',
+                border: '1px solid #6D6E71',
+                color: 'var(--text-secondary, #6D6E71)',
               }}
             >
               Cancelar
@@ -2107,7 +2110,7 @@ export default function ModalSolicitudMaterial({
             <button
               type="submit"
               disabled={submitting || !isFormValid}
-              className="btn btn-primary"
+              className="btn primary"
               style={{
                 padding: '9px 20px',
                 borderRadius: '10px',
@@ -2116,12 +2119,12 @@ export default function ModalSolicitudMaterial({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                backgroundColor: '#84CC16',
-                borderColor: '#84CC16',
-                color: '#020617',
+                backgroundColor: '#ABD037',
+                borderColor: '#ABD037',
+                color: '#013A53',
                 cursor: submitting || !isFormValid ? 'not-allowed' : 'pointer',
                 opacity: submitting || !isFormValid ? 0.5 : 1,
-                boxShadow: submitting || !isFormValid ? 'none' : '0 4px 12px rgba(171, 208, 55, 0.25)',
+                boxShadow: submitting || !isFormValid ? 'none' : '0 4px 12px rgba(171, 208, 55, 0.35)',
                 transition: 'all 0.15s ease',
               }}
             >

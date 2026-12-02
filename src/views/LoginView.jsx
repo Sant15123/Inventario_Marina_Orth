@@ -1,4 +1,4 @@
-import FmoSignatureMotif from '../components/common/FmoSignatureMotif';
+import { LogoBlanco } from '../components/ProgramBadge';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
@@ -201,9 +201,9 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '3rem 1rem 2.5rem 1rem',
+        padding: '2.5rem 1rem',
         boxSizing: 'border-box',
-        backgroundColor: isDark ? '#0B132B' : '#F1F5F9',
+        backgroundColor: isDark ? '#140E21' : '#F4F4F2',
         fontFamily: 'var(--font-sans)',
         transition: 'background-color 0.2s ease',
         position: 'relative',
@@ -228,10 +228,10 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
           fontSize: '12px',
           fontWeight: 700,
           cursor: 'pointer',
-          backgroundColor: isDark ? '#1E293B' : '#FFFFFF',
-          border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-          color: isDark ? '#F8FAFC' : '#0F172A',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+          backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
+          border: isDark ? '1px solid #352654' : '1px solid #E5E7EB',
+          color: isDark ? '#F8FAFC' : '#013A53',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.12)',
           transition: 'all 0.15s ease',
         }}
         title={isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
@@ -239,140 +239,176 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
       >
         {isDark ? (
           <>
-            <Sun className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#84CC16' }} />
+            <Sun className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#ABD037' }} />
             <span>Modo Claro</span>
           </>
         ) : (
           <>
-            <Moon className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#475569' }} />
+            <Moon className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#7B2CBF' }} />
             <span>Modo Oscuro</span>
           </>
         )}
       </button>
 
-      {/* Tarjeta Principal (Card de Login) */}
+      {/* Tarjeta Principal Dividida estilo Visorth */}
       <div
-        className={`login-card ${shakeCard ? 'animate-login-shake' : ''}`}
+        className={`visorth-login-grid ${shakeCard ? 'animate-login-shake' : ''}`}
         onAnimationEnd={() => setShakeCard(false)}
         style={{
-          width: '100%',
-          maxWidth: '28rem',
           margin: 'auto',
-          padding: '2rem',
-          position: 'relative',
-          overflow: 'hidden',
-          borderRadius: '1rem',
-          boxSizing: 'border-box',
-          backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-          borderColor: isDark ? '#1E293B' : '#E2E8F0',
-          borderWidth: '1px',
-          borderStyle: 'solid',
-          boxShadow: isDark
-            ? '0 25px 50px -12px rgba(0, 0, 0, 0.6)'
-            : '0 20px 25px -5px rgba(0, 0, 0, 0.08)',
-          transition: 'background-color 0.2s ease, border-color 0.2s ease',
+          backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
+          borderColor: isDark ? '#352654' : '#E5E7EB',
         }}
       >
-        {/* Recurso Gráfico Oficial FMO - Trazo Manuscrito Orth (Página 22) */}
-        <FmoSignatureMotif
-          color="#abd037"
-          opacity={isDark ? 0.12 : 0.15}
-          className="absolute -right-12 -bottom-12 pointer-events-none"
-          width={240}
-          height={160}
-          variant="ribbon"
-        />
-
-        {/* Botón de tema adicional dentro de la tarjeta */}
-        <button
-          type="button"
-          onClick={handleToggleTheme}
-          style={{
-            position: 'absolute',
-            top: '1rem',
-            right: '1rem',
-            padding: '0.5rem',
-            borderRadius: '0.75rem',
-            cursor: 'pointer',
-            backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-            border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-            color: isDark ? '#84CC16' : '#475569',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          title={isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
-          aria-label="Alternar tema visual en tarjeta"
-        >
-          {isDark ? (
-            <Sun className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#84CC16' }} />
-          ) : (
-            <Moon className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#475569' }} />
-          )}
-        </button>
-
-        {/* 2. Cabecera y Logo Controlado */}
+        {/* Panel Izquierdo / Superior de Marca (Degradado #7B2CBF -> #5A189A + Logo Blanco) */}
         <div
           style={{
+            position: 'relative',
+            overflow: 'hidden',
+            padding: '2.5rem 2.25rem',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            color: '#FFFFFF',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            marginBottom: '1.5rem',
+            justifyContent: 'space-between',
+            gap: '1.75rem',
           }}
         >
-          {/* Limitar estrictamente el tamaño de la imagen */}
-          <img
-            src="/logo-fmo.png"
-            alt="Fundación Marina Orth"
+          <svg
+            viewBox="0 0 320 160"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
             style={{
-              height: '56px',
-              maxHeight: '56px',
-              width: 'auto',
-              objectFit: 'contain',
-              marginBottom: '0.75rem',
-              display: 'block',
+              position: 'absolute',
+              right: '-14px',
+              bottom: '-14px',
+              width: '240px',
+              height: '120px',
+              pointerEvents: 'none',
             }}
-          />
-          <span
+          >
+            <path
+              d="M320 160H30C78 128 118 98 168 94C218 90 250 56 286 24C302 10 312 4 320 0V160Z"
+              fill="#ABD037"
+              fillOpacity="0.22"
+            />
+            <path
+              d="M320 160H96C136 136 168 114 214 110C256 106 284 78 320 48V160Z"
+              fill="#ABD037"
+              fillOpacity="0.4"
+            />
+          </svg>
+
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            <img
+              src={LogoBlanco}
+              alt="Fundación Marina Orth"
+              style={{
+                width: '100%',
+                maxWidth: '210px',
+                height: 'auto',
+                objectFit: 'contain',
+                marginBottom: '1.5rem',
+                display: 'block',
+              }}
+            />
+            <span
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                padding: '0.25rem 0.75rem',
+                borderRadius: '9999px',
+                display: 'inline-block',
+                backgroundColor: '#ABD037',
+                color: '#013A53',
+                marginBottom: '0.85rem',
+              }}
+            >
+              SIGA-FMO · v2.0
+            </span>
+            <h2
+              style={{
+                fontSize: '1.55rem',
+                fontWeight: 800,
+                lineHeight: 1.22,
+                color: '#FFFFFF',
+                margin: '0 0 0.65rem 0',
+              }}
+            >
+              Sistema de Inventario, Préstamos y Compras STEAM
+            </h2>
+            <p
+              style={{
+                fontSize: '0.85rem',
+                lineHeight: 1.55,
+                color: 'rgba(255, 255, 255, 0.86)',
+                margin: 0,
+              }}
+            >
+              Control institucional de activos tecnológicos, electrónica, consumibles, mobiliario y dotaciones por sede.
+            </p>
+          </div>
+
+          <div
             style={{
+              position: 'relative',
+              zIndex: 2,
               fontSize: '0.75rem',
-              fontWeight: 700,
-              letterSpacing: '0.1em',
-              textTransform: 'uppercase',
-              padding: '0.25rem 0.625rem',
-              borderRadius: '9999px',
-              marginBottom: '0.25rem',
-              display: 'inline-block',
-              backgroundColor: isDark ? 'rgba(26, 46, 5, 0.5)' : '#F7FEE7',
-              color: isDark ? '#A3E635' : '#65A30D',
-              border: isDark ? '1px solid rgba(132, 204, 22, 0.25)' : '1px solid #D9F99D',
+              color: 'rgba(255, 255, 255, 0.78)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.2)',
+              paddingTop: '0.9rem',
             }}
           >
-            Portal SIGA
-          </span>
-          <h1
-            style={{
-              fontSize: '1.5rem',
-              fontWeight: 900,
-              lineHeight: '2rem',
-              margin: '0.25rem 0 0 0',
-              color: isDark ? '#FFFFFF' : '#0F172A',
-            }}
-          >
-            Iniciar Sesión
-          </h1>
-          <p
-            style={{
-              fontSize: '0.875rem',
-              marginTop: '0.25rem',
-              marginBottom: 0,
-              color: isDark ? '#94A3B8' : '#64748B',
-            }}
-          >
-            Ingresa tus credenciales oficiales para gestionar activos
-          </p>
+            Fundación Marina Orth · Educating for the Future
+          </div>
         </div>
+
+        {/* Panel Derecho de Formulario sobre #FFFFFF / #1F1633 */}
+        <div
+          style={{
+            padding: '2.25rem 2rem',
+            position: 'relative',
+            backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
+            color: isDark ? '#F8FAFC' : '#013A53',
+          }}
+        >
+          <div style={{ marginBottom: '1.5rem' }}>
+            <span
+              style={{
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+                color: isDark ? '#C084FC' : '#7B2CBF',
+              }}
+            >
+              Portal Institucional
+            </span>
+            <h1
+              style={{
+                fontSize: '1.5rem',
+                fontWeight: 800,
+                lineHeight: '2rem',
+                margin: '0.2rem 0 0 0',
+                color: isDark ? '#FFFFFF' : '#013A53',
+              }}
+            >
+              Iniciar Sesión
+            </h1>
+            <p
+              style={{
+                fontSize: '0.825rem',
+                marginTop: '0.25rem',
+                marginBottom: 0,
+                color: isDark ? '#CBD5E1' : '#6D6E71',
+              }}
+            >
+              Ingresa tus credenciales oficiales para continuar
+            </p>
+          </div>
 
         {/* Banner de alerta destacado por inactividad (2 Horas) o token caducado */}
         {expiredReason && (
@@ -680,14 +716,14 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                 gap: '0.5rem',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                color: isDark ? '#94A3B8' : '#475569',
+                color: isDark ? '#CBD5E1' : '#6D6E71',
               }}
             >
               <input
                 type="checkbox"
                 checked={recordar}
                 onChange={(e) => setRecordar(e.target.checked)}
-                style={{ cursor: 'pointer', accentColor: '#84CC16', width: '15px', height: '15px' }}
+                style={{ cursor: 'pointer', accentColor: '#ABD037', width: '15px', height: '15px' }}
               />
               <span>Recordar sesión</span>
             </label>
@@ -701,7 +737,7 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                 cursor: 'pointer',
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
-                color: isDark ? '#A3E635' : '#4D7C0F',
+                color: isDark ? '#C084FC' : '#7B2CBF',
                 textDecoration: 'underline',
               }}
             >
@@ -709,7 +745,7 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
             </button>
           </div>
 
-          {/* 5. Botón de Inicio de Sesión Institucional */}
+          {/* 5. Botón de Inicio de Sesión */}
           <button
             type="submit"
             disabled={cargando || authLoading}
@@ -718,8 +754,8 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
               padding: '12px 16px',
               borderRadius: '12px',
               fontWeight: 700,
-              color: '#020617',
-              backgroundColor: '#84CC16',
+              color: '#FFFFFF',
+              backgroundColor: '#7B2CBF',
               border: 'none',
               display: 'flex',
               alignItems: 'center',
@@ -728,8 +764,14 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
               fontSize: '0.875rem',
               cursor: cargando || authLoading ? 'not-allowed' : 'pointer',
               opacity: cargando || authLoading ? 0.85 : 1,
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
+              boxShadow: '0 8px 20px -4px rgba(123, 44, 191, 0.45)',
               transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              if (!cargando && !authLoading) e.currentTarget.style.backgroundColor = '#5A189A';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#7B2CBF';
             }}
           >
             {cargando || authLoading ? (
@@ -739,7 +781,7 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
                     width: '16px',
                     height: '16px',
                     borderRadius: '50%',
-                    border: '2px solid #020617',
+                    border: '2px solid #ABD037',
                     borderTopColor: 'transparent',
                     animation: 'spin 0.6s linear infinite',
                   }}
@@ -749,11 +791,12 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
             ) : (
               <>
                 <span>Iniciar Sesión</span>
-                <ArrowRight className="w-4 h-4" style={{ width: '16px', height: '16px' }} />
+                <ArrowRight className="w-4 h-4" style={{ width: '16px', height: '16px', color: '#ABD037' }} />
               </>
             )}
           </button>
         </form>
+        </div>
       </div>
 
       {/* Modal Informativo de Recuperación de Contraseña */}
@@ -776,117 +819,114 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
             style={{
               width: '100%',
               maxWidth: '24rem',
-              padding: '1.5rem',
-              borderRadius: '1rem',
+              borderRadius: '20px',
+              overflow: 'hidden',
               position: 'relative',
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-              borderColor: isDark ? '#1E293B' : '#E2E8F0',
+              backgroundColor: isDark ? '#1F1633' : '#FFFFFF',
+              borderColor: isDark ? '#352654' : '#E5E7EB',
               borderWidth: '1px',
               borderStyle: 'solid',
-              color: isDark ? '#FFFFFF' : '#0F172A',
+              color: isDark ? '#F8FAFC' : '#013A53',
+              boxShadow: '0 24px 48px -12px rgba(90, 24, 154, 0.35)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setShowForgotModal(false)}
-              style={{
-                position: 'absolute',
-                top: '1rem',
-                right: '1rem',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: isDark ? '#94A3B8' : '#64748B',
-              }}
-            >
-              <X className="w-5 h-5" />
-            </button>
-
             <div
               style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+                padding: '18px 22px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '0.75rem',
-                backgroundColor: isDark ? 'rgba(132, 204, 22, 0.16)' : '#ECFCCB',
-                color: '#84CC16',
+                justifyContent: 'space-between',
+                color: '#FFFFFF',
               }}
             >
-              <HelpCircle className="w-6 h-6" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <HelpCircle className="w-5 h-5" style={{ color: '#ABD037' }} />
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#FFFFFF' }}>
+                  Recuperar Contraseña
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                style={{
+                  background: 'rgba(255,255,255,0.14)',
+                  border: 'none',
+                  borderRadius: '8px',
+                  width: '28px',
+                  height: '28px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  color: '#FFFFFF',
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <h3
-              style={{
-                fontSize: '1rem',
-                fontWeight: 700,
-                marginBottom: '0.5rem',
-                color: isDark ? '#FFFFFF' : '#0F172A',
-              }}
-            >
-              Recuperar Contraseña
-            </h3>
-
-            <p
-              style={{
-                fontSize: '0.75rem',
-                lineHeight: '1.25rem',
-                marginBottom: '1rem',
-                color: isDark ? '#CBD5E1' : '#475569',
-              }}
-            >
-              Para restablecer tus credenciales institucionales, contacta al soporte tecnológico de la
-              Fundación Marina Orth o a tu supervisor de sede.
-            </p>
-
-            <div
-              style={{
-                padding: '0.75rem',
-                borderRadius: '0.75rem',
-                fontSize: '0.75rem',
-                marginBottom: '1.25rem',
-                backgroundColor: isDark ? '#1E293B' : '#F8FAFC',
-                border: isDark ? '1px solid #334155' : '1px solid #E2E8F0',
-              }}
-            >
+            <div style={{ padding: '1.35rem 1.5rem 1.5rem' }}>
               <p
-                style={{ color: isDark ? '#E2E8F0' : '#1E293B', margin: '0 0 4px 0', fontWeight: 600 }}
+                style={{
+                  fontSize: '0.78rem',
+                  lineHeight: '1.3rem',
+                  marginBottom: '1rem',
+                  marginTop: 0,
+                  color: isDark ? '#CBD5E1' : '#6D6E71',
+                }}
               >
-                Coordinación Tecnológica FMO:
+                Para restablecer tus credenciales institucionales, contacta al soporte tecnológico de la
+                Fundación Marina Orth o a tu supervisor de sede.
               </p>
-              <p
-                style={{ color: isDark ? '#94A3B8' : '#64748B', margin: 0 }}
+
+              <div
+                style={{
+                  padding: '0.75rem',
+                  borderRadius: '0.75rem',
+                  fontSize: '0.75rem',
+                  marginBottom: '1.25rem',
+                  backgroundColor: isDark ? '#271C3F' : '#F4F4F2',
+                  border: isDark ? '1px solid #352654' : '1px solid #E5E7EB',
+                }}
               >
-                Correo:{' '}
-                <a
-                  href="mailto:sgaleano@fundaorth.org"
-                  style={{ color: '#84CC16', fontWeight: 600, textDecoration: 'underline' }}
+                <p
+                  style={{ color: isDark ? '#F8FAFC' : '#013A53', margin: '0 0 4px 0', fontWeight: 700 }}
                 >
-                  sgaleano@fundaorth.org
-                </a>
-              </p>
-            </div>
+                  Coordinación Tecnológica FMO:
+                </p>
+                <p
+                  style={{ color: isDark ? '#CBD5E1' : '#6D6E71', margin: 0 }}
+                >
+                  Correo:{' '}
+                  <a
+                    href="mailto:sgaleano@fundaorth.org"
+                    style={{ color: isDark ? '#ABD037' : '#7B2CBF', fontWeight: 700, textDecoration: 'underline' }}
+                  >
+                    sgaleano@fundaorth.org
+                  </a>
+                </p>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => setShowForgotModal(false)}
-              style={{
-                width: '100%',
-                padding: '10px 16px',
-                borderRadius: '12px',
-                fontWeight: 700,
-                color: '#020617',
-                backgroundColor: '#84CC16',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.75rem',
-              }}
-            >
-              Entendido
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                style={{
+                  width: '100%',
+                  padding: '10px 16px',
+                  borderRadius: '12px',
+                  fontWeight: 700,
+                  color: '#013A53',
+                  backgroundColor: '#ABD037',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: '0.8rem',
+                }}
+              >
+                Entendido
+              </button>
+            </div>
           </div>
         </div>
       )}

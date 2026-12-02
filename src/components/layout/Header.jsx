@@ -3,17 +3,19 @@ import UserAvatar from '../common/UserAvatar';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { User, ChevronDown, LogOut, KeyRound, ChevronRight, Phone, Sun, Moon, Download, Check } from 'lucide-react';
+import { User, ChevronDown, LogOut, KeyRound, ChevronRight, Phone, Sun, Moon, Download, Check, Menu } from 'lucide-react';
 import ModalCambiarPassword from '../modals/ModalCambiarPassword';
 import ActualizarTelefonoModal from '../modals/ActualizarTelefonoModal';
 import NotificationBell from './NotificationBell';
 
 /**
  * Header Component
- * Incluye barra de búsqueda rápida, selector de tema (oscuro/claro),
- * perfil interactivo de usuario con selector de rol, opción de cerrar sesión y descarga en Excel.
+ * Barra superior limpia estilo Visorth con título de vista, búsqueda rápida,
+ * alternador de tema, campana realtime, píldora de usuario (#7B2CBF) y botón Excel.
  */
 export default function Header({
+  viewTitle = 'Resumen',
+  onOpenMobileMenu,
   searchTerm,
   onSearchChange,
   placeholder = 'Buscar equipo, consumible, código o responsable...',
@@ -134,21 +136,34 @@ export default function Header({
 
   return (
     <header className="header-bar">
-      <div className="header-search">
-        <span className="header-search-icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </span>
-        <input
-          type="search"
-          placeholder={placeholder}
-          value={searchTerm}
-          onChange={(e) => onSearchChange(e.target.value)}
-          aria-label="Buscar en el inventario"
-          className="header-search-input focus:ring-2 focus:ring-[#abd037] focus:border-[#013a52] outline-none"
-        />
+      <div className="header-left-cluster">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={onOpenMobileMenu}
+            aria-label="Abrir menú de navegación"
+          >
+            <Menu size={18} />
+          </button>
+        )}
+        <h2 className="header-view-title">{viewTitle}</h2>
+        <div className="header-search">
+          <span className="header-search-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input
+            type="search"
+            placeholder={placeholder}
+            value={searchTerm}
+            onChange={(e) => onSearchChange(e.target.value)}
+            aria-label="Buscar en el inventario"
+            className="header-search-input outline-none"
+          />
+        </div>
       </div>
 
       <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -249,7 +264,7 @@ export default function Header({
                         style={{
                           fontSize: '11px',
                           fontWeight: userPhone ? 600 : 400,
-                          color: userPhone ? 'var(--text-h, #013a52)' : 'var(--text-dim, #6d6e71)',
+                          color: userPhone ? 'var(--text-h, #013A53)' : 'var(--text-dim, #6D6E71)',
                         }}
                       >
                         {userPhone || 'Sin teléfono registrado'}
@@ -281,8 +296,8 @@ export default function Header({
                   justifyContent: 'space-between',
                   padding: '8px 12px',
                   borderRadius: '12px',
-                  border: '1px solid var(--line, #e2e8f0)',
-                  backgroundColor: 'var(--surface-2, #f8fafc)',
+                  border: '1px solid var(--line, #E5E7EB)',
+                  backgroundColor: 'var(--surface-2, #F8FAFC)',
                   fontFamily: "'Poppins', sans-serif",
                   cursor: 'pointer',
                   width: '100%',
@@ -291,12 +306,12 @@ export default function Header({
                   boxSizing: 'border-box',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(171, 208, 55, 0.6)';
-                  e.currentTarget.style.backgroundColor = 'rgba(171, 208, 55, 0.08)';
+                  e.currentTarget.style.borderColor = '#ABD037';
+                  e.currentTarget.style.backgroundColor = 'rgba(171, 208, 55, 0.12)';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--line, #e2e8f0)';
-                  e.currentTarget.style.backgroundColor = 'var(--surface-2, #f8fafc)';
+                  e.currentTarget.style.borderColor = 'var(--line, #E5E7EB)';
+                  e.currentTarget.style.backgroundColor = 'var(--surface-2, #F8FAFC)';
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -309,17 +324,17 @@ export default function Header({
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#013a52',
+                      color: isDark ? '#ABD037' : '#013A53',
                       flexShrink: 0,
                     }}
                   >
-                    <Phone size={13} style={{ width: '13px', height: '13px', strokeWidth: 2.2, color: '#013a52' }} />
+                    <Phone size={13} style={{ width: '13px', height: '13px', strokeWidth: 2.2 }} />
                   </div>
-                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-h, #013a52)' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-h, #013A53)' }}>
                     Actualizar Teléfono
                   </span>
                 </div>
-                <ChevronRight size={14} style={{ width: '14px', height: '14px', color: 'var(--text-dim, #94a3b8)' }} />
+                <ChevronRight size={14} style={{ width: '14px', height: '14px', color: 'var(--text-dim, #6D6E71)' }} />
               </button>
 
               {/* BOTÓN CAMBIAR MI CONTRASEÑA */}
@@ -335,8 +350,8 @@ export default function Header({
                   justifyContent: 'space-between',
                   padding: '8px 12px',
                   borderRadius: '12px',
-                  border: '1px solid var(--line, #e2e8f0)',
-                  backgroundColor: 'var(--surface-2, #f8fafc)',
+                  border: '1px solid var(--line, #E5E7EB)',
+                  backgroundColor: 'var(--surface-2, #F8FAFC)',
                   fontFamily: "'Poppins', sans-serif",
                   cursor: 'pointer',
                   width: '100%',
@@ -345,12 +360,12 @@ export default function Header({
                   boxSizing: 'border-box',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(1, 58, 82, 0.4)';
-                  e.currentTarget.style.backgroundColor = 'rgba(1, 58, 82, 0.05)';
+                  e.currentTarget.style.borderColor = '#9D4EDD';
+                  e.currentTarget.style.backgroundColor = 'rgba(123, 44, 191, 0.1)';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--line, #e2e8f0)';
-                  e.currentTarget.style.backgroundColor = 'var(--surface-2, #f8fafc)';
+                  e.currentTarget.style.borderColor = 'var(--line, #E5E7EB)';
+                  e.currentTarget.style.backgroundColor = 'var(--surface-2, #F8FAFC)';
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -359,21 +374,21 @@ export default function Header({
                       width: '28px',
                       height: '28px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(1, 58, 82, 0.1)',
+                      backgroundColor: 'rgba(123, 44, 191, 0.16)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#013a52',
+                      color: isDark ? '#C084FC' : '#7B2CBF',
                       flexShrink: 0,
                     }}
                   >
-                    <KeyRound size={13} style={{ width: '13px', height: '13px', strokeWidth: 2.2, color: '#013a52' }} />
+                    <KeyRound size={13} style={{ width: '13px', height: '13px', strokeWidth: 2.2 }} />
                   </div>
-                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-h, #013a52)' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-h, #013A53)' }}>
                     Cambiar mi Contraseña
                   </span>
                 </div>
-                <ChevronRight size={14} style={{ width: '14px', height: '14px', color: 'var(--text-dim, #94a3b8)' }} />
+                <ChevronRight size={14} style={{ width: '14px', height: '14px', color: 'var(--text-dim, #6D6E71)' }} />
               </button>
 
               {/* BOTÓN CERRAR SESIÓN */}

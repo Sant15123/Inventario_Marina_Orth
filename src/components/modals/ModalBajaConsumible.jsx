@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, X, Trash2, ShieldAlert, ArrowRight } from 'lucide-react';
+import { AlertTriangle, X, Trash2, ShieldAlert } from 'lucide-react';
 
 export const ModalBajaConsumible = ({ material, isOpen, onClose, onConfirmarBaja }) => {
   const [cantidad, setCantidad] = useState(1);
@@ -94,23 +94,24 @@ export const ModalBajaConsumible = ({ material, isOpen, onClose, onConfirmarBaja
       >
         {/* Header Fijo Institucional */}
         <div
-          className="p-5 border-b border-rose-100 dark:border-rose-950 shrink-0 flex items-center justify-between bg-rose-50/70 dark:bg-rose-950/40"
+          className="visorth-modal-header p-5 shrink-0 flex items-center justify-between"
           style={{
-            backgroundColor: 'var(--surface-2, rgba(225, 29, 72, 0.08))',
-            borderBottom: '1px solid rgba(225, 29, 72, 0.2)',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(225, 29, 72, 0.65)',
             padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexShrink: 0,
+            color: '#FFFFFF',
           }}
         >
           <div>
             <span
               style={{
                 fontFamily: "'Poppins', sans-serif",
-                color: '#e11d48',
-                fontSize: '12px',
+                color: '#FDA4AF',
+                fontSize: '11.5px',
                 fontWeight: 700,
                 display: 'block',
                 marginBottom: '2px',
@@ -120,15 +121,15 @@ export const ModalBajaConsumible = ({ material, isOpen, onClose, onConfirmarBaja
               {codigo} · MATERIAL / ROBÓTICA
             </span>
             <h3
-              className="text-base font-bold text-slate-900 dark:text-white m-0 flex items-center gap-2"
-              style={{ margin: 0, fontSize: '15px', color: 'var(--text, #f8fafc)' }}
+              className="text-base font-bold m-0 flex items-center gap-2"
+              style={{ margin: 0, fontSize: '15.5px', color: '#FFFFFF' }}
             >
-              <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+              <AlertTriangle className="w-4 h-4" style={{ color: '#ABD037' }} />
               Dar de Baja Material / Insumo
             </h3>
             <p
-              className="text-xs text-slate-500 dark:text-slate-400 m-0"
-              style={{ margin: '2px 0 0 0', fontSize: '12px' }}
+              className="text-xs m-0"
+              style={{ margin: '2px 0 0 0', fontSize: '12px', color: 'rgba(255, 255, 255, 0.85)' }}
             >
               Retiro definitivo o descuento de inventario por deterioro o fin de ciclo útil
             </p>
@@ -137,7 +138,17 @@ export const ModalBajaConsumible = ({ material, isOpen, onClose, onConfirmarBaja
             type="button"
             disabled={cargando}
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 bg-transparent hover:bg-rose-100/60 dark:hover:bg-rose-900/40 transition-all cursor-pointer border-0 outline-none"
+            className="p-2 rounded-xl transition-all cursor-pointer outline-none"
+            style={{
+              background: 'rgba(255, 255, 255, 0.16)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
+              color: '#FFFFFF',
+              borderRadius: '10px',
+              padding: '6px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
             title="Cerrar ventana"
           >
             <X className="w-5 h-5" />

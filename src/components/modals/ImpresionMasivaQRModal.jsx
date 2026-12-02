@@ -160,39 +160,45 @@ export default function ImpresionMasivaQRModal({
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--card-bg, #ffffff)',
             borderRadius: '16px',
+            border: '1px solid var(--border, #E5E7EB)',
             width: '100%',
             maxWidth: '1000px',
             maxHeight: '88vh',
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+            boxShadow: '0 25px 50px -12px rgba(90, 24, 154, 0.35)',
           }}
         >
           {/* 1. HEADER FIJO (Nunca se mueve ni desaparece) */}
           <div
             style={{
-              padding: '16px 24px',
-              borderBottom: '1px solid #e2e8f0',
               flexShrink: 0,
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--card-bg, #ffffff)',
+              borderBottom: '1px solid var(--border, #E5E7EB)',
             }}
           >
-            {/* Fila superior: Título + Botón Cerrar */}
+            {/* Fila superior: Título estilo Visorth (#7B2CBF -> #5A189A) + Botón Cerrar */}
             <div
+              className="visorth-modal-header"
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                padding: '16px 24px',
+                background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+                color: '#FFFFFF',
+                borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <div
                   style={{
                     backgroundColor: 'rgba(171, 208, 55, 0.2)',
-                    color: '#013a52',
+                    border: '1px solid rgba(171, 208, 55, 0.45)',
+                    color: '#ABD037',
                     padding: '8px',
                     borderRadius: '10px',
                     display: 'flex',
@@ -208,7 +214,7 @@ export default function ImpresionMasivaQRModal({
                       margin: 0,
                       fontSize: '18px',
                       fontWeight: 700,
-                      color: '#013a52',
+                      color: '#FFFFFF',
                     }}
                   >
                     Impresión Masiva de Etiquetas QR
@@ -219,12 +225,12 @@ export default function ImpresionMasivaQRModal({
                 type="button"
                 onClick={onClose}
                 style={{
-                  background: 'transparent',
-                  border: 'none',
+                  background: 'rgba(255, 255, 255, 0.16)',
+                  border: '1px solid rgba(255, 255, 255, 0.25)',
                   cursor: 'pointer',
                   padding: '6px',
                   borderRadius: '8px',
-                  color: '#64748b',
+                  color: '#FFFFFF',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -243,9 +249,7 @@ export default function ImpresionMasivaQRModal({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: '12px',
-                marginTop: '12px',
-                paddingTop: '12px',
-                borderTop: '1px solid #f1f5f9',
+                padding: '12px 24px',
               }}
             >
               {/* Tabs de selección */}
@@ -257,9 +261,9 @@ export default function ImpresionMasivaQRModal({
                   style={{
                     cursor: !items || items.length === 0 ? 'not-allowed' : 'pointer',
                     opacity: !items || items.length === 0 ? 0.4 : 1,
-                    backgroundColor: modoImpresion === 'seleccionados' ? '#013a52' : '#f1f5f9',
-                    color: modoImpresion === 'seleccionados' ? '#ffffff' : '#6d6e71',
-                    fontWeight: modoImpresion === 'seleccionados' ? 600 : 500,
+                    backgroundColor: modoImpresion === 'seleccionados' ? '#7B2CBF' : 'var(--bg-canvas, #F4F4F2)',
+                    color: modoImpresion === 'seleccionados' ? '#ffffff' : 'var(--text-secondary, #6D6E71)',
+                    fontWeight: modoImpresion === 'seleccionados' ? 700 : 500,
                     fontSize: '12px',
                     padding: '6px 14px',
                     borderRadius: '8px',
@@ -275,9 +279,9 @@ export default function ImpresionMasivaQRModal({
                   onClick={() => setModoImpresion('todos')}
                   style={{
                     cursor: 'pointer',
-                    backgroundColor: modoImpresion === 'todos' ? '#013a52' : '#f1f5f9',
-                    color: modoImpresion === 'todos' ? '#ffffff' : '#6d6e71',
-                    fontWeight: modoImpresion === 'todos' ? 600 : 500,
+                    backgroundColor: modoImpresion === 'todos' ? '#7B2CBF' : 'var(--bg-canvas, #F4F4F2)',
+                    color: modoImpresion === 'todos' ? '#ffffff' : 'var(--text-secondary, #6D6E71)',
+                    fontWeight: modoImpresion === 'todos' ? 700 : 500,
                     fontSize: '12px',
                     padding: '6px 14px',
                     borderRadius: '8px',
@@ -293,9 +297,9 @@ export default function ImpresionMasivaQRModal({
                   onClick={() => setModoImpresion('rango')}
                   style={{
                     cursor: 'pointer',
-                    backgroundColor: modoImpresion === 'rango' ? '#013a52' : '#f1f5f9',
-                    color: modoImpresion === 'rango' ? '#ffffff' : '#6d6e71',
-                    fontWeight: modoImpresion === 'rango' ? 600 : 500,
+                    backgroundColor: modoImpresion === 'rango' ? '#7B2CBF' : 'var(--bg-canvas, #F4F4F2)',
+                    color: modoImpresion === 'rango' ? '#ffffff' : 'var(--text-secondary, #6D6E71)',
+                    fontWeight: modoImpresion === 'rango' ? 700 : 500,
                     fontSize: '12px',
                     padding: '6px 14px',
                     borderRadius: '8px',

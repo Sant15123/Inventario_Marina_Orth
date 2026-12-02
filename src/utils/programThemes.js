@@ -1,122 +1,116 @@
-/**
- * Sistema de Marca FMO v1.0 - Diccionario Central de Temas Dinámicos por Programa
- * (Manual de Marca Fundación Marina Orth, Secciones de Identidad Cromática)
- *
- * Colores oficiales:
- * - Robótica: #0A3C63 (Azul Oscuro)
- * - Nuevas Tecnologías: #2CACD0 (Azul Claro / Turquesa)
- * - TeachLabs: #7B2CBF (Morado)
- * - Habilidades Socioemocionales: #F4C400 (Amarillo)
- * - Inglés: #E0321C (Rojo)
- * - Becas "Educando para el Futuro" / Institucional: #ABD037 (Verde Lima FMO)
- * - Default / Administración: #013A52 (Azul Complementario FMO) con acento #ABD037
- */
+import brandTokens from '../assets/SIGA_FMO_Brand_Assets_PNG/brandTokens.json';
+import { resolveBrandProgram } from '../components/ProgramBadge';
+
+const HEADER_GRADIENT = `linear-gradient(135deg, ${brandTokens.primary.purple} 0%, ${brandTokens.primary.purple_dark} 100%)`;
 
 export const PROGRAM_THEMES = {
   'Robótica': {
-    name: 'Robótica',
-    primary: '#0A3C63',      // Azul Oscuro Oficial (Robótica)
-    headerBg: '#0A3C63',
+    name: brandTokens.programs.ROB.name,
+    primary: brandTokens.programs.ROB.hex,
+    softBg: brandTokens.programs.ROB.soft_bg,
+    headerBg: HEADER_GRADIENT,
     headerText: '#FFFFFF',
-    headerSubtext: '#CBD5E1',
-    accentBorder: '#0A3C63',
-    buttonBg: '#0A3C63',
-    buttonHover: '#072B47',
-    buttonText: '#FFFFFF',
-    iconBg: 'rgba(255, 255, 255, 0.14)',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.programs.ROB.hex,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
+    iconBg: 'rgba(255, 255, 255, 0.16)',
     iconColor: '#FFFFFF',
-    cardBorder: 'rgba(10, 60, 99, 0.35)',
+    cardBorder: 'rgba(16, 59, 86, 0.35)',
   },
   'Nuevas Tecnologías': {
-    name: 'Nuevas Tecnologías',
-    primary: '#2CACD0',      // Azul Claro / Turquesa Oficial (Nuevas Tecnologías)
-    headerBg: '#2CACD0',
+    name: brandTokens.programs.NT.name,
+    primary: brandTokens.programs.NT.hex,
+    softBg: brandTokens.programs.NT.soft_bg,
+    headerBg: HEADER_GRADIENT,
     headerText: '#FFFFFF',
-    headerSubtext: '#F0F9FF',
-    accentBorder: '#2CACD0',
-    buttonBg: '#2CACD0',
-    buttonHover: '#2292B3',
-    buttonText: '#FFFFFF',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.programs.NT.hex,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
     iconBg: 'rgba(255, 255, 255, 0.18)',
     iconColor: '#FFFFFF',
-    cardBorder: 'rgba(44, 172, 208, 0.38)',
+    cardBorder: 'rgba(0, 171, 204, 0.38)',
   },
   'TeachLabs': {
-    name: 'TeachLabs',
-    primary: '#7B2CBF',      // Morado Oficial (TeachLabs)
-    headerBg: '#7B2CBF',
+    name: brandTokens.programs.TL.name,
+    primary: brandTokens.programs.TL.hex,
+    softBg: brandTokens.programs.TL.soft_bg,
+    headerBg: HEADER_GRADIENT,
     headerText: '#FFFFFF',
-    headerSubtext: '#F3E8FF',
-    accentBorder: '#7B2CBF',
-    buttonBg: '#7B2CBF',
-    buttonHover: '#63209E',
-    buttonText: '#FFFFFF',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.primary.purple,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
     iconBg: 'rgba(255, 255, 255, 0.16)',
     iconColor: '#FFFFFF',
-    cardBorder: 'rgba(123, 44, 191, 0.35)',
+    cardBorder: 'rgba(115, 71, 156, 0.35)',
   },
   'Habilidades Socioemocionales': {
-    name: 'Habilidades Socioemocionales',
-    primary: '#F4C400',      // Amarillo Oficial (Habilidades Socioemocionales y para la Vida)
-    headerBg: '#F4C400',
-    headerText: '#013A52',   // Azul oscuro para máximo contraste legible
-    headerSubtext: '#1E293B',
-    accentBorder: '#F4C400',
-    buttonBg: '#F4C400',
-    buttonHover: '#D9AE00',
-    buttonText: '#013A52',
-    iconBg: 'rgba(1, 58, 82, 0.12)',
-    iconColor: '#013A52',
-    cardBorder: 'rgba(244, 196, 0, 0.45)',
-  },
-  'Inglés': {
-    name: 'Inglés',
-    primary: '#E0321C',      // Rojo Oficial (Inglés)
-    headerBg: '#E0321C',
+    name: brandTokens.programs.HSPV.name,
+    primary: brandTokens.programs.HSPV.hex,
+    softBg: brandTokens.programs.HSPV.soft_bg,
+    headerBg: HEADER_GRADIENT,
     headerText: '#FFFFFF',
-    headerSubtext: '#FEE2E2',
-    accentBorder: '#E0321C',
-    buttonBg: '#E0321C',
-    buttonHover: '#B92513',
-    buttonText: '#FFFFFF',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.programs.HSPV.hex,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
     iconBg: 'rgba(255, 255, 255, 0.16)',
     iconColor: '#FFFFFF',
-    cardBorder: 'rgba(224, 50, 28, 0.35)',
+    cardBorder: 'rgba(249, 178, 23, 0.45)',
+  },
+  'Inglés': {
+    name: brandTokens.programs.INGLES.name,
+    primary: brandTokens.programs.INGLES.hex,
+    softBg: brandTokens.programs.INGLES.soft_bg,
+    headerBg: HEADER_GRADIENT,
+    headerText: '#FFFFFF',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.programs.INGLES.hex,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
+    iconBg: 'rgba(255, 255, 255, 0.16)',
+    iconColor: '#FFFFFF',
+    cardBorder: 'rgba(239, 70, 37, 0.35)',
   },
   'Becas / Institucional': {
-    name: 'Becas / Institucional',
-    primary: '#ABD037',      // Verde FMO Oficial (Becas "Educando para el Futuro" / Administración)
-    headerBg: '#ABD037',
-    headerText: '#013A52',
-    headerSubtext: '#1E293B',
-    accentBorder: '#ABD037',
-    buttonBg: '#ABD037',
-    buttonHover: '#96B82D',
-    buttonText: '#013A52',
-    iconBg: 'rgba(1, 58, 82, 0.12)',
-    iconColor: '#013A52',
+    name: brandTokens.programs.BE.name,
+    primary: brandTokens.programs.BE.hex,
+    softBg: brandTokens.programs.BE.soft_bg,
+    headerBg: HEADER_GRADIENT,
+    headerText: '#FFFFFF',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.primary.lime,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
+    iconBg: 'rgba(255, 255, 255, 0.16)',
+    iconColor: '#FFFFFF',
     cardBorder: 'rgba(171, 208, 55, 0.45)',
   },
-  // Tema por defecto cuando aún no se ha seleccionado programa o es Administración General
   default: {
     name: 'General / Administración',
-    primary: '#013A52',      // Azul Complementario FMO
-    headerBg: '#013A52',
+    primary: brandTokens.primary.purple,
+    softBg: '#F2EDF7',
+    headerBg: HEADER_GRADIENT,
     headerText: '#FFFFFF',
-    headerSubtext: '#CBD5E1',
-    accentBorder: '#ABD037',
-    buttonBg: '#ABD037',
-    buttonHover: '#96B82D',
-    buttonText: '#013A52',
-    iconBg: 'rgba(171, 208, 55, 0.18)',
-    iconColor: '#ABD037',
-    cardBorder: 'rgba(171, 208, 55, 0.45)',
+    headerSubtext: 'rgba(255, 255, 255, 0.85)',
+    accentBorder: brandTokens.primary.lime,
+    buttonBg: brandTokens.primary.lime,
+    buttonHover: '#9BC02B',
+    buttonText: brandTokens.primary.navy,
+    iconBg: 'rgba(171, 208, 55, 0.20)',
+    iconColor: brandTokens.primary.lime,
+    cardBorder: 'rgba(123, 44, 191, 0.28)',
   },
 };
 
-/**
- * Normaliza cadenas de texto eliminando acentos, tildes y pasando a minúsculas
- */
 export function normalizeProgramName(str) {
   if (typeof str !== 'string') return '';
   return str
@@ -126,42 +120,23 @@ export function normalizeProgramName(str) {
     .trim();
 }
 
-/**
- * Obtiene el tema institucional FMO correspondiente al programa o área asignada
- * con resolución inteligente para variaciones de nombres, tildes y casos de respaldo.
- */
 export function getProgramTheme(areaName, fallbackKey = 'default') {
   if (!areaName || typeof areaName !== 'string') {
     return PROGRAM_THEMES[fallbackKey] || PROGRAM_THEMES.default;
   }
-
-  // Coincidencia exacta de clave
   if (PROGRAM_THEMES[areaName]) {
     return PROGRAM_THEMES[areaName];
   }
-
-  const norm = normalizeProgramName(areaName);
-
-  if (norm.includes('robot')) {
-    return PROGRAM_THEMES['Robótica'];
-  }
-  if (norm.includes('tecnolog') || norm.includes('comput') || norm.includes('tic')) {
-    return PROGRAM_THEMES['Nuevas Tecnologías'];
-  }
-  if (norm.includes('teach') || norm.includes('lab') || (norm.includes('papel') && !norm.includes('robot'))) {
-    return PROGRAM_THEMES['TeachLabs'];
-  }
-  if (norm.includes('socio') || norm.includes('emocion') || norm.includes('vida')) {
-    return PROGRAM_THEMES['Habilidades Socioemocionales'];
-  }
-  if (norm.includes('ingl') || norm.includes('english')) {
-    return PROGRAM_THEMES['Inglés'];
-  }
-  if (norm.includes('beca') || norm.includes('futuro') || norm.includes('educando')) {
-    return PROGRAM_THEMES['Becas / Institucional'];
-  }
-
-  return PROGRAM_THEMES[fallbackKey] || PROGRAM_THEMES.default;
+  const resolved = resolveBrandProgram(areaName, fallbackKey);
+  const keyToTheme = {
+    ROB: 'Robótica',
+    NT: 'Nuevas Tecnologías',
+    TL: 'TeachLabs',
+    HSPV: 'Habilidades Socioemocionales',
+    INGLES: 'Inglés',
+    BE: 'Becas / Institucional',
+  };
+  return PROGRAM_THEMES[keyToTheme[resolved.key]] || PROGRAM_THEMES[fallbackKey] || PROGRAM_THEMES.default;
 }
 
 export default PROGRAM_THEMES;

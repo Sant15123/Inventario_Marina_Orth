@@ -171,15 +171,16 @@ export default function DetalleUsuarioModal({
       >
         {/* ENCABEZADO INSTITUCIONAL */}
         <div
-          className="p-5 border-b border-slate-200 dark:border-slate-800 flex-shrink-0 flex items-center justify-between bg-slate-50/90 dark:bg-slate-900/90"
+          className="visorth-modal-header p-5 flex-shrink-0 flex items-center justify-between"
           style={{
-            backgroundColor: 'var(--surface-2, rgba(15, 23, 42, 0.9))',
-            borderBottom: '1px solid var(--line, #1e293b)',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
             padding: '16px 22px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexShrink: 0,
+            color: '#FFFFFF',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -188,12 +189,12 @@ export default function DetalleUsuarioModal({
                 width: '36px',
                 height: '36px',
                 borderRadius: '10px',
-                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                backgroundColor: 'rgba(171, 208, 55, 0.2)',
+                border: '1px solid rgba(171, 208, 55, 0.45)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#10b981',
+                color: '#ABD037',
                 flexShrink: 0,
               }}
             >
@@ -203,7 +204,7 @@ export default function DetalleUsuarioModal({
               <span
                 style={{
                   fontSize: '11px',
-                  color: 'var(--copper, #84CC16)',
+                  color: '#ABD037',
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
@@ -214,8 +215,8 @@ export default function DetalleUsuarioModal({
                 Control de Usuarios SIGA
               </span>
               <h3
-                className="text-base sm:text-lg font-bold text-slate-900 dark:text-white m-0"
-                style={{ margin: 0, fontSize: '16px', lineHeight: 1.3, color: 'var(--text, #f8fafc)' }}
+                className="text-base sm:text-lg font-bold m-0"
+                style={{ margin: 0, fontSize: '16px', lineHeight: 1.3, color: '#FFFFFF' }}
               >
                 Ficha General del Usuario
               </h3>
@@ -225,14 +226,14 @@ export default function DetalleUsuarioModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white flex items-center justify-center transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center transition-colors"
             style={{
-              width: '30px',
-              height: '30px',
+              width: '32px',
+              height: '32px',
               borderRadius: '8px',
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--text-dim, #94a3b8)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
+              background: 'rgba(255, 255, 255, 0.16)',
+              color: '#FFFFFF',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

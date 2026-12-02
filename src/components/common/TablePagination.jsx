@@ -85,8 +85,9 @@ export default function TablePagination({
             ← Anterior
           </button>
 
-          <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
-            Página {safePage} de {totalPages}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
+            <span className="pagination-active-pill">{safePage}</span>
+            <span style={{ color: 'var(--text-dim)' }}>de {totalPages}</span>
           </span>
 
           <button

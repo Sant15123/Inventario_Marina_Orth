@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import LogoBlanco from '../../assets/SIGA_FMO_Brand_Assets_PNG/Logo_version_BLANCO.png';
 
 const SPLASH_IMAGES = [
   'https://maaggiefwtdtwhzmazau.supabase.co/storage/v1/object/public/splash-fmo/images%20(1).jpg',
@@ -105,7 +106,7 @@ export default function LoginWelcomeOverlay({
         alignItems: 'center',
         justifyContent: 'center',
         padding: '24px',
-        backgroundColor: isDark ? '#081120' : '#013A52',
+        backgroundColor: isDark ? '#140E21' : '#7B2CBF',
         opacity: fadingOut ? 0 : 1,
         transition: 'opacity 280ms ease-out',
         pointerEvents: fadingOut ? 'none' : 'all',
@@ -138,8 +139,8 @@ export default function LoginWelcomeOverlay({
           position: 'absolute',
           inset: 0,
           background: isDark
-            ? 'linear-gradient(135deg, rgba(8, 17, 32, 0.86) 0%, rgba(1, 58, 82, 0.80) 100%)'
-            : 'linear-gradient(135deg, rgba(1, 58, 82, 0.82) 0%, rgba(11, 19, 43, 0.84) 100%)',
+            ? 'linear-gradient(135deg, rgba(20, 14, 33, 0.88) 0%, rgba(90, 24, 154, 0.84) 100%)'
+            : 'linear-gradient(135deg, rgba(123, 44, 191, 0.86) 0%, rgba(90, 24, 154, 0.90) 100%)',
           backdropFilter: 'blur(2px)',
           WebkitBackdropFilter: 'blur(2px)',
           pointerEvents: 'none',
@@ -162,12 +163,10 @@ export default function LoginWelcomeOverlay({
         <div
           className="animate-welcome-logo"
           style={{
-            width: '76px',
-            height: '76px',
-            borderRadius: '50%',
-            padding: '4px',
-            backgroundColor: 'rgba(171, 208, 55, 0.14)',
-            border: '2px solid rgba(171, 208, 55, 0.5)',
+            padding: '12px 22px',
+            borderRadius: '16px',
+            backgroundColor: 'rgba(255, 255, 255, 0.12)',
+            border: '1.5px solid rgba(171, 208, 55, 0.55)',
             boxShadow: '0 12px 32px rgba(0, 0, 0, 0.28)',
             display: 'flex',
             alignItems: 'center',
@@ -175,13 +174,12 @@ export default function LoginWelcomeOverlay({
           }}
         >
           <img
-            src="/logo-fmo.png"
+            src={LogoBlanco}
             alt="Fundación Marina Orth"
             style={{
-              width: '100%',
-              height: '100%',
+              height: '58px',
+              width: 'auto',
               objectFit: 'contain',
-              borderRadius: '50%',
             }}
           />
         </div>

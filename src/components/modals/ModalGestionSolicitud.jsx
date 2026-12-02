@@ -764,16 +764,16 @@ export default function ModalGestionSolicitud({
 
         {/* Cuerpo del modal con el formulario y estructura nativa de la app */}
         <div className="modal-body" style={{ padding: '22px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {/* Banner de Presupuesto y Ciclo de Estados para Sugerencia de Compra (FMO Bloque de Impacto) */}
+          {/* Banner de Presupuesto y Ciclo de Estados para Sugerencia de Compra (Visorth + FMO Bloque de Impacto) */}
           {isCompra && (
             <div
-              className="bg-[#013a52] text-white rounded-2xl p-4 border-l-8 border-[#abd037] shadow-md"
+              className="text-white rounded-2xl p-4 shadow-md"
               style={{
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '12px',
-                backgroundColor: '#013a52',
-                borderLeft: '8px solid #abd037',
+                background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+                borderLeft: '8px solid #ABD037',
                 color: '#ffffff',
                 borderRadius: '16px',
               }}

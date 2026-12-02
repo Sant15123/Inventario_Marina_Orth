@@ -1,5 +1,6 @@
 import FmoCobrandingBadge from '../components/common/FmoCobrandingBadge';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../components/common/ProgramAreaBadge';
+import { PROGRAM_ASSETS } from '../components/ProgramBadge';
 import { getProgramTheme } from '../utils/programThemes';
 import {
   FmoProgramBadge,
@@ -3153,11 +3154,11 @@ export default function InventarioView({
           }}
         >
           {[
-            { id: 'equipos', label: 'Equipos Tecnológicos', icon: Laptop, count: totalEquiposRegistrados },
-            { id: 'electronica', label: 'Equipos de Electrónica', icon: Cpu, count: rawElectronica.length },
-            { id: 'consumibles', label: 'Consumibles de Robótica', icon: Plug, count: rawConsumibles.length },
-            { id: 'papeleria', label: 'Papelería', icon: FileText, count: rawPapeleria.length },
-            { id: 'mobiliario', label: 'Mobiliario', icon: Armchair, count: rawMobiliario.length },
+            { id: 'equipos', label: 'Equipos Tecnológicos', icon: Laptop, lineImg: PROGRAM_ASSETS.NT.lineSrc, accentHex: PROGRAM_ASSETS.NT.hex, count: totalEquiposRegistrados },
+            { id: 'electronica', label: 'Equipos de Electrónica', icon: Cpu, lineImg: PROGRAM_ASSETS.ROB.lineSrc, accentHex: PROGRAM_ASSETS.ROB.hex, count: rawElectronica.length },
+            { id: 'consumibles', label: 'Consumibles de Robótica', icon: Plug, lineImg: PROGRAM_ASSETS.ROB.lineSrc, accentHex: PROGRAM_ASSETS.ROB.hex, count: rawConsumibles.length },
+            { id: 'papeleria', label: 'Papelería', icon: FileText, accentHex: '#7B2CBF', count: rawPapeleria.length },
+            { id: 'mobiliario', label: 'Mobiliario', icon: Armchair, accentHex: '#013A53', count: rawMobiliario.length },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -3173,42 +3174,37 @@ export default function InventarioView({
                   fontFamily: "'Poppins', sans-serif",
                   fontSize: '13px',
                   fontWeight: isActive ? 700 : 600,
-                  backgroundColor: isActive ? '#abd037' : 'var(--surface-2, #ffffff)',
-                  color: isActive ? '#013a52' : '#6d6e71',
-                  border: isActive ? '1.5px solid #96b82d' : '1.5px solid var(--line, #e2e8f0)',
-                  boxShadow: isActive ? '0 3px 12px rgba(171, 208, 55, 0.4)' : '0 1px 3px rgba(0, 0, 0, 0.03)',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.borderColor = '#abd037';
-                    e.currentTarget.style.color = '#013a52';
-                    e.currentTarget.style.backgroundColor = '#fafcf2';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.borderColor = 'var(--line, #e2e8f0)';
-                    e.currentTarget.style.color = '#6d6e71';
-                    e.currentTarget.style.backgroundColor = 'var(--surface-2, #ffffff)';
-                  }
+                  backgroundColor: isActive ? '#ABD037' : 'var(--surface, #FFFFFF)',
+                  color: isActive ? '#013A53' : 'var(--text-dim, #6D6E71)',
+                  border: isActive ? '1.5px solid #9BC02B' : `1.5px solid ${tab.accentHex}35`,
+                  boxShadow: isActive ? '0 3px 12px rgba(171, 208, 55, 0.35)' : 'var(--shadow-sm)',
                 }}
               >
-                {/* Micro-badge para Icono */}
+                {/* Micro-badge para Icono Oficial o Vectorial */}
                 <span
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '7px',
-                    backgroundColor: isActive ? 'rgba(1, 58, 82, 0.12)' : 'rgba(109, 110, 113, 0.08)',
-                    color: isActive ? '#013a52' : '#6d6e71',
+                    width: '26px',
+                    height: '26px',
+                    borderRadius: '8px',
+                    backgroundColor: isActive ? 'rgba(255, 255, 255, 0.72)' : `${tab.accentHex}16`,
+                    color: tab.accentHex,
                     transition: 'all 0.15s ease',
                     flexShrink: 0,
                   }}
                 >
-                  <Icon size={14} style={{ strokeWidth: 2.2 }} />
+                  {tab.lineImg ? (
+                    <img
+                      src={tab.lineImg}
+                      alt=""
+                      aria-hidden="true"
+                      style={{ width: '18px', height: '18px', objectFit: 'contain' }}
+                    />
+                  ) : (
+                    <Icon size={14} style={{ strokeWidth: 2.2 }} />
+                  )}
                 </span>
 
                 {/* Texto de la pestaña */}
@@ -3227,10 +3223,9 @@ export default function InventarioView({
                     borderRadius: '9999px',
                     fontSize: '11px',
                     fontWeight: 700,
-                    backgroundColor: isActive ? '#013a52' : 'rgba(109, 110, 113, 0.12)',
-                    color: isActive ? '#ffffff' : '#6d6e71',
+                    backgroundColor: isActive ? '#013A53' : 'var(--surface-2, #F8FAFC)',
+                    color: isActive ? '#FFFFFF' : 'var(--text-dim, #6D6E71)',
                     transition: 'all 0.15s ease',
-                    boxShadow: isActive ? '0 1px 3px rgba(1, 58, 82, 0.25)' : 'none',
                   }}
                 >
                   {tab.count}
@@ -3252,26 +3247,24 @@ export default function InventarioView({
               gap: '8px',
               padding: '8px 16px',
               borderRadius: '12px',
-              backgroundColor: '#013a52',
-              color: '#ffffff',
-              border: '1.5px solid rgba(171, 208, 55, 0.5)',
+              backgroundColor: '#7B2CBF',
+              color: '#FFFFFF',
+              border: '1.5px solid rgba(157, 78, 221, 0.5)',
               fontFamily: "'Poppins', sans-serif",
               fontSize: '13px',
               fontWeight: 700,
-              boxShadow: '0 3px 10px rgba(1, 58, 82, 0.25)',
+              boxShadow: '0 4px 12px rgba(123, 44, 191, 0.3)',
               cursor: 'pointer',
               transition: 'all 0.15s ease',
               whiteSpace: 'nowrap',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#0A3C63';
+              e.currentTarget.style.backgroundColor = '#5A189A';
               e.currentTarget.style.transform = 'translateY(-1px)';
-              e.currentTarget.style.boxShadow = '0 5px 14px rgba(1, 58, 82, 0.35)';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#013a52';
+              e.currentTarget.style.backgroundColor = '#7B2CBF';
               e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 3px 10px rgba(1, 58, 82, 0.25)';
             }}
           >
             <span

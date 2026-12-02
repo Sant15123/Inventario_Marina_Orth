@@ -257,16 +257,16 @@ export default function ModalDetalleActivo({
     >
       {/* Contenedor Modal Universal */}
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-white dark:bg-[#0b1320] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-5 sm:p-6 text-slate-800 dark:text-slate-200 transition-colors"
+        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col border rounded-2xl shadow-2xl overflow-hidden transition-colors"
         style={{
-          backgroundColor: 'var(--surface, #0b1320)',
-          border: '1px solid var(--line, #1e293b)',
-          borderRadius: '16px',
+          backgroundColor: 'var(--surface, #1F1633)',
+          border: '1px solid var(--line, #352654)',
+          borderRadius: '20px',
           maxWidth: '56rem',
           width: '100%',
           maxHeight: '92vh',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-          padding: '20px 24px',
+          boxShadow: '0 25px 50px -12px rgba(90, 24, 154, 0.4)',
+          padding: 0,
           boxSizing: 'border-box',
           position: 'relative',
           display: 'flex',
@@ -274,16 +274,17 @@ export default function ModalDetalleActivo({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabecera del Modal con Jerarquía Visual */}
+        {/* Cabecera del Modal estilo Visorth (#7B2CBF -> #5A189A) */}
         <div
-          className="flex items-center justify-between pb-3.5 border-b border-slate-200 dark:border-slate-800 mb-4 shrink-0"
+          className="visorth-modal-header flex items-center justify-between shrink-0"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            paddingBottom: '12px',
-            borderBottom: '1px solid var(--line, #1e293b)',
-            marginBottom: '14px',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            color: '#FFFFFF',
+            padding: '16px 24px',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
             flexShrink: 0,
           }}
         >
@@ -291,27 +292,18 @@ export default function ModalDetalleActivo({
             className="flex items-center gap-3 min-w-0 flex-wrap"
             style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}
           >
-            {/* Badge de Placa / Identificador adaptado al tema institucional */}
+            {/* Badge de Placa / Identificador */}
             <span
-              className="px-3 py-1 rounded-md text-xs font-sans font-bold tracking-wide shrink-0 transition-colors"
+              className="px-3 py-1 rounded-md text-xs font-sans font-bold tracking-wide shrink-0"
               style={{
                 fontFamily: "'Poppins', sans-serif",
                 flexShrink: 0,
-                backgroundColor: esPapeleria
-                  ? 'rgba(124, 58, 237, 0.14)'
-                  : esEquipo
-                  ? 'rgba(56, 189, 248, 0.12)'
-                  : 'rgba(171, 222, 22, 0.16)',
-                color: esPapeleria ? '#7C3AED' : esEquipo ? '#0284c7' : '#65a30d',
-                border: esPapeleria
-                  ? '1px solid rgba(124, 58, 237, 0.4)'
-                  : esEquipo
-                  ? '1px solid rgba(56, 189, 248, 0.4)'
-                  : '1px solid rgba(171, 222, 22, 0.45)',
+                backgroundColor: '#ABD037',
+                color: '#013A53',
                 padding: '4px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 letterSpacing: '0.04em',
-                boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+                fontWeight: 800,
               }}
             >
               {headerPlaca}
@@ -319,8 +311,8 @@ export default function ModalDetalleActivo({
 
             {/* Nombre del Elemento */}
             <h3
-              className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate m-0"
-              style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              className="text-base sm:text-lg font-bold truncate m-0"
+              style={{ margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#FFFFFF' }}
             >
               {headerNombre}
             </h3>
@@ -355,14 +347,14 @@ export default function ModalDetalleActivo({
               <button
                 type="button"
                 onClick={() => onOpenQR(detalle)}
-                className="px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-semibold shadow-sm"
+                className="px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer text-xs font-semibold shadow-sm"
                 title="Generar e imprimir Código QR"
                 style={{
                   padding: '6px 12px',
                   borderRadius: '8px',
-                  border: '1px solid rgba(6, 182, 212, 0.4)',
-                  backgroundColor: 'rgba(6, 182, 212, 0.12)',
-                  color: '#38bdf8',
+                  border: '1px solid rgba(255, 255, 255, 0.35)',
+                  background: 'rgba(255, 255, 255, 0.16)',
+                  color: '#FFFFFF',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
@@ -381,7 +373,18 @@ export default function ModalDetalleActivo({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-all cursor-pointer border-0 outline-none"
+              className="p-2 rounded-xl transition-all cursor-pointer border-0 outline-none"
+              style={{
+                background: 'rgba(255, 255, 255, 0.16)',
+                color: '#FFFFFF',
+                borderRadius: '10px',
+                padding: '6px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: '1px solid rgba(255, 255, 255, 0.25)',
+                cursor: 'pointer',
+              }}
               title="Cerrar ventana"
             >
               <X className="w-5 h-5" />
@@ -390,6 +393,7 @@ export default function ModalDetalleActivo({
         </div>
 
         {/* Cuerpo del Modal: Loader limpio mientras responde la API, error o detalle real */}
+        <div style={{ padding: '20px 24px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column' }}>
         {loadingDetalle ? (
           <DetailModalLoader
             title={loaderCfg.title}
@@ -730,21 +734,22 @@ export default function ModalDetalleActivo({
             </div>
           </div>
         ) : null}
+        </div>
 
         {/* Barra Inferior de Acciones (Footer Fijo con Jerarquía Clara) */}
         <div
           className="flex items-center justify-between pt-3.5 mt-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0"
           style={{
-            marginTop: '14px',
-            paddingTop: '14px',
-            borderTop: '1px solid var(--line, #1e293b)',
+            marginTop: '6px',
+            padding: '14px 24px 20px',
+            borderTop: '1px solid var(--border, var(--line, #E5E7EB))',
             display: 'flex',
             justifyContent: !readOnly && onEdit ? 'space-between' : 'flex-end',
             alignItems: 'center',
             flexShrink: 0,
           }}
         >
-          {/* Botón Principal (Verde Lima Corporativo, deshabilitado mientras carga) */}
+          {/* Botón Principal (Verde Lima FMO, deshabilitado mientras carga) */}
           {!readOnly && onEdit && (
             <button
               type="button"
@@ -754,13 +759,13 @@ export default function ModalDetalleActivo({
                 onClose();
                 onEdit(detalle);
               }}
-              className="bg-[#84CC16] hover:bg-[#65A30D] text-slate-900 font-semibold px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-colors text-xs sm:text-sm"
+              className="font-semibold px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition-colors text-xs sm:text-sm"
               style={{
-                backgroundColor: '#84CC16',
-                color: '#0f172a',
-                fontWeight: 600,
-                padding: '8px 16px',
-                borderRadius: '8px',
+                backgroundColor: '#ABD037',
+                color: '#013A53',
+                fontWeight: 700,
+                padding: '9px 18px',
+                borderRadius: '10px',
                 cursor: isReady ? 'pointer' : 'not-allowed',
                 opacity: isReady ? 1 : 0.5,
                 display: 'inline-flex',
@@ -779,14 +784,14 @@ export default function ModalDetalleActivo({
           <button
             type="button"
             onClick={onClose}
-            className="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 font-medium px-4 py-2 rounded-lg transition-colors cursor-pointer text-xs sm:text-sm"
+            className="font-medium px-4 py-2 rounded-lg transition-colors cursor-pointer text-xs sm:text-sm"
             style={{
               padding: '8px 18px',
-              borderRadius: '8px',
+              borderRadius: '10px',
               backgroundColor: 'transparent',
-              border: '1px solid var(--line, #cbd5e1)',
-              color: 'var(--text-dim, #64748b)',
-              fontWeight: 500,
+              border: '1px solid #6D6E71',
+              color: 'var(--text-secondary, #6D6E71)',
+              fontWeight: 600,
               cursor: 'pointer',
               transition: 'all 0.15s ease',
             }}

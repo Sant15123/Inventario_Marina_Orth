@@ -1,4 +1,3 @@
-import FmoBrandLogo from '../common/FmoBrandLogo';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
@@ -8,18 +7,22 @@ import {
   Users,
   Laptop,
   ShoppingCart,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { LogoBlanco } from '../ProgramBadge';
 
 /**
- * Sidebar Component
- * Proporciona el branding institucional "Marina Orth Foundation - Robótica"
- * y la navegación según el rol del usuario autenticado (incluyendo el módulo de Usuarios para Administradores).
+ * Sidebar Component (Estética Visorth morada institucional #7B2CBF -> #5A189A)
  */
-export default function Sidebar({ currentView, onViewChange }) {
+export default function Sidebar({
+  currentView,
+  onViewChange,
+  mobileOpen = false,
+  onCloseMobile,
+}) {
   const { currentUser, isAdmin, isSupervisor, isUsuario, isCoordinador } = useAuth();
 
-  // Elementos de navegación según el rol
   const navItems = isUsuario
     ? [
         {
@@ -86,7 +89,6 @@ export default function Sidebar({ currentView, onViewChange }) {
           label: 'Historial',
           icon: <History className="w-4 h-4" />,
         },
-        // Módulo de Usuarios (Visible para Administradores y Supervisores en modo consulta)
         ...((isAdmin || isSupervisor)
           ? [
               {
@@ -158,36 +160,72 @@ export default function Sidebar({ currentView, onViewChange }) {
     };
   }, [updatePillPosition]);
 
+  const roleInitial = String(currentUser?.rol || 'U').trim().charAt(0).toUpperCase();
+
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`}>
       <div>
-        <div className="sidebar-header p-5">
-          <FmoBrandLogo variant="auto" />
+        <div className="sidebar-header px-5 py-6" style={{ position: 'relative' }}>
+          <img
+            src={LogoBlanco}
+            alt="Fundación Marina Orth"
+            style={{
+              width: '100%',
+              maxWidth: '170px',
+              height: 'auto',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+          {mobileOpen && onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Cerrar menú lateral"
+              style={{
+                position: 'absolute',
+                top: '14px',
+                right: '8px',
+                background: 'rgba(255,255,255,0.14)',
+                border: 'none',
+                borderRadius: '8px',
+                color: '#FFFFFF',
+                width: '30px',
+                height: '30px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="sidebar-group-label">
+          <span>{isUsuario ? 'MI ESPACIO' : 'GESTIÓN'}</span>
         </div>
 
         <nav
           ref={navRef}
           aria-label="Navegación principal"
           className="relative"
-          style={{ marginTop: '20px', position: 'relative' }}
+          style={{ marginTop: '6px', position: 'relative' }}
         >
           {pillStyle.ready && (
             <div
               aria-hidden="true"
-              className={`sidebar-sliding-pill pointer-events-none z-0 ${
-                enableTransition
-                  ? 'transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]'
-                  : ''
-              }`}
+              className="sidebar-sliding-pill pointer-events-none z-0"
               style={{
                 position: 'absolute',
                 top: `${pillStyle.top}px`,
                 left: `${pillStyle.left}px`,
                 width: `${pillStyle.width}px`,
                 height: `${pillStyle.height}px`,
-                borderRadius: 'var(--radius, 12px)',
-                backgroundColor: '#abd037',
-                boxShadow: '0 2px 10px rgba(171, 208, 55, 0.3)',
+                borderRadius: '12px',
+                backgroundColor: '#ABD037',
+                boxShadow: '0 4px 14px rgba(171, 208, 55, 0.35)',
                 transition: enableTransition
                   ? 'top 300ms cubic-bezier(0.22, 1, 0.36, 1), left 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1)'
                   : 'none',
@@ -205,36 +243,18 @@ export default function Sidebar({ currentView, onViewChange }) {
                       itemRefs.current[item.id] = el;
                     }}
                     type="button"
-                    onClick={() => onViewChange(item.id)}
-                    className={`nav-item-btn group relative z-10 w-fit transition-colors duration-200 ${
-                      isActive
-                        ? 'active text-[#013a52] font-bold dark:text-[#013a52]'
-                        : 'text-[#6d6e71] hover:text-[#013a52] dark:text-slate-300 dark:hover:text-[#abd037]'
-                    }`}
+                    onClick={() => {
+                      onViewChange(item.id);
+                      if (onCloseMobile) onCloseMobile();
+                    }}
+                    className={`nav-item-btn group relative z-10 ${isActive ? 'active' : ''}`}
                     aria-current={isActive ? 'page' : undefined}
-                    style={isActive ? { color: '#013a52' } : {}}
                   >
-                    <span
-                      className={`dot transition-colors duration-200 ${
-                        isActive
-                          ? 'bg-[#013a52]'
-                          : 'bg-slate-300 dark:bg-[#6d6e71]/40 group-hover:bg-[#013a52]'
-                      }`}
-                      style={isActive ? { backgroundColor: '#013a52' } : {}}
-                      aria-hidden="true"
-                    ></span>
-                    <span
-                      className={`nav-icon transition-colors duration-200 ${
-                        isActive
-                          ? 'text-[#013a52]'
-                          : 'text-[#6d6e71] group-hover:text-[#013a52] dark:text-slate-400 dark:group-hover:text-[#abd037]'
-                      }`}
-                      style={isActive ? { color: '#013a52' } : {}}
-                      aria-hidden="true"
-                    >
+                    <span className="dot" aria-hidden="true" />
+                    <span className="nav-icon" aria-hidden="true">
                       {item.icon}
                     </span>
-                    <span className={`transition-colors duration-200 ${isActive ? 'text-[#013a52] font-bold' : ''}`}>
+                    <span style={{ fontWeight: isActive ? 700 : 600 }}>
                       {item.label}
                     </span>
                   </button>
@@ -246,11 +266,29 @@ export default function Sidebar({ currentView, onViewChange }) {
       </div>
 
       <div className="sidebar-footer">
-        <div style={{ marginBottom: '6px', fontSize: '11px', color: 'var(--text-dim)' }}>
-          Rol activo: <strong style={{ color: '#abd037', textTransform: 'capitalize' }}>{currentUser?.rol}</strong>
+        <div className="sidebar-role-card">
+          <span className="sidebar-role-badge" aria-hidden="true">
+            {roleInitial}
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div
+              style={{
+                fontSize: '12px',
+                fontWeight: 700,
+                color: '#FFFFFF',
+                textTransform: 'capitalize',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {currentUser?.rol || 'Usuario'}
+            </div>
+            <div style={{ fontSize: '10.5px', color: 'rgba(255,255,255,0.74)' }}>
+              SIGA-FMO · v2.0
+            </div>
+          </div>
         </div>
-        <p>Sistema Interno de Inventario</p>
-        <p style={{ marginTop: '2px', opacity: 0.7 }}>v2.0 • React + Vite</p>
       </div>
     </aside>
   );

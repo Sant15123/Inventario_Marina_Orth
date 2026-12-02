@@ -1,5 +1,5 @@
 import ProgramBadgeIcon from '../components/common/ProgramBadgeIcon';
-import FmoStarIcon from '../components/common/FmoStarIcon';
+import VisorthHeroBanner from '../components/common/VisorthHeroBanner';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   ShoppingCart,
@@ -742,24 +742,70 @@ export default function MiPanelUsuarioView({
   const equiposAsignados = misEquiposAsignados;
   const remisiones = misConsumiblesRecibidos;
 
+  const solicitudesPendientesCount = useMemo(
+    () =>
+      (solicitudes || []).filter((s) => {
+        const est = String(s?.estado || '').toUpperCase();
+        return est.includes('PENDIENT') || est.includes('SOLICITAD') || est.includes('EVALU');
+      }).length,
+    [solicitudes]
+  );
+
+  const solicitudesAprobadasCount = useMemo(
+    () =>
+      (solicitudes || []).filter((s) => {
+        const est = String(s?.estado || '').toUpperCase();
+        return (
+          est.includes('APROBAD') ||
+          est.includes('COMPRAD') ||
+          est.includes('INGRESAD') ||
+          est.includes('ENTREGAD') ||
+          est.includes('DESPACHAD')
+        );
+      }).length,
+    [solicitudes]
+  );
+
+  const formadorHeroKpis = [
+    {
+      key: 'equipos',
+      label: 'Mis Equipos Asignados',
+      value: equiposAsignados.length,
+      sub: 'En custodia',
+      onClick: () => setPestanaActiva('equipos'),
+    },
+    {
+      key: 'consumibles',
+      label: 'Consumibles Recibidos',
+      value: remisiones.length,
+      sub: 'Actas / remisiones',
+      onClick: () => setPestanaActiva('consumibles'),
+    },
+    {
+      key: 'pendientes',
+      label: 'Solicitudes Pendientes',
+      value: solicitudesPendientesCount,
+      sub: 'En revisión',
+      onClick: () => setPestanaActiva('solicitudes'),
+    },
+    {
+      key: 'aprobadas',
+      label: 'Aprobadas / Gestionadas',
+      value: solicitudesAprobadasCount,
+      sub: 'Confirmadas',
+      onClick: () => setPestanaActiva('solicitudes'),
+    },
+  ];
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
-      {/* Cabecera */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Mis Solicitudes y Asignaciones
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-            Solicita las herramientas, kits de robótica e insumos que necesitas para crear experiencias de aprendizaje que dejan huella en tus estudiantes.
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Bienvenido(a), <strong className="text-slate-800 dark:text-white font-bold">{usuario?.nombre || 'Docente'}</strong> 
-            <span className="ml-1">(Doc. {usuario?.documento || '—'})</span> · <span>{usuario?.cargo || 'Formador STEAM'}</span>
-          </p>
-        </div>
-
-        <div style={{ flexShrink: 0 }}>
+      {/* HERO BANNER VISORTH PARA FORMADOR STEAM */}
+      <VisorthHeroBanner
+        eyebrow="MI ESPACIO · FORMADOR STEAM"
+        title="Mis Solicitudes y Asignaciones"
+        subtitle={`Bienvenido(a), ${usuario?.nombre || 'Docente'} (Doc. ${usuario?.documento || '—'}) · ${usuario?.cargo || 'Formador STEAM'}`}
+        kpis={formadorHeroKpis}
+        actionSlot={
           <button
             type="button"
             onClick={() => setModalSolicitudOpen(true)}
@@ -770,27 +816,16 @@ export default function MiPanelUsuarioView({
               gap: '9px',
               padding: '10px 18px',
               borderRadius: '12px',
-              backgroundColor: '#abd037',
-              color: '#013a52',
+              backgroundColor: '#ABD037',
+              color: '#013A53',
               border: 'none',
               fontFamily: "'Poppins', sans-serif",
               fontSize: '13.5px',
               fontWeight: 700,
               letterSpacing: '0.01em',
               whiteSpace: 'nowrap',
-              boxShadow: '0 4px 14px rgba(171, 208, 55, 0.45)',
+              boxShadow: '0 6px 18px rgba(171, 208, 55, 0.35)',
               cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#96b82d';
-              e.currentTarget.style.boxShadow = '0 6px 18px rgba(171, 208, 55, 0.55)';
-              e.currentTarget.style.transform = 'translateY(-1px)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#abd037';
-              e.currentTarget.style.boxShadow = '0 4px 14px rgba(171, 208, 55, 0.45)';
-              e.currentTarget.style.transform = 'translateY(0)';
             }}
             title="Crear una nueva solicitud de equipos o materiales para tus actividades formativas"
           >
@@ -802,17 +837,17 @@ export default function MiPanelUsuarioView({
                 width: '24px',
                 height: '24px',
                 borderRadius: '7px',
-                backgroundColor: 'rgba(1, 58, 82, 0.12)',
-                color: '#013a52',
+                backgroundColor: 'rgba(1, 58, 83, 0.14)',
+                color: '#013A53',
                 flexShrink: 0,
               }}
             >
-              <PackagePlus size={15} style={{ strokeWidth: 2.4, color: '#013a52' }} />
+              <PackagePlus size={15} style={{ strokeWidth: 2.4, color: '#013A53' }} />
             </span>
             <span>+ Solicitar Equipo o Material</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Pestañas de Navegación Institucionales FMO */}
       <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
@@ -1713,8 +1748,9 @@ export default function MiPanelUsuarioView({
                       ← Anterior
                     </button>
 
-                  <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
-                    Página {solicitudesPage} de {Math.max(1, Math.ceil(solicitudes.length / SOLICITUDES_PER_PAGE))}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
+                    <span className="pagination-active-pill">{solicitudesPage}</span>
+                    <span style={{ color: 'var(--text-dim)' }}>de {Math.max(1, Math.ceil(solicitudes.length / SOLICITUDES_PER_PAGE))}</span>
                   </span>
 
                   <button

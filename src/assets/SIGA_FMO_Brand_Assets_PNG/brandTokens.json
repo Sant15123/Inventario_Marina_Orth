@@ -1,0 +1,63 @@
+{
+  "primary": {
+    "purple": "#7B2CBF",
+    "purple_dark": "#5A189A",
+    "purple_light": "#9D4EDD",
+    "lime": "#ABD037",
+    "navy": "#013A53",
+    "gray": "#6D6E71"
+  },
+  "surfaces": {
+    "light_canvas": "#F4F4F2",
+    "light_card": "#FFFFFF",
+    "light_border": "#E5E7EB",
+    "dark_canvas": "#140E21",
+    "dark_card": "#1F1633",
+    "dark_border": "#352654"
+  },
+  "programs": {
+    "HSPV": {
+      "name": "Habilidades para la Vida",
+      "hex": "#F9B217",
+      "soft_bg": "#FEF6E2",
+      "line_icon": "HSPV_Linea_Color.png",
+      "circle_icon": "HSPV_Logo_Contenedor_Color.png"
+    },
+    "INGLES": {
+      "name": "Inglés",
+      "hex": "#EF4625",
+      "soft_bg": "#FDECE9",
+      "line_icon": "INGLES_Linea_Color.png",
+      "circle_icon": "INGLES_Logo_Contenedor_Color.png"
+    },
+    "NT": {
+      "name": "Nuevas Tecnologías",
+      "hex": "#00ABCC",
+      "soft_bg": "#E6F7FA",
+      "line_icon": "NT_Linea_Color.png",
+      "circle_icon": "NT_Logo_Contenedor_Color.png"
+    },
+    "TL": {
+      "name": "TeachLabs",
+      "hex": "#73479C",
+      "soft_bg": "#F2EDF7",
+      "line_icon": "TL_Linea_Color.png",
+      "circle_icon": "TL_Logo_Contenedor_Color.png"
+    },
+    "ROB": {
+      "name": "Robótica",
+      "hex": "#103B56",
+      "soft_bg": "#E8EEF2",
+      "line_icon": "ROB_Linea_Color.png",
+      "circle_icon": "ROB_Logo_Contenedor_Color.png"
+    },
+    "BE": {
+      "name": "Becas",
+      "hex": "#ABD037",
+      "soft_bg": "#F4F9E6",
+      "line_icon": "BE_Linea_Color.png",
+      "circle_icon": "BE_Logo_Contenedor_Color.png"
+    }
+  },
+  "logo_white": "Logo_version_BLANCO.png"
+}

@@ -41,9 +41,11 @@ export default function ModalConfirmarRetorno({
       >
         {/* Cabecera con Botón de Cierre */}
         <div
-          className="p-5 pb-3 flex items-start justify-between border-b border-slate-100 dark:border-slate-800/80"
+          className="visorth-modal-header p-5 pb-3 flex items-start justify-between"
           style={{
-            borderBottom: '1px solid var(--line, #1e293b)',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            color: '#FFFFFF',
             padding: '16px 20px 14px 20px',
             display: 'flex',
             alignItems: 'flex-start',
@@ -52,17 +54,16 @@ export default function ModalConfirmarRetorno({
         >
           <div className="flex items-center gap-3" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div
-              className="w-10 h-10 rounded-xl bg-lime-150/70 dark:bg-lime-950/60 border border-lime-300/60 dark:border-lime-500/30 flex items-center justify-center text-lime-700 dark:text-lime-400"
               style={{
                 width: '40px',
                 height: '40px',
                 borderRadius: '12px',
-                backgroundColor: 'rgba(132, 204, 22, 0.16)',
-                border: '1px solid rgba(132, 204, 22, 0.35)',
+                backgroundColor: 'rgba(171, 208, 55, 0.22)',
+                border: '1px solid rgba(171, 208, 55, 0.5)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#84CC16',
+                color: '#ABD037',
                 flexShrink: 0,
               }}
             >
@@ -70,9 +71,12 @@ export default function ModalConfirmarRetorno({
             </div>
             <div>
               <span
-                className="text-[10px] font-black uppercase tracking-wider text-lime-600 dark:text-lime-400"
                 style={{
                   fontSize: '10px',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: '#ABD037',
                   fontWeight: 900,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',

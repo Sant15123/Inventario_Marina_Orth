@@ -612,17 +612,17 @@ export default function ModalIngresarCompraInventario({
       >
         {/* HEADER FIJO */}
         <div
+          className="visorth-modal-header"
           style={{
             padding: '16px 22px',
-            backgroundColor: paso === 2 ? seccionMeta.headerBg : '#013a52',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
             color: '#ffffff',
-            borderBottom: `3px solid ${paso === 2 ? seccionMeta.accentBorder : '#abd037'}`,
+            borderBottom: '2px solid rgba(171, 208, 55, 0.5)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '12px',
             flexShrink: 0,
-            transition: 'background-color 0.25s ease, border-color 0.25s ease',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>

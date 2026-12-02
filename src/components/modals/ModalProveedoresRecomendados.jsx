@@ -177,7 +177,7 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
             alignItems: 'center',
             justifyContent: 'center',
             padding: '16px',
-            backgroundColor: 'rgba(1, 58, 82, 0.75)',
+            backgroundColor: 'rgba(20, 14, 33, 0.72)',
             backdropFilter: 'blur(5px)',
             fontFamily: "'Poppins', sans-serif",
           }}
@@ -190,21 +190,22 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
               maxHeight: '90vh',
               display: 'flex',
               flexDirection: 'column',
-              backgroundColor: 'var(--surface, #ffffff)',
+              backgroundColor: 'var(--card-bg, var(--surface, #ffffff))',
               borderRadius: '20px',
-              boxShadow: '0 25px 50px -12px rgba(1, 58, 82, 0.5)',
-              border: '1px solid var(--line, #e2e8f0)',
+              boxShadow: '0 25px 50px -12px rgba(90, 24, 154, 0.45)',
+              border: '1px solid var(--border, var(--line, #e2e8f0))',
               overflow: 'hidden',
               fontFamily: "'Poppins', sans-serif",
               position: 'relative',
             }}
           >
         {/* =====================================================================
-            1. HEADER INSTITUCIONAL FMO
+            1. HEADER INSTITUCIONAL VISORTH + FMO
             ===================================================================== */}
         <div
+          className="visorth-modal-header"
           style={{
-            backgroundColor: '#013a52',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
             borderBottom: '3px solid #abd037',
             padding: '18px 24px',
             display: 'flex',
@@ -212,6 +213,7 @@ export default function ModalProveedoresRecomendados({ isOpen, onClose }) {
             justifyContent: 'space-between',
             gap: '16px',
             flexShrink: 0,
+            color: '#ffffff',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>

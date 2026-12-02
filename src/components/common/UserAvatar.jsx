@@ -43,11 +43,11 @@ export const UserAvatar = ({
         />
       ) : (
         <div
-          className={`w-full h-full bg-emerald-500 text-white font-bold ${textSize} flex items-center justify-center select-none`}
+          className={`w-full h-full text-white font-bold ${textSize} flex items-center justify-center select-none`}
           style={{
             width: '100%',
             height: '100%',
-            backgroundColor: '#10b981',
+            backgroundColor: '#7B2CBF',
             color: '#ffffff',
             fontWeight: 'bold',
             display: 'flex',

@@ -226,12 +226,13 @@ export default function ModalEditarUsuario({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabecera Fija */}
+        {/* Cabecera Fija Visorth */}
         <div
-          className="p-5 border-b border-slate-200 dark:border-slate-800 flex-shrink-0 flex items-center justify-between bg-slate-50/90 dark:bg-slate-900/90"
+          className="visorth-modal-header p-5 flex-shrink-0 flex items-center justify-between"
           style={{
-            backgroundColor: 'var(--surface-2, rgba(15, 23, 42, 0.9))',
-            borderBottom: '1px solid var(--line, #1e293b)',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            color: '#FFFFFF',
             padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
@@ -245,11 +246,11 @@ export default function ModalEditarUsuario({
                 width: '34px',
                 height: '34px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                backgroundColor: 'rgba(171, 208, 55, 0.22)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--amber, #f59e0b)',
+                color: '#ABD037',
                 flexShrink: 0,
               }}
             >
@@ -259,7 +260,7 @@ export default function ModalEditarUsuario({
               <span
                 style={{
                   fontSize: '11px',
-                  color: 'var(--copper, #84CC16)',
+                  color: '#ABD037',
                   fontWeight: 700,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
@@ -270,8 +271,8 @@ export default function ModalEditarUsuario({
                 Control de Usuarios SIGA
               </span>
               <h3
-                className="text-sm sm:text-base font-bold text-slate-900 dark:text-white m-0"
-                style={{ margin: 0, fontSize: '15px', color: 'var(--text, #f8fafc)' }}
+                className="text-sm sm:text-base font-bold m-0"
+                style={{ margin: 0, fontSize: '15px', color: '#FFFFFF' }}
               >
                 Editar Usuario
               </h3>

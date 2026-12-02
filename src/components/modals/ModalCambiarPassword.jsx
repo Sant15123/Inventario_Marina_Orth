@@ -164,13 +164,14 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabecera */}
+        {/* Cabecera Visorth */}
         <div
-          className="p-4 pb-3 flex items-center justify-between border-b border-slate-100 dark:border-slate-800"
+          className="visorth-modal-header p-4 pb-3 flex items-center justify-between"
           style={{
-            padding: '14px 18px',
-            borderBottom: '1px solid var(--line, #334155)',
-            backgroundColor: 'var(--surface, #1e293b)',
+            padding: '16px 20px',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            color: '#FFFFFF',
           }}
         >
           <div className="flex items-center gap-2.5">
@@ -180,8 +181,8 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(132, 204, 22, 0.16)',
-                color: '#84CC16',
+                backgroundColor: 'rgba(171, 208, 55, 0.22)',
+                color: '#ABD037',
               }}
             >
               <KeyRound className="w-4 h-4" />
@@ -190,7 +191,7 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
               <span
                 style={{
                   fontSize: '10px',
-                  color: '#84CC16',
+                  color: '#ABD037',
                   fontWeight: 800,
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
@@ -201,8 +202,8 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
                 Seguridad de Acceso
               </span>
               <h3
-                className="font-bold text-slate-900 dark:text-white leading-tight"
-                style={{ margin: '1px 0 0 0', fontSize: '15px' }}
+                className="font-bold leading-tight"
+                style={{ margin: '1px 0 0 0', fontSize: '15px', color: '#FFFFFF' }}
               >
                 Cambiar Contraseña
               </h3>

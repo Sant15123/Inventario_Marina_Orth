@@ -1,7 +1,6 @@
-import ProgramBadgeIcon from '../components/common/ProgramBadgeIcon';
-import FmoStarIcon from '../components/common/FmoStarIcon';
-import FmoSignatureMotif from '../components/common/FmoSignatureMotif';
-import { getCategoryBadgeClass } from '../services/fmoBranding';
+import ProgramBadge, { OFFICIAL_PROGRAMS_LIST } from '../components/ProgramBadge';
+import VisorthHeroBanner from '../components/common/VisorthHeroBanner';
+import { Package, AlertTriangle, RefreshCw, Clock, ShoppingCart, ClipboardCheck } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { fmtDate, available, isOverdue, getDaysDiff, today } from '../services/mockData';
 import inventoryApi from '../services/inventoryApi';
@@ -32,26 +31,38 @@ export default function ResumenView({
   useEffect(() => {
     const fetchComprasCounts = async () => {
       try {
-        const list = await inventoryApi.getSolicitudesCompra();
-        if (Array.isArray(list)) {
-          const currentMonth = new Date().getMonth();
-          const currentYear = new Date().getFullYear();
-          const pendientes = list.filter((s) => {
-            const est = String(s.estado || '').trim().toUpperCase();
-            return est === 'PENDIENTE' || est === 'EN EVALUACIÓN' || est === 'EN EVALUACION' || est === 'EN_EVALUACION';
-          }).length;
-          const aprobadas = list.filter((s) => {
-            const est = String(s.estado || '').trim().toUpperCase();
-            return est === 'APROBADA' || est === 'APROBADO' || est === 'APROBADO_COMPRA' || est === 'APROBADA PARA COMPRA';
-          }).length;
-          const compradasMes = list.filter((s) => {
-            const est = String(s.estado || '').trim().toUpperCase();
-            if (est !== 'COMPRADA' && est !== 'COMPRADO') return false;
-            const f = new Date(s.fecha_compra || s.creado_en || Date.now());
-            return f.getMonth() === currentMonth && f.getFullYear() === currentYear;
-          }).length;
-          setComprasCount({ pendientes, aprobadas, compradasMes });
-        }
+        const [list, invSolList] = await Promise.all([
+          inventoryApi.getSolicitudesCompra().catch(() => []),
+          inventoryApi.getSolicitudes().catch(() => []),
+        ]);
+        const comprasArr = Array.isArray(list) ? list : [];
+        const invArr = Array.isArray(invSolList) ? invSolList : [];
+        const currentMonth = new Date().getMonth();
+        const currentYear = new Date().getFullYear();
+        const pendientesCompras = comprasArr.filter((s) => {
+          const est = String(s.estado || '').trim().toUpperCase();
+          return est === 'PENDIENTE' || est === 'EN EVALUACIÓN' || est === 'EN EVALUACION' || est === 'EN_EVALUACION';
+        }).length;
+        const pendientesInv = invArr.filter((s) => {
+          const est = String(s.estado || '').trim().toUpperCase();
+          return est === 'PENDIENTE' || est === 'SOLICITADA' || est === 'EN EVALUACIÓN' || est === 'EN_EVALUACION';
+        }).length;
+        const aprobadas = comprasArr.filter((s) => {
+          const est = String(s.estado || '').trim().toUpperCase();
+          return est === 'APROBADA' || est === 'APROBADO' || est === 'APROBADO_COMPRA' || est === 'APROBADA PARA COMPRA';
+        }).length;
+        const compradasMes = comprasArr.filter((s) => {
+          const est = String(s.estado || '').trim().toUpperCase();
+          if (est !== 'COMPRADA' && est !== 'COMPRADO') return false;
+          const f = new Date(s.fecha_compra || s.creado_en || Date.now());
+          return f.getMonth() === currentMonth && f.getFullYear() === currentYear;
+        }).length;
+        setComprasCount({
+          pendientes: pendientesCompras,
+          pendientesTotal: pendientesCompras + pendientesInv,
+          aprobadas,
+          compradasMes,
+        });
       } catch (e) {
         console.warn('Error al cargar conteos compras en resumen:', e);
       }
@@ -72,30 +83,42 @@ export default function ResumenView({
     const fetchKPIs = async () => {
       try {
         setKpisLoading(true);
-        const [kpis, activosRes, consumiblesRes] = await Promise.all([
+        const [kpis, activosRes, consumiblesRes, electronicaRes, mobiliarioRes] = await Promise.all([
           inventoryApi.getDashboardKPIs().catch(() => null),
           inventoryApi.getActivos({ signal: controller.signal }).catch(() => null),
           inventoryApi.getConsumibles({ signal: controller.signal }).catch(() => null),
+          inventoryApi.getEquiposElectronica({ signal: controller.signal }).catch(() => null),
+          inventoryApi.getMobiliario({ signal: controller.signal }).catch(() => null),
         ]);
         if (!isMounted || controller.signal.aborted) return;
 
         if (kpis && typeof kpis === 'object') {
           setKpisData(kpis);
         }
-        if (Array.isArray(activosRes) && Array.isArray(consumiblesRes)) {
-          const equiposTotal = activosRes.length;
-          const consumiblesTotal = consumiblesRes.filter((c) => {
-            if (!c) return false;
-            const cat = String(c.categoria || c.category || '').trim();
-            const sub = String(c.subtipo || '').toLowerCase();
-            const idStr = String(c.id || '').toLowerCase();
-            return cat !== 'Papelería' && cat !== 'Mobiliario' && sub !== 'papeleria' && !idStr.startsWith('pape');
-          }).length;
-          setCatalogCounts({
-            equipos: equiposTotal,
-            consumibles: consumiblesTotal,
-          });
-        }
+        const activosArr = Array.isArray(activosRes) ? activosRes : [];
+        const consumiblesArr = Array.isArray(consumiblesRes)
+          ? consumiblesRes.filter((c) => {
+              if (!c) return false;
+              const cat = String(c.categoria || c.category || '').trim();
+              const sub = String(c.subtipo || '').toLowerCase();
+              const idStr = String(c.id || '').toLowerCase();
+              return cat !== 'Papelería' && cat !== 'Mobiliario' && sub !== 'papeleria' && !idStr.startsWith('pape');
+            })
+          : [];
+        const electronicaArr = Array.isArray(electronicaRes) ? electronicaRes : [];
+        const mobiliarioArr = Array.isArray(mobiliarioRes) ? mobiliarioRes : [];
+        const sumUnits = (arr, field) =>
+          arr.reduce((acc, r) => acc + Math.max(0, Number(r?.[field] ?? 0) || 0), 0);
+
+        setCatalogCounts({
+          equipos: activosArr.length,
+          consumibles: consumiblesArr.length,
+          consumiblesUnits: sumUnits(consumiblesArr, 'disponible'),
+          electronicaRows: electronicaArr.length,
+          electronicaUnits: electronicaArr.reduce((acc, r) => acc + Math.max(1, Number(r?.cantidad ?? 1) || 1), 0),
+          mobiliarioRows: mobiliarioArr.length,
+          mobiliarioUnits: mobiliarioArr.reduce((acc, r) => acc + Math.max(1, Number(r?.cantidad ?? 1) || 1), 0),
+        });
       } catch (err) {
         if (!controller.signal.aborted) {
           console.warn('No se pudo cargar KPIs ligeros de inmediato:', err.message);
@@ -347,290 +370,256 @@ export default function ResumenView({
     );
   }
 
+  const heroKpis = [
+    {
+      key: 'activos',
+      label: 'Activos Fijos',
+      value: totalEquiposCount,
+      sub: 'Equipos tecnológicos',
+      loading: showKpiSkeleton,
+      onClick: () => onNavigate && onNavigate('inventario', { tab: 'equipos', stockFilter: 'todos' }),
+    },
+    {
+      key: 'campo',
+      label: 'En Campo',
+      value: prestamosActivosCount,
+      sub: 'Préstamos activos',
+      loading: showKpiSkeleton,
+      onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Activo' }),
+    },
+    {
+      key: 'electronica',
+      label: 'Equipos Electrónica',
+      value: catalogCounts?.electronicaUnits ?? 0,
+      sub: `${catalogCounts?.electronicaRows ?? 0} referencias`,
+      loading: kpisLoading && !catalogCounts,
+      onClick: () => onNavigate && onNavigate('inventario', { tab: 'electronica' }),
+    },
+    {
+      key: 'consumibles',
+      label: 'Consumibles',
+      value: catalogCounts?.consumiblesUnits ?? totalConsumiblesCount,
+      sub: `${totalConsumiblesCount} insumos`,
+      loading: showKpiSkeleton,
+      onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'todos' }),
+    },
+    {
+      key: 'mobiliario',
+      label: 'Mobiliario',
+      value: catalogCounts?.mobiliarioUnits ?? 0,
+      sub: `${catalogCounts?.mobiliarioRows ?? 0} registros`,
+      loading: kpisLoading && !catalogCounts,
+      onClick: () => onNavigate && onNavigate('inventario', { tab: 'mobiliario' }),
+    },
+    {
+      key: 'solicitudes',
+      label: 'Solicitudes Pendientes',
+      value: comprasCount.pendientesTotal ?? comprasCount.pendientes,
+      sub: 'Por gestionar',
+      loading: false,
+      onClick: () => onNavigate && onNavigate('compras', { tab: 'pendientes' }),
+    },
+  ];
+
+  const metricCards = isCoordinador
+    ? [
+        {
+          key: 'eval',
+          label: 'Solicitudes por Evaluar',
+          value: comprasCount.pendientes,
+          badge: 'Etapa 1',
+          icon: <Clock size={22} />,
+          iconBg: '#7B2CBF',
+          iconColor: '#FFFFFF',
+          onClick: () => onNavigate && onNavigate('compras', { tab: 'pendientes' }),
+        },
+        {
+          key: 'apro',
+          label: 'Aprobadas para Compra',
+          value: comprasCount.aprobadas,
+          badge: 'Etapa 2',
+          icon: <ClipboardCheck size={22} />,
+          iconBg: '#013A53',
+          iconColor: '#FFFFFF',
+          onClick: () => onNavigate && onNavigate('compras', { tab: 'aprobadas' }),
+        },
+        {
+          key: 'mes',
+          label: 'Compradas en el Mes',
+          value: comprasCount.compradasMes,
+          badge: 'Etapa 3',
+          icon: <ShoppingCart size={22} />,
+          iconBg: '#ABD037',
+          iconColor: '#013A53',
+          onClick: () => onNavigate && onNavigate('compras', { tab: 'compradas' }),
+        },
+        {
+          key: 'stock',
+          label: 'Alertas de Stock Mínimo',
+          value: stockCriticoCount,
+          badge: stockCriticoCount > 0 ? `${stockCriticoCount} críticos` : 'Óptimo',
+          icon: <AlertTriangle size={22} />,
+          iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
+          iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
+          onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
+        },
+      ]
+    : [
+        {
+          key: 'total',
+          label: 'Materiales y Equipos Registrados',
+          value: totalItemsCount,
+          badge: `${totalEquiposCount} equipos · ${totalConsumiblesCount} insumos`,
+          icon: <Package size={22} />,
+          iconBg: '#7B2CBF',
+          iconColor: '#FFFFFF',
+          onClick: () => onNavigate && onNavigate('inventario', { tab: 'equipos', stockFilter: 'todos' }),
+        },
+        {
+          key: 'stock',
+          label: 'Alertas de Stock Mínimo',
+          value: stockCriticoCount,
+          badge: stockCriticoCount > 0 ? `${stockCriticoCount} por reabastecer` : 'Stock óptimo',
+          icon: <AlertTriangle size={22} />,
+          iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
+          iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
+          onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
+        },
+        {
+          key: 'activos',
+          label: 'Préstamos Activos en Campo',
+          value: prestamosActivosCount,
+          badge: 'En campo',
+          icon: <RefreshCw size={22} />,
+          iconBg: '#013A53',
+          iconColor: '#FFFFFF',
+          onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Activo' }),
+        },
+        {
+          key: 'vencidos',
+          label: 'Préstamos Vencidos',
+          value: prestamosVencidosCount,
+          badge: prestamosVencidosCount > 0 ? 'Acción requerida' : 'Al día',
+          icon: <Clock size={22} />,
+          iconBg: '#ABD037',
+          iconColor: '#013A53',
+          onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Vencido' }),
+        },
+      ];
+
   return (
     <div className="resumen-container">
-      {/* 4 TARJETAS KPI SUPERIORES */}
-      <div className="stats">
-        {isCoordinador ? (
-          <>
-            {/* KPI 1 Coordinador: Solicitudes Pendientes por Evaluar */}
-            <div
-              className={`stat fmo-impact-featured ${comprasCount.pendientes > 0 ? 'alert' : ''} cursor-pointer transition-all hover:scale-[1.02] hover:shadow-xl relative overflow-hidden`}
-              role="button"
-              tabIndex={0}
-              onClick={() => onNavigate && onNavigate('compras', { tab: 'pendientes' })}
-              title="Ver solicitudes pendientes por evaluar"
-            >
-              <FmoSignatureMotif color="#7B2CBF" opacity={0.18} className="absolute -right-6 -bottom-6 pointer-events-none" width={180} height={110} variant="ribbon" />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true" style={{ background: 'rgba(123, 44, 191, 0.2)', color: '#7B2CBF', borderRadius: '10px', padding: '4px 6px' }}>⏳</span>
-                <span className="pill default" style={{ backgroundColor: '#7B2CBF', color: '#ffffff', fontWeight: 800 }}>Etapa 1</span>
-              </div>
-              <div className="num mono-num relative z-10" style={{ color: '#7B2CBF', fontWeight: 900, fontFamily: "'Poppins', sans-serif", fontSize: '32px' }}>
-                {comprasCount.pendientes}
-              </div>
-              <div className="lbl relative z-10" style={{ color: 'var(--text-h, #013a52)', fontWeight: 600 }}>Solicitudes por Evaluar</div>
-            </div>
+      {/* HERO BANNER ESTILO VISORTH */}
+      <VisorthHeroBanner
+        eyebrow="PANORAMA GENERAL · SIGA-FMO"
+        title={isCoordinador ? 'Gestión de Proyectos y Compras STEAM' : 'Panorama de Inventario Institucional'}
+        subtitle="Control unificado de activos tecnológicos, electrónica, consumibles, mobiliario y préstamos en todas las sedes."
+        kpis={heroKpis}
+      />
 
-            {/* KPI 2 Coordinador: Aprobadas Pendientes de Compra */}
-            <div
-              className="stat fmo-card-robotica cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md relative overflow-hidden"
-              role="button"
-              tabIndex={0}
-              onClick={() => onNavigate && onNavigate('compras', { tab: 'aprobadas' })}
-              title="Ver solicitudes aprobadas listas para cotizar y comprar"
-            >
-              <FmoSignatureMotif color="#2CACD0" opacity={0.12} className="absolute -right-6 -bottom-6 pointer-events-none" width={160} height={100} variant="flourish" />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true" style={{ background: 'rgba(44, 172, 208, 0.2)', color: '#0284c7', borderRadius: '10px', padding: '4px 6px' }}>📝</span>
-                <span className="pill ok" style={{ backgroundColor: '#2CACD0', color: '#ffffff', fontWeight: 800 }}>Etapa 2</span>
+      {/* TARJETAS MÉTRICAS EN CUADRÍCULA DE 2 COLUMNAS */}
+      <div className="visorth-metric-grid">
+        {metricCards.map((card) => (
+          <div
+            key={card.key}
+            role="button"
+            tabIndex={0}
+            onClick={card.onClick}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') card.onClick();
+            }}
+            className="visorth-metric-card"
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
+              <div
+                className="visorth-metric-icon"
+                style={{ backgroundColor: card.iconBg, color: card.iconColor }}
+                aria-hidden="true"
+              >
+                {card.icon}
               </div>
-              <div className="num mono-num relative z-10" style={{ color: '#0284c7', fontWeight: 900, fontFamily: "'Poppins', sans-serif", fontSize: '32px' }}>
-                {comprasCount.aprobadas}
-              </div>
-              <div className="lbl relative z-10" style={{ color: 'var(--text-h, #013a52)', fontWeight: 600 }}>Aprobadas para Compra</div>
-            </div>
-
-            {/* KPI 3 Coordinador: Compradas en el Mes */}
-            <div
-              className="stat fmo-card-computo cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md relative overflow-hidden"
-              role="button"
-              tabIndex={0}
-              onClick={() => onNavigate && onNavigate('compras', { tab: 'compradas' })}
-              title="Ver historial de compras realizadas en el mes"
-            >
-              <FmoSignatureMotif color="#abd037" opacity={0.15} className="absolute -right-6 -bottom-6 pointer-events-none" width={160} height={100} variant="curve" />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true" style={{ background: 'rgba(171, 208, 55, 0.25)', color: '#013a52', borderRadius: '10px', padding: '4px 6px' }}>🛒</span>
-                <span className="pill ok" style={{ backgroundColor: '#abd037', color: '#013a52', fontWeight: 800 }}>Etapa 3</span>
-              </div>
-              <div className="num mono-num relative z-10" style={{ color: '#013a52', fontWeight: 900, fontFamily: "'Poppins', sans-serif", fontSize: '32px' }}>
-                {comprasCount.compradasMes}
-              </div>
-              <div className="lbl relative z-10" style={{ color: 'var(--text-h, #013a52)', fontWeight: 600 }}>Compradas en el Mes</div>
-            </div>
-
-            {/* KPI 4 Coordinador: Alertas de Stock Bajo en Bodega */}
-            <div
-              className={`stat fmo-card-teachlabs ${stockCriticoCount > 0 ? 'alert' : ''} cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md relative overflow-hidden`}
-              role="button"
-              tabIndex={0}
-              onClick={() => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' })}
-              title="Ver ítems en stock mínimo en bodega"
-            >
-              <FmoSignatureMotif color="#E0321C" opacity={0.10} className="absolute -right-6 -bottom-6 pointer-events-none" width={160} height={100} variant="flourish" />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true">⚠️</span>
-                {stockCriticoCount > 0 ? (
-                  <span className="pill low">{stockCriticoCount} crítico{stockCriticoCount !== 1 ? 's' : ''}</span>
-                ) : (
-                  <span className="pill ok">Óptimo</span>
-                )}
-              </div>
-              <div className="num mono-num relative z-10" style={{ fontWeight: 900, fontFamily: "'Poppins', sans-serif", fontSize: '32px' }}>
-                {stockCriticoCount}
-              </div>
-              <div className="lbl relative z-10" style={{ color: 'var(--text-h, #013a52)', fontWeight: 600 }}>Alertas de Stock Bajo</div>
-            </div>
-          </>
-        ) : (
-          <>
-            {/* KPI 1: Materiales y Equipos (Tarjeta Destacada de Impacto FMO) */}
-            <div
-              className="stat fmo-impact-featured cursor-pointer transition-all hover:scale-[1.02] hover:shadow-xl relative overflow-hidden"
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (onNavigate) {
-                  onNavigate('inventario', { tab: 'equipos', stockFilter: 'todos' });
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  if (onNavigate) onNavigate('inventario', { tab: 'equipos', stockFilter: 'todos' });
-                }
-              }}
-              title={
-                totalEquiposCount > 0 || totalConsumiblesCount > 0
-                  ? `${totalEquiposCount} equipos · ${totalConsumiblesCount} consumibles — Ver todos los materiales y equipos en Inventario`
-                  : 'Ver todos los materiales y equipos en Inventario'
-              }
-            >
-              {/* Recurso Gráfico Oficial FMO - Trazo Manuscrito Orth (Pág. 22) */}
-              <FmoSignatureMotif
-                color="#abd037"
-                opacity={0.18}
-                className="absolute -right-6 -bottom-6 pointer-events-none"
-                width={180}
-                height={110}
-                variant="ribbon"
-              />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true" style={{ background: 'rgba(171, 208, 55, 0.2)', color: '#abd037', borderRadius: '10px', padding: '4px 6px' }}>📦</span>
-                <span className="pill default" style={{ backgroundColor: '#abd037', color: '#013a52', fontWeight: 800 }}>Total FMO</span>
-              </div>
-              <div className="num mono-num relative z-10" style={{ color: '#abd037', fontWeight: 900, fontFamily: "'Poppins', sans-serif", fontSize: '32px' }}>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '48px', height: '32px' }} />
-                ) : (
-                  totalItemsCount
-                )}
-              </div>
-              <div className="lbl relative z-10" style={{ color: 'rgba(255, 255, 255, 0.9)', fontWeight: 600 }}>Materiales y Equipos registrados</div>
-              {!showKpiSkeleton && (totalEquiposCount > 0 || totalConsumiblesCount > 0) && (
-                <div
-                  className="relative z-10"
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 500,
-                    color: 'rgba(255, 255, 255, 0.72)',
-                    marginTop: '3px',
-                    fontFamily: "'Poppins', sans-serif",
-                  }}
-                >
-                  {totalEquiposCount} equipos · {totalConsumiblesCount} consumibles
+              <div style={{ minWidth: 0 }}>
+                <div className="visorth-metric-value mono-num">
+                  {showKpiSkeleton ? '…' : card.value}
                 </div>
-              )}
+                <div className="visorth-metric-label">{card.label}</div>
+              </div>
             </div>
-
-            {/* KPI 2: En stock mínimo (Robótica & Consumibles Críticos) */}
-            <div
-              className={`stat fmo-card-robotica ${stockCriticoCount > 0 ? 'alert' : ''} cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md relative overflow-hidden`}
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (onNavigate) {
-                  onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' });
-                }
+            <span
+              className="pill"
+              style={{
+                backgroundColor: 'var(--surface-2)',
+                borderColor: 'var(--line)',
+                color: 'var(--text-dim)',
+                whiteSpace: 'nowrap',
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  if (onNavigate) onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' });
-                }
-              }}
-              title="Ver consumibles en stock mínimo en Inventario"
             >
-              {/* Recurso Gráfico Oficial FMO */}
-              <FmoSignatureMotif
-                color="#6d6e71"
-                opacity={0.08}
-                className="absolute -right-6 -bottom-6 pointer-events-none"
-                width={160}
-                height={100}
-                variant="flourish"
-              />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true">⚠️</span>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '56px', height: '18px', borderRadius: '999px' }} />
-                ) : stockCriticoCount > 0 ? (
-                  <span className="pill low">{stockCriticoCount} crítico{stockCriticoCount !== 1 ? 's' : ''}</span>
-                ) : (
-                  <span className="pill ok">Óptimo</span>
-                )}
-              </div>
-              <div className="num mono-num relative z-10" style={{ fontWeight: 900, fontFamily: "'Poppins', sans-serif" }}>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '38px', height: '32px' }} />
-                ) : (
-                  stockCriticoCount
-                )}
-              </div>
-              <div className="lbl relative z-10">En stock mínimo o por debajo</div>
-            </div>
-
-            {/* KPI 3: Préstamos activos (Cómputo & Nuevas Tecnologías) */}
-            <div
-              className="stat fmo-card-computo cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md relative overflow-hidden"
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (onNavigate) {
-                  onNavigate('prestamos', { section: 'prestamos', estado: 'Activo' });
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  if (onNavigate) onNavigate('prestamos', { section: 'prestamos', estado: 'Activo' });
-                }
-              }}
-              title="Ver préstamos activos en Préstamos y entregas"
-            >
-              {/* Recurso Gráfico Oficial FMO */}
-              <FmoSignatureMotif
-                color="#013a52"
-                opacity={0.08}
-                className="absolute -right-6 -bottom-6 pointer-events-none"
-                width={160}
-                height={100}
-                variant="curve"
-              />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true">🔄</span>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '60px', height: '18px', borderRadius: '999px' }} />
-                ) : (
-                  <span className="pill prestado" style={{ backgroundColor: 'rgba(44, 172, 208, 0.15)', color: '#013a52', borderColor: 'rgba(44, 172, 208, 0.35)', fontWeight: 700 }}>En campo</span>
-                )}
-              </div>
-              <div className="num mono-num relative z-10" style={{ fontWeight: 900, fontFamily: "'Poppins', sans-serif" }}>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '38px', height: '32px' }} />
-                ) : (
-                  prestamosActivosCount
-                )}
-              </div>
-              <div className="lbl relative z-10">Préstamos activos</div>
-            </div>
-
-            {/* KPI 4: Préstamos vencidos (TeachLabs / Seguimiento) */}
-            <div
-              className={`stat fmo-card-teachlabs ${prestamosVencidosCount > 0 ? 'alert' : ''} cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md relative overflow-hidden`}
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                if (onNavigate) {
-                  onNavigate('prestamos', { section: 'prestamos', estado: 'Vencido' });
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  if (onNavigate) onNavigate('prestamos', { section: 'prestamos', estado: 'Vencido' });
-                }
-              }}
-              title="Ver préstamos vencidos en Préstamos y entregas"
-            >
-              {/* Recurso Gráfico Oficial FMO */}
-              <FmoSignatureMotif
-                color="#7b2cbf"
-                opacity={0.10}
-                className="absolute -right-6 -bottom-6 pointer-events-none"
-                width={160}
-                height={100}
-                variant="flourish"
-              />
-              <div className="stat-header relative z-10">
-                <span className="stat-icon" aria-hidden="true">⏰</span>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '56px', height: '18px', borderRadius: '999px' }} />
-                ) : prestamosVencidosCount > 0 ? (
-                  <span className="pill vencido">Acción requerida</span>
-                ) : (
-                  <span className="pill ok">Al día</span>
-                )}
-              </div>
-              <div className="num mono-num relative z-10" style={{ fontWeight: 900, fontFamily: "'Poppins', sans-serif" }}>
-                {showKpiSkeleton ? (
-                  <span className="kpi-skeleton-box animate-pulse" style={{ width: '38px', height: '32px' }} />
-                ) : (
-                  prestamosVencidosCount
-                )}
-              </div>
-              <div className="lbl relative z-10">Préstamos vencidos</div>
-            </div>
-          </>
-        )}
+              {card.badge}
+            </span>
+          </div>
+        ))}
       </div>
+
+      {/* BLOQUE PROGRAMAS Y ÁREAS FMO (6 PROGRAMAS OFICIALES) */}
+      <section style={{ marginBottom: '28px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-h)' }}>
+              Programas y Áreas FMO
+            </h2>
+            <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-dim)' }}>
+              Identidad oficial de los 6 programas educativos de la Fundación Marina Orth
+            </p>
+          </div>
+        </div>
+
+        <div className="fmo-programs-grid">
+          {OFFICIAL_PROGRAMS_LIST.map((prog) => {
+            const targetTab =
+              prog.key === 'ROB'
+                ? 'consumibles'
+                : prog.key === 'TL'
+                ? 'papeleria'
+                : 'equipos';
+            return (
+              <div
+                key={prog.key}
+                role="button"
+                tabIndex={0}
+                onClick={() => onNavigate && onNavigate('inventario', { tab: targetTab })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    onNavigate && onNavigate('inventario', { tab: targetTab });
+                  }
+                }}
+                className="fmo-program-card"
+                style={{ borderTop: `3px solid ${prog.hex}` }}
+                title={`Explorar ${prog.name} en Inventario`}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <ProgramBadge program={prog.key} variant="circle" size={38} />
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '9999px',
+                      backgroundColor: prog.soft_bg,
+                      color: prog.textOnSoft,
+                      border: `1px solid ${prog.hex}44`,
+                    }}
+                  >
+                    {prog.key}
+                  </span>
+                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-h)', lineHeight: 1.3 }}>
+                  {prog.name}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* SECCIÓN EXCLUSIVA PARA COORDINADOR: MIS SOLICITUDES DE PRÉSTAMO Y ACTIVOS ASIGNADOS */}
       {isCoordinador && (
@@ -719,10 +708,7 @@ export default function ResumenView({
                         </div>
                       </td>
                       <td className="py-3.5 px-4 align-middle">
-                        <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200/80 dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                          <ProgramBadgeIcon categoria={it.category} variant="icon" size={13} />
-                          <span>{it.category || 'General'}</span>
-                        </span>
+                        <ProgramBadge program={it.category || 'General'} variant="line" size={18} />
                       </td>
                       <td className="py-3.5 px-4 align-middle">
                         <span

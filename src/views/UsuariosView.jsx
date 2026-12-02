@@ -23,8 +23,7 @@ import ModuleConnectionState from '../components/common/ModuleConnectionState';
 import { supabase } from '../services/supabase';
 import inventoryApi from '../services/inventoryApi';
 import { registrarAuditoria } from '../services/historyAuditService';
-import { resolveAreaConfig } from '../components/common/ProgramAreaBadge';
-import { RoboticaIcon } from '../components/common/FmoProgramIcons';
+import ProgramBadge from '../components/ProgramBadge';
 
 export default function UsuariosView({
   sedes: propSedes,
@@ -671,381 +670,351 @@ export default function UsuariosView({
             />
           ) : (
             <>
-          <table style={{ tableLayout: 'fixed', width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                <th style={{ width: isAdmin ? '12%' : '14%', padding: '10px 8px', textAlign: 'center' }}>DOCUMENTO</th>
-                <th style={{ width: isAdmin ? '24%' : '27%', padding: '10px 10px', textAlign: 'left' }}>USUARIO & CARGO</th>
-                <th style={{ width: isAdmin ? '13%' : '15%', padding: '10px 8px', textAlign: 'left' }}>TELÉFONO</th>
-                <th style={{ width: isAdmin ? '20%' : '23%', padding: '10px 8px', textAlign: 'left' }}>CORREO ELECTRÓNICO</th>
-                <th style={{ width: isAdmin ? '11%' : '11%', padding: '10px 6px', textAlign: 'center' }}>SEDE</th>
-                <th style={{ width: isAdmin ? '10%' : '10%', padding: '10px 6px', textAlign: 'center' }}>ROL</th>
-                {isAdmin && <th style={{ width: '10%', padding: '10px 8px', textAlign: 'center' }}>ACCIONES</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {usuariosFiltrados.length === 0 ? (
-                <tr>
-                  <td colSpan={isAdmin ? '7' : '6'} style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-dim)' }}>
-                    <span>👥</span> No se encontraron usuarios con los filtros seleccionados.
-                  </td>
-                </tr>
-              ) : (
-                paginatedUsuarios.map((u, idx) => {
-                  const isCurrent = u.id === currentUser?.id;
-                  const sedeCorta = formatSede(u.sede);
-
-                  return (
-                    <tr key={u.id ? `usr-${u.id}` : `usr-row-${idx}`} className="h-auto">
-                      {/* 1. DOCUMENTO (Badge rectangular compacto) */}
-                      <td style={{ textAlign: 'center', padding: '9px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                        <span className="badge-placa" style={{ cursor: 'default', fontSize: '11.5px', padding: '2px 7px' }} title={`Documento: ${u.documento}`}>
-                          {u.documento}
-                        </span>
+              <table style={{ tableLayout: 'fixed', width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ width: isAdmin ? '12%' : '14%', padding: '10px 8px', textAlign: 'center' }}>DOCUMENTO</th>
+                    <th style={{ width: isAdmin ? '24%' : '27%', padding: '10px 10px', textAlign: 'left' }}>USUARIO & CARGO</th>
+                    <th style={{ width: isAdmin ? '13%' : '15%', padding: '10px 8px', textAlign: 'left' }}>TELÉFONO</th>
+                    <th style={{ width: isAdmin ? '20%' : '23%', padding: '10px 8px', textAlign: 'left' }}>CORREO ELECTRÓNICO</th>
+                    <th style={{ width: isAdmin ? '11%' : '11%', padding: '10px 6px', textAlign: 'center' }}>SEDE</th>
+                    <th style={{ width: isAdmin ? '10%' : '10%', padding: '10px 6px', textAlign: 'center' }}>ROL</th>
+                    {isAdmin && <th style={{ width: '10%', padding: '10px 8px', textAlign: 'center' }}>ACCIONES</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {usuariosFiltrados.length === 0 ? (
+                    <tr>
+                      <td colSpan={isAdmin ? '7' : '6'} style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--text-dim)' }}>
+                        <span>👥</span> No se encontraron usuarios con los filtros seleccionados.
                       </td>
+                    </tr>
+                  ) : (
+                    paginatedUsuarios.map((u, idx) => {
+                      const isCurrent = u.id === currentUser?.id;
+                      const sedeCorta = formatSede(u.sede);
 
-                      {/* 2. USUARIO & CARGO (Avatar + Texto con elipsis limpia) */}
-                      <td style={{ padding: '9px 8px', verticalAlign: 'middle', overflow: 'hidden' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
-                          <UserAvatar
-                            nombre={u.nombre}
-                            avatarUrl={u.avatar_url || u.avatarUrl || u.foto_perfil}
-                            size="w-9 h-9 min-w-[36px] min-h-[36px] aspect-square"
-                            textSize="text-xs"
-                          />
-                          <div style={{ minWidth: 0, overflow: 'hidden', flex: 1 }}>
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                minWidth: 0,
-                                overflow: 'hidden',
-                              }}
-                            >
-                              <strong
-                                className="item-title truncate"
-                                title={u.nombre}
-                                style={{
-                                  fontSize: '12.5px',
-                                  color: 'var(--text-h)',
-                                  fontWeight: 700,
-                                  lineHeight: 1.25,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {u.nombre}
-                              </strong>
-                              {isCurrent && (
-                                <span
+                      return (
+                        <tr key={u.id ? `usr-${u.id}` : `usr-row-${idx}`} className="h-auto">
+                          {/* 1. DOCUMENTO (Badge rectangular compacto) */}
+                          <td style={{ textAlign: 'center', padding: '9px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                            <span className="badge-placa" style={{ cursor: 'default', fontSize: '11.5px', padding: '2px 7px' }} title={`Documento: ${u.documento}`}>
+                              {u.documento}
+                            </span>
+                          </td>
+
+                          {/* 2. USUARIO & CARGO (Avatar + Texto con elipsis limpia) */}
+                          <td style={{ padding: '9px 8px', verticalAlign: 'middle', overflow: 'hidden' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, overflow: 'hidden' }}>
+                              <UserAvatar
+                                nombre={u.nombre}
+                                avatarUrl={u.avatar_url || u.avatarUrl || u.foto_perfil}
+                                size="w-9 h-9 min-w-[36px] min-h-[36px] aspect-square"
+                                textSize="text-xs"
+                              />
+                              <div style={{ minWidth: 0, overflow: 'hidden', flex: 1 }}>
+                                <div
                                   style={{
-                                    fontSize: '10px',
-                                    color: 'var(--copper)',
-                                    fontWeight: 800,
-                                    letterSpacing: '0.02em',
-                                    flexShrink: 0,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '5px',
+                                    minWidth: 0,
+                                    overflow: 'hidden',
                                   }}
                                 >
-                                  (Tú)
+                                  <strong
+                                    className="item-title truncate"
+                                    title={u.nombre}
+                                    style={{
+                                      fontSize: '12.5px',
+                                      color: 'var(--text-h)',
+                                      fontWeight: 700,
+                                      lineHeight: 1.25,
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {u.nombre}
+                                  </strong>
+                                  {isCurrent && (
+                                    <span
+                                      style={{
+                                        fontSize: '10px',
+                                        color: 'var(--copper)',
+                                        fontWeight: 800,
+                                        letterSpacing: '0.02em',
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      (Tú)
+                                    </span>
+                                  )}
+                                </div>
+                                <span
+                                  className="item-motive truncate"
+                                  title={u.cargo || 'Personal Institucional FMO'}
+                                  style={{
+                                    fontSize: '11px',
+                                    color: 'var(--text-dim)',
+                                    display: 'block',
+                                    lineHeight: 1.2,
+                                    marginTop: '1.5px',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {u.cargo || 'Personal Institucional FMO'}
                                 </span>
-                              )}
+
+                                {/* Proyectos STEAM Asignados (Solo para Coordinador) */}
+                                {String(u.rol).toLowerCase() === 'coordinador' && Array.isArray(u.proyectos_asignados) && u.proyectos_asignados.length > 0 && (
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      gap: '4px',
+                                      marginTop: '5px',
+                                      maxWidth: '100%',
+                                    }}
+                                  >
+                                    {u.proyectos_asignados.map((proy, pIdx) => (
+                                      <ProgramBadge
+                                        key={pIdx}
+                                        program={proy}
+                                        variant="line"
+                                        label={proy}
+                                        size={15}
+                                        style={{ fontSize: '10.5px', padding: '2px 8px', maxWidth: '195px' }}
+                                      />
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             </div>
+                          </td>
+
+                          {/* 3. TELÉFONO */}
+                          <td style={{ padding: '9px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: 'var(--text)' }}>
+                              <Phone style={{ width: '12px', height: '12px', flexShrink: 0, color: 'var(--text-dim)' }} />
+                              <span style={{ fontFamily: 'var(--font-sans)', fontWeight: 500 }}>
+                                {u.telefono || '—'}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* 4. CORREO ELECTRÓNICO */}
+                          <td style={{ padding: '9px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: 'var(--text)', maxWidth: '100%', overflow: 'hidden' }}>
+                              <Mail style={{ width: '12px', height: '12px', flexShrink: 0, color: 'var(--text-dim)' }} />
+                              <span
+                                className="truncate"
+                                style={{ fontFamily: "'Poppins', sans-serif", fontSize: '11px' }}
+                                title={u.email}
+                              >
+                                {u.email || '—'}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* 5. SEDE (Texto resumido en badge municipal sin desborde) */}
+                          <td style={{ padding: '9px 4px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                             <span
-                              className="item-motive truncate"
-                              title={u.cargo || 'Personal Institucional FMO'}
+                              className="sede-badge municipal"
                               style={{
-                                fontSize: '11px',
-                                color: 'var(--text-dim)',
-                                display: 'block',
-                                lineHeight: 1.2,
-                                marginTop: '1.5px',
+                                fontSize: '10.5px',
+                                padding: '2px 6px',
+                                display: 'inline-block',
+                                maxWidth: '100%',
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
                                 whiteSpace: 'nowrap',
                               }}
+                              title={`Sede: ${u.sede || 'Medellín'}`}
                             >
-                              {u.cargo || 'Personal Institucional FMO'}
+                              {sedeCorta}
                             </span>
+                          </td>
 
-                            {/* Proyectos STEAM Asignados (Solo para Coordinador) */}
-                            {String(u.rol).toLowerCase() === 'coordinador' && Array.isArray(u.proyectos_asignados) && u.proyectos_asignados.length > 0 && (
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  flexWrap: 'wrap',
-                                  gap: '4px',
-                                  marginTop: '5px',
-                                  maxWidth: '100%',
-                                }}
-                              >
-                                {u.proyectos_asignados.map((proy, pIdx) => {
-                                  const areaConf = resolveAreaConfig(proy);
-                                  const Icono = areaConf?.Icon || RoboticaIcon;
-                                  return (
-                                    <span
-                                      key={pIdx}
-                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#abd037]/15 text-[#013a52] dark:text-[#abd037] border border-[#abd037]/35 max-w-[190px] shadow-2xs"
-                                      title={`Proyecto STEAM Asignado: ${proy} (Programa: ${areaConf?.label || 'Oficial'})`}
-                                      style={{
-                                        fontFamily: "'Poppins', sans-serif",
-                                        boxSizing: 'border-box',
-                                        overflow: 'hidden',
-                                      }}
-                                    >
-                                      <span
-                                        style={{
-                                          width: '12px',
-                                          height: '12px',
-                                          flexShrink: 0,
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                        }}
-                                      >
-                                        <Icono size={11} />
-                                      </span>
-                                      <span
-                                        className="truncate block flex-1 min-w-0"
-                                        style={{
-                                          display: 'block',
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                          whiteSpace: 'nowrap',
-                                        }}
-                                      >
-                                        {proy}
-                                      </span>
-                                    </span>
-                                  );
-                                })}
+                          {/* 6. ROL (Badge conciso sin solapamiento) */}
+                          <td style={{ padding: '9px 4px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+                            {renderBadgeRol(u.rol)}
+                          </td>
+
+                          {/* 7. ACCIONES (Botones compactos centrados, solo para Administrador) */}
+                          {isAdmin && (
+                            <td style={{ padding: '9px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenDetalle(u)}
+                                  className="btn-icon-crud shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors border border-slate-100 shadow-sm"
+                                  style={{
+                                    width: '26px',
+                                    height: '26px',
+                                    flexShrink: 0,
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                                    borderRadius: '6px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    color: '#10b981',
+                                    transition: 'all 0.15s ease',
+                                  }}
+                                  title="Consultar ficha completa del usuario"
+                                >
+                                  <Eye style={{ width: '13px', height: '13px' }} />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditar(u)}
+                                  className="btn-icon-crud shrink-0"
+                                  style={{
+                                    width: '26px',
+                                    height: '26px',
+                                    flexShrink: 0,
+                                    background: 'rgba(245, 158, 11, 0.12)',
+                                    border: '1px solid rgba(245, 158, 11, 0.35)',
+                                    borderRadius: '6px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    color: 'var(--amber, #f59e0b)',
+                                    transition: 'all 0.15s ease',
+                                  }}
+                                  title="Editar usuario"
+                                >
+                                  <Pencil style={{ width: '12px', height: '12px' }} />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleEliminarUsuario(u)}
+                                  disabled={isCurrent}
+                                  className="btn-icon-crud shrink-0"
+                                  style={{
+                                    width: '26px',
+                                    height: '26px',
+                                    flexShrink: 0,
+                                    background: isCurrent ? 'var(--surface-2, rgba(148, 163, 184, 0.1))' : 'rgba(244, 63, 94, 0.12)',
+                                    border: isCurrent ? '1px solid var(--line, rgba(148, 163, 184, 0.2))' : '1px solid rgba(244, 63, 94, 0.35)',
+                                    borderRadius: '6px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: isCurrent ? 'not-allowed' : 'pointer',
+                                    color: isCurrent ? 'var(--text-dim, #94a3b8)' : 'var(--red, #f43f5e)',
+                                    opacity: isCurrent ? 0.35 : 1,
+                                    transition: 'all 0.15s ease',
+                                  }}
+                                  title={isCurrent ? 'No puedes dar de baja tu propio usuario activo' : 'Dar de baja o revocar acceso'}
+                                >
+                                  <Trash2 style={{ width: '12px', height: '12px' }} />
+                                </button>
                               </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
 
-                      {/* 3. TELÉFONO */}
-                      <td style={{ padding: '9px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: 'var(--text)' }}>
-                          <Phone style={{ width: '12px', height: '12px', flexShrink: 0, color: 'var(--text-dim)' }} />
-                          <span style={{ fontFamily: 'var(--font-sans)', fontWeight: 500 }}>
-                            {u.telefono || '—'}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 4. CORREO ELECTRÓNICO */}
-                      <td style={{ padding: '9px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: 'var(--text)', maxWidth: '100%', overflow: 'hidden' }}>
-                          <Mail style={{ width: '12px', height: '12px', flexShrink: 0, color: 'var(--text-dim)' }} />
-                          <span
-                            className="truncate"
-                            style={{ fontFamily: "'Poppins', sans-serif", fontSize: '11px' }}
-                            title={u.email}
-                          >
-                            {u.email || '—'}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* 5. SEDE (Texto resumido en badge municipal sin desborde) */}
-                      <td style={{ padding: '9px 4px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                        <span
-                          className="sede-badge municipal"
-                          style={{
-                            fontSize: '10.5px',
-                            padding: '2px 6px',
-                            display: 'inline-block',
-                            maxWidth: '100%',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                          title={`Sede: ${u.sede || 'Medellín'}`}
-                        >
-                          {sedeCorta}
-                        </span>
-                      </td>
-
-                      {/* 6. ROL (Badge conciso sin solapamiento) */}
-                      <td style={{ padding: '9px 4px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                        {renderBadgeRol(u.rol)}
-                      </td>
-
-                      {/* 7. ACCIONES (Botones compactos centrados, solo para Administrador) */}
-                      {isAdmin && (
-                        <td style={{ padding: '9px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenDetalle(u)}
-                              className="btn-icon-crud shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition-colors border border-slate-100 shadow-sm"
-                              style={{
-                                width: '26px',
-                                height: '26px',
-                                flexShrink: 0,
-                                background: 'rgba(16, 185, 129, 0.12)',
-                                border: '1px solid rgba(16, 185, 129, 0.35)',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                color: '#10b981',
-                                transition: 'all 0.15s ease',
-                              }}
-                              title="Consultar ficha completa del usuario"
-                            >
-                              <Eye style={{ width: '13px', height: '13px' }} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditar(u)}
-                              className="btn-icon-crud shrink-0"
-                              style={{
-                                width: '26px',
-                                height: '26px',
-                                flexShrink: 0,
-                                background: 'rgba(245, 158, 11, 0.12)',
-                                border: '1px solid rgba(245, 158, 11, 0.35)',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                color: 'var(--amber, #f59e0b)',
-                                transition: 'all 0.15s ease',
-                              }}
-                              title="Editar usuario"
-                            >
-                              <Pencil style={{ width: '12px', height: '12px' }} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleEliminarUsuario(u)}
-                              disabled={isCurrent}
-                              className="btn-icon-crud shrink-0"
-                              style={{
-                                width: '26px',
-                                height: '26px',
-                                flexShrink: 0,
-                                background: isCurrent ? 'var(--surface-2, rgba(148, 163, 184, 0.1))' : 'rgba(244, 63, 94, 0.12)',
-                                border: isCurrent ? '1px solid var(--line, rgba(148, 163, 184, 0.2))' : '1px solid rgba(244, 63, 94, 0.35)',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: isCurrent ? 'not-allowed' : 'pointer',
-                                color: isCurrent ? 'var(--text-dim, #94a3b8)' : 'var(--red, #f43f5e)',
-                                opacity: isCurrent ? 0.35 : 1,
-                                transition: 'all 0.15s ease',
-                              }}
-                              title={isCurrent ? 'No puedes dar de baja tu propio usuario activo' : 'Dar de baja o revocar acceso'}
-                            >
-                              <Trash2 style={{ width: '12px', height: '12px' }} />
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-
-          {/* =========================================================================
+              {/* =========================================================================
               CONTROLES DE PAGINACIÓN COMPACTA (IDÉNTICOS A PRESTAMOSVIEW)
               ========================================================================= */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '8px 14px',
-              borderTop: '1px solid var(--line)',
-              fontSize: '12.5px',
-              color: 'var(--text-dim)',
-              flexWrap: 'wrap',
-              gap: '8px',
-            }}
-          >
-            <div>
-              Mostrando{' '}
-              <strong style={{ color: 'var(--text-h)' }}>
-                {usuariosFiltrados.length === 0 ? 0 : (currentUsuariosPage - 1) * ITEMS_PER_PAGE_USUARIOS + 1}
-              </strong>{' '}
-              -{' '}
-              <strong style={{ color: 'var(--text-h)' }}>
-                {Math.min(currentUsuariosPage * ITEMS_PER_PAGE_USUARIOS, usuariosFiltrados.length)}
-              </strong>{' '}
-              de <strong style={{ color: 'var(--text-h)' }}>{usuariosFiltrados.length}</strong> usuarios registrados
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-dim)' }}>
-                <span>Filas:</span>
-                <select
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  style={{
-                    padding: '2px 8px',
-                    fontSize: '12px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--line)',
-                    background: 'var(--bg-input, #fff)',
-                    color: 'var(--text)',
-                    cursor: 'pointer',
-                    outline: 'none',
-                  }}
-                >
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                  <option value={99999}>Todos</option>
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  className="btn small ghost"
-                  disabled={currentUsuariosPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  style={{ padding: '3px 10px', fontSize: '12px', cursor: currentUsuariosPage <= 1 ? 'not-allowed' : 'pointer' }}
-                >
-                  ← Anterior
-                </button>
-
-              <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 6px', fontSize: '12px' }}>
-                Página {currentUsuariosPage} de {totalPages}
-              </span>
-
-              <button
-                type="button"
-                className="btn small ghost"
-                disabled={currentUsuariosPage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                style={{ padding: '3px 10px', fontSize: '12px', cursor: currentUsuariosPage >= totalPages ? 'not-allowed' : 'pointer' }}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '8px 14px',
+                  borderTop: '1px solid var(--line)',
+                  fontSize: '12.5px',
+                  color: 'var(--text-dim)',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                }}
               >
-                Siguiente →
-              </button>
-            </div>
-          </div>
-        </div>
-        </>
+                <div>
+                  Mostrando{' '}
+                  <strong style={{ color: 'var(--text-h)' }}>
+                    {usuariosFiltrados.length === 0 ? 0 : (currentUsuariosPage - 1) * ITEMS_PER_PAGE_USUARIOS + 1}
+                  </strong>{' '}
+                  -{' '}
+                  <strong style={{ color: 'var(--text-h)' }}>
+                    {Math.min(currentUsuariosPage * ITEMS_PER_PAGE_USUARIOS, usuariosFiltrados.length)}
+                  </strong>{' '}
+                  de <strong style={{ color: 'var(--text-h)' }}>{usuariosFiltrados.length}</strong> usuarios registrados
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-dim)' }}>
+                    <span>Filas:</span>
+                    <select
+                      value={itemsPerPage}
+                      onChange={(e) => {
+                        setItemsPerPage(Number(e.target.value));
+                        setCurrentPage(1);
+                      }}
+                      style={{
+                        padding: '2px 8px',
+                        fontSize: '12px',
+                        borderRadius: '6px',
+                        border: '1px solid var(--line)',
+                        background: 'var(--bg-input, #fff)',
+                        color: 'var(--text)',
+                        cursor: 'pointer',
+                        outline: 'none',
+                      }}
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                      <option value={99999}>Todos</option>
+                    </select>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="btn small ghost"
+                      disabled={currentUsuariosPage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      style={{ padding: '3px 10px', fontSize: '12px', cursor: currentUsuariosPage <= 1 ? 'not-allowed' : 'pointer' }}
+                    >
+                      ← Anterior
+                    </button>
+
+                    <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 6px', fontSize: '12px' }}>
+                      Página {currentUsuariosPage} de {totalPages}
+                    </span>
+
+                    <button
+                      type="button"
+                      className="btn small ghost"
+                      disabled={currentUsuariosPage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      style={{ padding: '3px 10px', fontSize: '12px', cursor: currentUsuariosPage >= totalPages ? 'not-allowed' : 'pointer' }}
+                    >
+                      Siguiente →
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
           )}
-      </div>
-    </section>
+        </div>
+      </section>
 
       {/* =========================================================================
           MODAL INSTITUCIONAL: REGISTRAR NUEVO USUARIO

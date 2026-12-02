@@ -387,17 +387,18 @@ export default function ModalRegistroEquipoTecnologico({
           transition: 'border-color 0.3s ease',
         }}
       >
-        {/* ENCABEZADO INSTITUCIONAL DINÁMICO POR PROGRAMA FMO */}
+        {/* ENCABEZADO INSTITUCIONAL VISORTH */}
         <div
+          className="visorth-modal-header"
           style={{
             padding: '16px 22px',
-            backgroundColor: currentTheme.headerBg,
+            background: currentTheme.headerBg,
             color: currentTheme.headerText,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: `3px solid ${currentTheme.accentBorder}`,
-            transition: 'background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            transition: 'all 0.3s ease',
             flexShrink: 0,
           }}
         >

@@ -217,10 +217,11 @@ export const EditarPrestamoModal = ({
       >
         {/* ENCABEZADO INSTITUCIONAL FIJO */}
         <div
-          className="p-5 border-b border-slate-200 dark:border-slate-800 shrink-0 flex items-center justify-between bg-slate-50/90 dark:bg-slate-900/90"
+          className="visorth-modal-header p-5 shrink-0 flex items-center justify-between"
           style={{
-            backgroundColor: 'var(--surface-2, rgba(15, 23, 42, 0.9))',
-            borderBottom: '1px solid var(--line, #e2e8f0)',
+            background: 'linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%)',
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            color: '#FFFFFF',
             padding: '18px 24px',
             display: 'flex',
             alignItems: 'center',
@@ -234,12 +235,12 @@ export const EditarPrestamoModal = ({
                 width: '38px',
                 height: '38px',
                 borderRadius: '10px',
-                backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
+                backgroundColor: 'rgba(171, 208, 55, 0.22)',
+                border: '1px solid rgba(171, 208, 55, 0.5)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'var(--amber, #f59e0b)',
+                color: '#ABD037',
                 flexShrink: 0,
               }}
             >
@@ -249,7 +250,7 @@ export const EditarPrestamoModal = ({
               <span
                 style={{
                   fontFamily: 'var(--mono)',
-                  color: 'var(--copper, #84CC16)',
+                  color: '#ABD037',
                   fontSize: '11px',
                   fontWeight: 700,
                   display: 'block',

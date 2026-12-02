@@ -316,16 +316,16 @@ export default function ModalRegistroMobiliario({
       >
         {/* Header Fijo con Tematización Dinámica FMO */}
         <div
-          className="p-5 border-b shrink-0 flex items-center justify-between"
+          className="visorth-modal-header p-5 border-b shrink-0 flex items-center justify-between"
           style={{
-            backgroundColor: currentTheme.headerBg,
-            borderBottom: `3px solid ${currentTheme.accentBorder}`,
+            background: currentTheme.headerBg,
+            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
             padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexShrink: 0,
-            transition: 'background-color 0.3s ease, border-color 0.3s ease',
+            transition: 'all 0.3s ease',
           }}
         >
           <div>
