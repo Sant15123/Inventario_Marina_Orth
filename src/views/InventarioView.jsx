@@ -2463,7 +2463,10 @@ export default function InventarioView({
   const mapDetalleByTipo = (raw, tipo = 'equipo') => {
     if (!raw) return null;
     if (tipo === 'electronica') {
-      const cantReal = Math.max(1, Number(raw.cantidad ?? 1) || 1);
+      const parsedQty = Number(raw.cantidad);
+      const cantReal = raw.cantidad !== undefined && raw.cantidad !== null && raw.cantidad !== '' && Number.isFinite(parsedQty)
+        ? Math.max(0, parsedQty)
+        : 1;
       return {
         ...raw,
         itemType: 'electronica',
@@ -4039,7 +4042,10 @@ export default function InventarioView({
                     const nombre = e.nombre || e.material || e.name || 'Equipo de Electrónica';
                     const sede = e.sede || e.ubicacion || 'Medellín';
                     const subcat = e.subcategoria || e.categoria || 'Instrumentación';
-                    const cant = Math.max(1, Number(e.cantidad ?? 1) || 1);
+                    const parsedQty = Number(e.cantidad);
+                    const cant = e.cantidad !== undefined && e.cantidad !== null && e.cantidad !== '' && Number.isFinite(parsedQty)
+                      ? Math.max(0, parsedQty)
+                      : 1;
                     const estado = e.estado || 'Disponible';
                     const estadoLower = estado.toLowerCase();
                     const isSelected = isQRSelected(code);

@@ -248,8 +248,12 @@ export async function fetchFreshPrestamosCatalog(fallbackItems = []) {
           area_asignada: e.area_asignada || 'Robótica',
           minStock: 1,
           units: [unitObj],
-          quantity: Math.max(1, Number(e.cantidad ?? 1) || 1),
-          cantidad: Math.max(1, Number(e.cantidad ?? 1) || 1),
+          quantity: e.cantidad !== undefined && e.cantidad !== null && e.cantidad !== '' && Number.isFinite(Number(e.cantidad))
+            ? Math.max(0, Number(e.cantidad))
+            : 1,
+          cantidad: e.cantidad !== undefined && e.cantidad !== null && e.cantidad !== '' && Number.isFinite(Number(e.cantidad))
+            ? Math.max(0, Number(e.cantidad))
+            : 1,
         });
       });
     }

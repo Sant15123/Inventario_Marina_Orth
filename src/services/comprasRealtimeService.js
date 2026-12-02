@@ -7,7 +7,11 @@ const statusListeners = new Set();
 
 let activeAbortController = null;
 let reconnectTimer = null;
+let fallbackPollingTimer = null;
 let reconnectAttempt = 0;
+let consecutiveFailures = 0;
+const MAX_SSE_FAILURES = 3;
+const FALLBACK_POLL_MS = 30000;
 let hasConnectedBefore = false;
 let sseConnected = false;
 let broadcastConnected = false;
@@ -41,6 +45,28 @@ const clearReconnectTimer = () => {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
   }
+};
+
+const stopFallbackPolling = () => {
+  if (fallbackPollingTimer) {
+    clearInterval(fallbackPollingTimer);
+    fallbackPollingTimer = null;
+  }
+};
+
+const startFallbackPolling = () => {
+  if (fallbackPollingTimer || !isRunning || eventListeners.size === 0) return;
+  fallbackPollingTimer = setInterval(() => {
+    if (!isRunning || eventListeners.size === 0) {
+      stopFallbackPolling();
+      return;
+    }
+    notifyEvent({
+      type: 'compras_change',
+      action: 'poll',
+      timestamp: new Date().toISOString(),
+    });
+  }, FALLBACK_POLL_MS);
 };
 
 const startSupabaseBroadcast = () => {
@@ -120,6 +146,11 @@ export const broadcastLocalComprasTabSync = (payload = {}) => {
 
 const scheduleReconnect = () => {
   if (!isRunning || eventListeners.size === 0) return;
+  if (consecutiveFailures >= MAX_SSE_FAILURES) {
+    clearReconnectTimer();
+    startFallbackPolling();
+    return;
+  }
   clearReconnectTimer();
   const delay = Math.min(15000, 2000 * Math.pow(1.6, reconnectAttempt));
   reconnectAttempt += 1;
@@ -138,7 +169,6 @@ async function connectSseStream() {
   if (!token || !sessionStatus?.isValid) {
     sseConnected = false;
     notifyStatus();
-    scheduleReconnect();
     return;
   }
 
@@ -165,6 +195,14 @@ async function connectSseStream() {
       return;
     }
 
+    if (response.status === 404) {
+      consecutiveFailures = MAX_SSE_FAILURES;
+      sseConnected = false;
+      notifyStatus();
+      startFallbackPolling();
+      return;
+    }
+
     if (!response.ok || !response.body) {
       throw new Error(`HTTP ${response.status} al abrir stream de compras`);
     }
@@ -172,6 +210,8 @@ async function connectSseStream() {
     const wasReconnect = hasConnectedBefore;
     hasConnectedBefore = true;
     reconnectAttempt = 0;
+    consecutiveFailures = 0;
+    stopFallbackPolling();
     sseConnected = true;
     notifyStatus();
 
@@ -233,10 +273,11 @@ async function connectSseStream() {
     }
   } catch (err) {
     if (controller.signal.aborted) return;
+    consecutiveFailures += 1;
     sseConnected = false;
     notifyStatus();
     if (import.meta.env.DEV) {
-      console.warn('[comprasRealtimeService] Reconectando canal SSE de compras:', err?.message);
+      console.warn('[comprasRealtimeService] Canal SSE de compras interrumpido:', err?.message);
     }
     scheduleReconnect();
   }
@@ -245,6 +286,8 @@ async function connectSseStream() {
 const ensureStarted = () => {
   if (isRunning) return;
   isRunning = true;
+  consecutiveFailures = 0;
+  reconnectAttempt = 0;
   startSupabaseBroadcast();
   startLocalTabChannel();
   connectSseStream();
@@ -254,6 +297,7 @@ const stopIfIdle = () => {
   if (eventListeners.size > 0 || statusListeners.size > 0) return;
   isRunning = false;
   clearReconnectTimer();
+  stopFallbackPolling();
   if (activeAbortController) {
     activeAbortController.abort();
     activeAbortController = null;

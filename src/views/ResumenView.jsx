@@ -109,15 +109,20 @@ export default function ResumenView({
         const mobiliarioArr = Array.isArray(mobiliarioRes) ? mobiliarioRes : [];
         const sumUnits = (arr, field) =>
           arr.reduce((acc, r) => acc + Math.max(0, Number(r?.[field] ?? 0) || 0), 0);
+        const parseSafeQty = (val, fallback = 1) => {
+          if (val === undefined || val === null || val === '') return fallback;
+          const n = Number(val);
+          return Number.isFinite(n) ? Math.max(0, n) : fallback;
+        };
 
         setCatalogCounts({
           equipos: activosArr.length,
           consumibles: consumiblesArr.length,
           consumiblesUnits: sumUnits(consumiblesArr, 'disponible'),
           electronicaRows: electronicaArr.length,
-          electronicaUnits: electronicaArr.reduce((acc, r) => acc + Math.max(1, Number(r?.cantidad ?? 1) || 1), 0),
+          electronicaUnits: electronicaArr.reduce((acc, r) => acc + parseSafeQty(r?.cantidad, 1), 0),
           mobiliarioRows: mobiliarioArr.length,
-          mobiliarioUnits: mobiliarioArr.reduce((acc, r) => acc + Math.max(1, Number(r?.cantidad ?? 1) || 1), 0),
+          mobiliarioUnits: mobiliarioArr.reduce((acc, r) => acc + parseSafeQty(r?.cantidad, 1), 0),
         });
       } catch (err) {
         if (!controller.signal.aborted) {

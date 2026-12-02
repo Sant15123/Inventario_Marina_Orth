@@ -136,18 +136,18 @@ export default function Header({
 
   return (
     <header className="header-bar">
-      <div className="header-left-cluster">
+      <div className="header-left-cluster min-w-0 flex-1">
         {onOpenMobileMenu && (
           <button
             type="button"
-            className="mobile-menu-btn"
+            className="mobile-menu-btn shrink-0"
             onClick={onOpenMobileMenu}
             aria-label="Abrir menú de navegación"
           >
             <Menu size={18} />
           </button>
         )}
-        <h2 className="header-view-title">{viewTitle}</h2>
+        <h2 className="header-view-title min-w-0 flex-1 truncate" title={viewTitle}>{viewTitle}</h2>
         <div className="header-search">
           <span className="header-search-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -166,7 +166,7 @@ export default function Header({
         </div>
       </div>
 
-      <div className="header-actions" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div className="header-actions shrink-0" style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         {/* CAMPANITA DE NOTIFICACIONES EN TIEMPO REAL (Oculta para rol 'usuario' y 'supervisor') */}
         {!isUsuario && !isSupervisor && (
           <NotificationBell
@@ -431,7 +431,7 @@ export default function Header({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="theme-toggle-btn inline-flex items-center justify-center gap-2 min-w-[132px] transition-all duration-300 active:scale-95 hover:border-[#ABD037] group"
+            className="theme-toggle-btn inline-flex items-center justify-center gap-2 transition-all duration-300 active:scale-95 hover:border-[#ABD037] group"
             title={isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
             aria-label={isDark ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'}
           >
@@ -459,7 +459,7 @@ export default function Header({
                 }`}
               />
             </span>
-            <span style={{ whiteSpace: 'nowrap' }}>{isDark ? 'Modo Claro' : 'Modo Oscuro'}</span>
+            <span className="header-action-text" style={{ whiteSpace: 'nowrap' }}>{isDark ? 'Modo Claro' : 'Modo Oscuro'}</span>
           </button>
         )}
 
@@ -469,7 +469,7 @@ export default function Header({
             type="button"
             onClick={handleExcelClick}
             disabled={exportState === 'exporting'}
-            className={`btn-excel-header group inline-flex items-center justify-center gap-1.5 min-w-[96px] transition-all duration-300 ${
+            className={`btn-excel-header group inline-flex items-center justify-center gap-1.5 transition-all duration-300 ${
               exportState === 'exporting'
                 ? 'is-exporting'
                 : exportState === 'success'
@@ -491,7 +491,7 @@ export default function Header({
                   className="siga-spinner btn-excel-spinner w-3.5 h-3.5 rounded-full border-2 border-[#ABD037]/30 border-t-[#013A52] dark:border-t-[#ABD037]"
                   aria-hidden="true"
                 />
-                <span>Generando...</span>
+                <span className="header-action-text">Generando...</span>
               </>
             ) : exportState === 'success' ? (
               <>
@@ -501,7 +501,7 @@ export default function Header({
                   className="btn-excel-check-icon"
                   aria-hidden="true"
                 />
-                <span>¡Listo!</span>
+                <span className="header-action-text">¡Listo!</span>
               </>
             ) : (
               <>
@@ -511,7 +511,7 @@ export default function Header({
                   className="btn-excel-download-icon group-hover:translate-y-0.5 transition-transform duration-200"
                   aria-hidden="true"
                 />
-                <span>Excel</span>
+                <span className="header-action-text">Excel</span>
               </>
             )}
           </button>

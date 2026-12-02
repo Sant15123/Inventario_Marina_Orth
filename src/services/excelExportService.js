@@ -719,7 +719,9 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       sanitizarCelda(e.marca, '—'),
       sanitizarCelda(e.modelo, '—'),
       sanitizarCelda(e.serial, '—'),
-      Number(e.cantidad || 1),
+      (e.cantidad !== undefined && e.cantidad !== null && e.cantidad !== '' && Number.isFinite(Number(e.cantidad))
+        ? Math.max(0, Number(e.cantidad))
+        : 1),
       sanitizarCelda(e.condicion, 'Bueno'),
       sanitizarCelda(e.estado, 'Disponible'),
       sanitizarCelda(e.area_asignada || e.area, 'Robótica'),

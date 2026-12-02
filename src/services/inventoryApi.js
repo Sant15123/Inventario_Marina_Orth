@@ -116,7 +116,9 @@ export function pickElectronicaPayload(data = {}, withDefaults = false) {
     marca: data.marca,
     modelo: data.modelo,
     serial: data.serial,
-    cantidad: data.cantidad !== undefined ? Math.max(1, parseInt(data.cantidad, 10) || 1) : (withDefaults ? 1 : undefined),
+    cantidad: data.cantidad !== undefined && data.cantidad !== null && data.cantidad !== ''
+      ? Math.max(0, Number.isFinite(parseInt(data.cantidad, 10)) ? parseInt(data.cantidad, 10) : 1)
+      : (withDefaults ? 1 : undefined),
     condicion: data.condicion,
     estado: data.estado,
     area_asignada: data.area_asignada ?? data.area,
