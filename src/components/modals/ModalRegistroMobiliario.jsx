@@ -6,7 +6,7 @@ import {
 import { inventoryApi, pickMobiliarioPayload } from '../../services/inventoryApi';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
-import { getProgramTheme } from '../../utils/programThemes';
+import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
 
 const CATEGORIAS_MOBILIARIO = [
   'Mesas y Escritorios',
@@ -276,7 +276,9 @@ export default function ModalRegistroMobiliario({
 
   const codigoHeader = formData.codigo || formData.placa || (muebleAEditar && (muebleAEditar.codigo || muebleAEditar.placa || muebleAEditar.id_referencia || muebleAEditar.id)) || 'MOB-001';
 
-  const currentTheme = getProgramTheme(formData.area_proceso || 'General', 'default');
+  const activeArea = formData.area_proceso || 'default';
+  const currentTheme = getProgramTheme(activeArea, 'default');
+  const headerTheme = getProgramHeaderTheme(activeArea, 'default');
 
   return (
     <div
@@ -316,40 +318,65 @@ export default function ModalRegistroMobiliario({
       >
         {/* Header Fijo con Tematización Dinámica FMO */}
         <div
-          className="visorth-modal-header p-5 border-b shrink-0 flex items-center justify-between"
+          className="visorth-modal-header"
           style={{
-            background: currentTheme.headerBg,
-            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
+            background: headerTheme.gradient,
+            color: headerTheme.textColor,
+            borderBottom: `2px solid ${headerTheme.iconBorder}`,
             padding: '16px 20px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexShrink: 0,
-            transition: 'all 0.3s ease',
+            transition: 'background 0.3s ease, color 0.3s ease',
           }}
         >
-          <div>
-            <span
-              style={{
-                fontFamily: 'var(--mono)',
-                color: currentTheme.headerSubtext,
-                fontSize: '12px',
-                fontWeight: 600,
-                display: 'block',
-                marginBottom: '2px',
-                transition: 'color 0.3s ease',
-              }}
-            >
-              {codigoHeader}
-            </span>
-            <h3 className="text-sm sm:text-base font-bold m-0" style={{ margin: 0, fontSize: '15px', color: currentTheme.headerText, transition: 'color 0.3s ease' }}>
-              {isEditing ? 'Editar Mobiliario' : 'Nuevo Mobiliario'}
-            </h3>
-            <p className="text-[11px] sm:text-xs m-0" style={{ margin: '2px 0 0 0', fontSize: '12px', color: currentTheme.headerSubtext, transition: 'color 0.3s ease' }}>
-              {isEditing
-                ? 'Modifica los datos del mobiliario y sus especificaciones físicas'
-                : 'Mesas, sillería, estantes y enseres para espacios formativos'}
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {headerTheme.circleSrc && (
+              <div
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
+                  backgroundColor: headerTheme.iconBg,
+                  border: `1px solid ${headerTheme.iconBorder}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  transition: 'all 0.3s ease',
+                }}
+              >
+                <img
+                  src={headerTheme.circleSrc}
+                  alt={headerTheme.name}
+                  style={{ width: '26px', height: '26px', objectFit: 'contain' }}
+                />
+              </div>
+            )}
+            <div>
+              <span
+                style={{
+                  fontFamily: 'var(--mono)',
+                  color: headerTheme.subtextColor,
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  display: 'block',
+                  marginBottom: '2px',
+                  transition: 'color 0.3s ease',
+                }}
+              >
+                {codigoHeader}
+              </span>
+              <h3 className="text-sm sm:text-base font-bold m-0" style={{ margin: 0, fontSize: '15px', color: headerTheme.textColor, transition: 'color 0.3s ease' }}>
+                {isEditing ? 'Editar Mobiliario' : 'Nuevo Mobiliario'}
+              </h3>
+              <p className="text-[11px] sm:text-xs m-0" style={{ margin: '2px 0 0 0', fontSize: '12px', color: headerTheme.subtextColor, transition: 'color 0.3s ease' }}>
+                {isEditing
+                  ? 'Modifica los datos del mobiliario y sus especificaciones físicas'
+                  : 'Mesas, sillería, estantes y enseres para espacios formativos'}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -359,14 +386,14 @@ export default function ModalRegistroMobiliario({
               padding: '8px',
               borderRadius: '10px',
               background: 'transparent',
-              color: currentTheme.headerText,
+              color: headerTheme.textColor,
               cursor: 'pointer',
               border: 'none',
               outline: 'none',
               transition: 'all 0.15s ease',
               opacity: 0.85,
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
+            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = headerTheme.closeHoverBg; }}
             onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.85'; e.currentTarget.style.backgroundColor = 'transparent'; }}
             title="Cerrar ventana"
           >

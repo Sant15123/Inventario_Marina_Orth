@@ -1,7 +1,7 @@
 import FmoCobrandingBadge from '../components/common/FmoCobrandingBadge';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../components/common/ProgramAreaBadge';
 import ProgramBadge, { PROGRAM_ASSETS } from '../components/ProgramBadge';
-import { getProgramTheme } from '../utils/programThemes';
+import { getProgramHeaderTheme, getProgramTheme } from '../utils/programThemes';
 import {
   FmoProgramBadge,
   RoboticaIcon,
@@ -911,8 +911,10 @@ export default function InventarioView({
       ubicacion_estante: 'CAJA #1',
       disponible: 10,
       minimo: 3,
-      condicion: 'Nuevos',
+      condicion: 'Nuevo',
       estado: 'Bueno',
+      area: 'TeachLabs',
+      area_asignada: 'TeachLabs',
       descripcion: '',
     });
     setPasoActualNuevo(1);
@@ -2192,7 +2194,7 @@ export default function InventarioView({
       minimo: item.minimo ?? item.minStock ?? (esPapeleria ? 3 : 5),
       caracteristicas: item.caracteristicas || '',
       estado: item.estado || 'Bueno',
-      condicion: item.condicion || (esPapeleria ? 'Nuevos' : 'Nuevo'),
+      condicion: String(item.condicion || (esPapeleria ? 'Nuevo' : 'Nuevo')).replace(/^Nuevos$/i, 'Nuevo'),
       descripcion: item.descripcion || item.description || '',
       valor_compra: item.valor_compra ?? item.valor_unitario ?? '',
       fecha_compra: item.fecha_compra ? item.fecha_compra.split('T')[0] : '',
@@ -2331,7 +2333,7 @@ export default function InventarioView({
         minimo: parseInt(formDataEditar.minimo, 10) || (esPapeleria ? 3 : 5),
         caracteristicas: formDataEditar.caracteristicas?.trim() || null,
         estado: formDataEditar.estado || 'Bueno',
-        condicion: formDataEditar.condicion || (esPapeleria ? 'Nuevos' : 'Nuevo'),
+        condicion: formDataEditar.condicion || 'Nuevo',
         descripcion: formDataEditar.descripcion?.trim() || null,
         valor_compra: formDataEditar.valor_compra !== '' ? formDataEditar.valor_compra : null,
         fecha_compra: formDataEditar.fecha_compra || null,
@@ -2509,7 +2511,7 @@ export default function InventarioView({
         quantity: Number(raw.disponible ?? raw.quantity ?? mapped.disponible ?? 0),
         ubicacion: raw.ubicacion || raw.location || mapped.ubicacion || 'Oficina FMO',
         ubicacion_estante: raw.ubicacion_estante || raw.caja || '',
-        condicion: raw.condicion || 'Nuevos',
+        condicion: String(raw.condicion || 'Nuevo').replace(/^Nuevos$/i, 'Nuevo'),
         estado: raw.estado || 'Bueno',
         descripcion: raw.descripcion || 'Insumo de papelería institucional FMO.',
         isEquipo: false,
@@ -2707,7 +2709,7 @@ export default function InventarioView({
     const descripcion = formDataNuevo.descripcion?.trim() || null;
     const caracteristicas = formDataNuevo.caracteristicas?.trim() || null;
     const estado = formDataNuevo.estado || 'Bueno';
-    const condicion = formDataNuevo.condicion || 'Nuevos';
+    const condicion = formDataNuevo.condicion || 'Nuevo';
 
     // Sección 3: Datos de Compra y Observaciones (Opcional)
     const valor_compra = formDataNuevo.valor_compra !== '' && !isNaN(Number(formDataNuevo.valor_compra)) ? Number(formDataNuevo.valor_compra) : null;
@@ -3064,14 +3066,14 @@ export default function InventarioView({
     String(formDataNuevo?.id || '').toLowerCase().startsWith('pape')
   );
 
-  const themeEditarConsumible = getProgramTheme(
+  const themeEditarConsumible = getProgramHeaderTheme(
     formDataEditar.area_asignada || formDataEditar.area || (isPapeleriaEdit ? 'TeachLabs' : 'Robótica'),
-    isPapeleriaEdit ? 'TeachLabs' : 'Robótica'
+    isPapeleriaEdit ? 'TL' : 'ROB'
   );
 
-  const themeNuevoConsumible = getProgramTheme(
+  const themeNuevoConsumible = getProgramHeaderTheme(
     formDataNuevo.area_asignada || formDataNuevo.area || (isPapeleriaNuevo ? 'TeachLabs' : 'Robótica'),
-    isPapeleriaNuevo ? 'TeachLabs' : 'Robótica'
+    isPapeleriaNuevo ? 'TL' : 'ROB'
   );
 
   // Paleta de tematización visual para modales de consumibles: Papelería (Morado) vs Robótica (Verde Lima)
@@ -6497,24 +6499,47 @@ export default function InventarioView({
           >
             {/* Header Fijo con Tematización Dinámica FMO */}
             <div
-              className="p-5 border-b shrink-0 flex items-center justify-between"
+              className="visorth-modal-header shrink-0 flex items-center justify-between"
               style={{
-                backgroundColor: themeEditarConsumible.headerBg,
-                borderBottom: `3px solid ${themeEditarConsumible.accentBorder}`,
+                background: themeEditarConsumible.gradient,
+                color: themeEditarConsumible.textColor,
+                borderBottom: `2px solid ${themeEditarConsumible.iconBorder}`,
                 padding: '16px 20px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 flexShrink: 0,
-                transition: 'background-color 0.3s ease, border-color 0.3s ease',
+                transition: 'background 0.3s ease, color 0.3s ease, border-color 0.3s ease',
               }}
             >
-              <div className="flex items-center gap-3">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                {themeEditarConsumible.circleSrc && (
+                  <div
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '10px',
+                      backgroundColor: themeEditarConsumible.iconBg,
+                      border: `1px solid ${themeEditarConsumible.iconBorder}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      transition: 'all 0.3s ease',
+                    }}
+                  >
+                    <img
+                      src={themeEditarConsumible.circleSrc}
+                      alt={themeEditarConsumible.name}
+                      style={{ width: '26px', height: '26px', objectFit: 'contain' }}
+                    />
+                  </div>
+                )}
                 <span
                   style={{
                     backgroundColor: themeEditarConsumible.iconBg,
-                    color: themeEditarConsumible.iconColor,
-                    border: `1px solid ${themeEditarConsumible.accentBorder}`,
+                    color: themeEditarConsumible.textColor,
+                    border: `1px solid ${themeEditarConsumible.iconBorder}`,
                     fontFamily: "'Poppins', sans-serif",
                     letterSpacing: '0.02em',
                     fontWeight: 700,
@@ -6527,10 +6552,10 @@ export default function InventarioView({
                   {formDataEditar.id || formDataEditar.codigo || itemParaEditar.codigo || itemParaEditar.id_referencia || itemParaEditar.placa || itemParaEditar.id || ''}
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold m-0" style={{ margin: 0, fontSize: '15px', color: themeEditarConsumible.headerText, transition: 'color 0.3s ease' }}>
+                  <h3 className="text-sm sm:text-base font-bold m-0" style={{ margin: 0, fontSize: '15px', color: themeEditarConsumible.textColor, transition: 'color 0.3s ease' }}>
                     {isPapeleriaEdit ? 'Editar Insumo de Papelería' : 'Editar Material / Consumible'}
                   </h3>
-                  <p className="text-[11px] sm:text-xs m-0" style={{ margin: '2px 0 0 0', fontSize: '12px', color: themeEditarConsumible.headerSubtext, transition: 'color 0.3s ease' }}>
+                  <p className="text-[11px] sm:text-xs m-0" style={{ margin: '2px 0 0 0', fontSize: '12px', color: themeEditarConsumible.subtextColor, transition: 'color 0.3s ease' }}>
                     {isPapeleriaEdit ? 'Actualiza los datos y existencias del insumo de papelería' : 'Actualiza la placa, ficha técnica y existencias en el inventario'}
                   </p>
                 </div>
@@ -6543,14 +6568,14 @@ export default function InventarioView({
                   padding: '8px',
                   borderRadius: '10px',
                   background: 'transparent',
-                  color: themeEditarConsumible.headerText,
+                  color: themeEditarConsumible.textColor,
                   cursor: 'pointer',
                   border: 'none',
                   outline: 'none',
                   transition: 'all 0.15s ease',
                   opacity: 0.85,
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
+                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = themeEditarConsumible.closeHoverBg; }}
                 onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.85'; e.currentTarget.style.backgroundColor = 'transparent'; }}
                 title="Cerrar ventana"
               >
@@ -6822,7 +6847,7 @@ export default function InventarioView({
                         </label>
                         <select
                           name="condicion"
-                          value={formDataEditar.condicion || (isPapeleriaEdit ? 'Nuevos' : 'Bueno')}
+                          value={String(formDataEditar.condicion || 'Nuevo').replace(/^Nuevos$/i, 'Nuevo').replace(/^Usados$/i, 'Usado')}
                           onChange={(e) => setFormDataEditar({ ...formDataEditar, condicion: e.target.value })}
                           className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
                           style={{
@@ -6833,8 +6858,8 @@ export default function InventarioView({
                         >
                           {isPapeleriaEdit ? (
                             <>
-                              <option value="Nuevos">Nuevos</option>
-                              <option value="Usados">Usados</option>
+                              <option value="Nuevo">Nuevo</option>
+                              <option value="Usado">Usado</option>
                               <option value="Mixto">Mixto</option>
                             </>
                           ) : (
@@ -7391,24 +7416,47 @@ export default function InventarioView({
           >
             {/* Header Fijo con Tematización Dinámica FMO */}
             <div
-              className="p-5 border-b shrink-0 flex items-center justify-between"
+              className="visorth-modal-header shrink-0 flex items-center justify-between"
               style={{
-                backgroundColor: themeNuevoConsumible.headerBg,
-                borderBottom: `3px solid ${themeNuevoConsumible.accentBorder}`,
+                background: themeNuevoConsumible.gradient,
+                color: themeNuevoConsumible.textColor,
+                borderBottom: `2px solid ${themeNuevoConsumible.iconBorder}`,
                 padding: '16px 20px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 flexShrink: 0,
-                transition: 'background-color 0.3s ease, border-color 0.3s ease',
+                transition: 'background 0.3s ease, color 0.3s ease, border-color 0.3s ease',
               }}
             >
-              <div className="flex items-center gap-3">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                {themeNuevoConsumible.circleSrc && (
+                  <div
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '10px',
+                      backgroundColor: themeNuevoConsumible.iconBg,
+                      border: `1px solid ${themeNuevoConsumible.iconBorder}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      transition: 'all 0.3s ease',
+                    }}
+                  >
+                    <img
+                      src={themeNuevoConsumible.circleSrc}
+                      alt={themeNuevoConsumible.name}
+                      style={{ width: '26px', height: '26px', objectFit: 'contain' }}
+                    />
+                  </div>
+                )}
                 <span
                   style={{
                     backgroundColor: themeNuevoConsumible.iconBg,
-                    color: themeNuevoConsumible.iconColor,
-                    border: `1px solid ${themeNuevoConsumible.accentBorder}`,
+                    color: themeNuevoConsumible.textColor,
+                    border: `1px solid ${themeNuevoConsumible.iconBorder}`,
                     fontFamily: "'Poppins', sans-serif",
                     letterSpacing: '0.02em',
                     fontWeight: 700,
@@ -7421,10 +7469,10 @@ export default function InventarioView({
                   {formDataNuevo.id || '+ Nuevo'}
                 </span>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold m-0" style={{ margin: 0, fontSize: '15px', color: themeNuevoConsumible.headerText, transition: 'color 0.3s ease' }}>
+                  <h3 className="text-sm sm:text-base font-bold m-0" style={{ margin: 0, fontSize: '15px', color: themeNuevoConsumible.textColor, transition: 'color 0.3s ease' }}>
                     {isPapeleriaNuevo ? 'Nuevo Insumo de Papelería' : 'Nuevo Material / Consumible'}
                   </h3>
-                  <p className="text-[11px] sm:text-xs m-0" style={{ margin: '2px 0 0 0', fontSize: '12px', color: themeNuevoConsumible.headerSubtext, transition: 'color 0.3s ease' }}>
+                  <p className="text-[11px] sm:text-xs m-0" style={{ margin: '2px 0 0 0', fontSize: '12px', color: themeNuevoConsumible.subtextColor, transition: 'color 0.3s ease' }}>
                     {isPapeleriaNuevo ? 'Registra un nuevo material institucional para el catálogo de papelería' : 'Registra la ficha técnica y existencias iniciales en el inventario'}
                   </p>
                 </div>
@@ -7437,14 +7485,14 @@ export default function InventarioView({
                   padding: '8px',
                   borderRadius: '10px',
                   background: 'transparent',
-                  color: themeNuevoConsumible.headerText,
+                  color: themeNuevoConsumible.textColor,
                   cursor: 'pointer',
                   border: 'none',
                   outline: 'none',
                   transition: 'all 0.15s ease',
                   opacity: 0.85,
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
+                onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = themeNuevoConsumible.closeHoverBg; }}
                 onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.85'; e.currentTarget.style.backgroundColor = 'transparent'; }}
                 title="Cerrar ventana"
               >
@@ -7719,7 +7767,7 @@ export default function InventarioView({
                         <select
                           required
                           name="condicion"
-                          value={formDataNuevo.condicion || (isPapeleriaNuevo ? 'Nuevos' : 'Bueno')}
+                          value={String(formDataNuevo.condicion || (isPapeleriaNuevo ? 'Nuevo' : 'Bueno')).replace(/^Nuevos$/i, 'Nuevo').replace(/^Usados$/i, 'Usado')}
                           onChange={(e) => setFormDataNuevo({ ...formDataNuevo, condicion: e.target.value })}
                           className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
                           style={{
@@ -7730,8 +7778,8 @@ export default function InventarioView({
                         >
                           {isPapeleriaNuevo ? (
                             <>
-                              <option value="Nuevos">Nuevos</option>
-                              <option value="Usados">Usados</option>
+                              <option value="Nuevo">Nuevo</option>
+                              <option value="Usado">Usado</option>
                               <option value="Mixto">Mixto</option>
                             </>
                           ) : (
@@ -7928,7 +7976,7 @@ export default function InventarioView({
                         </label>
                         <select
                           name="condicion"
-                          value={formDataNuevo.condicion || 'Nuevos'}
+                          value={String(formDataNuevo.condicion || 'Nuevo').replace(/^Nuevos$/i, 'Nuevo').replace(/^Usados$/i, 'Usado')}
                           onChange={(e) => setFormDataNuevo({ ...formDataNuevo, condicion: e.target.value })}
                           className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
                           style={{
@@ -7937,8 +7985,8 @@ export default function InventarioView({
                             borderColor: 'var(--line, #334155)',
                           }}
                         >
-                          <option value="Nuevos">Nuevos</option>
-                          <option value="Usados">Usados</option>
+                          <option value="Nuevo">Nuevo</option>
+                          <option value="Usado">Usado</option>
                           <option value="Nuevos y Usados">Nuevos y Usados</option>
                           <option value="Donación">Donación</option>
                         </select>

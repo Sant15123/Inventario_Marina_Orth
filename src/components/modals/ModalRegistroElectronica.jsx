@@ -14,7 +14,7 @@ import {
 import { inventoryApi, pickElectronicaPayload } from '../../services/inventoryApi';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
-import { getProgramTheme } from '../../utils/programThemes';
+import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
 
 const SUBCATEGORIAS_ELECTRONICA = [
   'Instrumentación',
@@ -274,10 +274,12 @@ export default function ModalRegistroElectronica({
     }
   };
 
-  const currentTheme = getProgramTheme(
-    typeof formData.area_asignada === 'string' ? formData.area_asignada : 'Robótica',
-    'Robótica'
-  );
+  const activeArea =
+    typeof formData.area_asignada === 'string'
+      ? formData.area_asignada
+      : (typeof formData.area === 'string' ? formData.area : 'Robótica');
+  const currentTheme = getProgramTheme(activeArea, 'ROB');
+  const headerTheme = getProgramHeaderTheme(activeArea, 'ROB');
 
   return (
     <div
@@ -313,43 +315,52 @@ export default function ModalRegistroElectronica({
           transition: 'border-color 0.3s ease',
         }}
       >
-        {/* ENCABEZADO INSTITUCIONAL VISORTH */}
+        {/* ENCABEZADO DINÁMICO POR PROGRAMA FMO */}
         <div
           className="visorth-modal-header"
           style={{
             padding: '16px 22px',
-            background: currentTheme.headerBg,
-            color: currentTheme.headerText,
+            background: headerTheme.gradient,
+            color: headerTheme.textColor,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
-            transition: 'all 0.3s ease',
+            borderBottom: `2px solid ${headerTheme.iconBorder}`,
+            transition: 'background 0.3s ease, color 0.3s ease',
             flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div
               style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: currentTheme.iconBg,
+                width: '40px',
+                height: '40px',
+                borderRadius: '11px',
+                backgroundColor: headerTheme.iconBg,
+                border: `1px solid ${headerTheme.iconBorder}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: currentTheme.iconColor,
+                color: headerTheme.textColor,
                 flexShrink: 0,
-                transition: 'background-color 0.3s ease, color 0.3s ease',
+                transition: 'all 0.3s ease',
               }}
             >
-              <Cpu size={22} style={{ strokeWidth: 2.3 }} />
+              {headerTheme.circleSrc ? (
+                <img
+                  src={headerTheme.circleSrc}
+                  alt={headerTheme.name}
+                  style={{ width: '28px', height: '28px', objectFit: 'contain' }}
+                />
+              ) : (
+                <Cpu size={22} style={{ strokeWidth: 2.3 }} />
+              )}
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, letterSpacing: '0.01em', color: currentTheme.headerText, transition: 'color 0.3s ease' }}>
-                {isEditing ? 'Editar Equipo de Electrónica' : 'Nuevo Equipo de Electrónica & Taller'}
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, letterSpacing: '0.01em', color: headerTheme.textColor, transition: 'color 0.3s ease' }}>
+                {isEditing ? 'Editar Equipo de Electrónica' : 'Nuevo Equipo de Electrónica y Taller'}
               </h3>
-              <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: currentTheme.headerSubtext, transition: 'color 0.3s ease' }}>
+              <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: headerTheme.subtextColor, transition: 'color 0.3s ease' }}>
                 Instrumentación, placas de desarrollo, herramientas y kits formativos reutilizables
               </p>
             </div>
@@ -360,9 +371,9 @@ export default function ModalRegistroElectronica({
             onClick={onClose}
             aria-label="Cerrar modal"
             style={{
-              background: 'none',
+              background: 'transparent',
               border: 'none',
-              color: currentTheme.headerText,
+              color: headerTheme.textColor,
               cursor: 'pointer',
               padding: '6px',
               borderRadius: '8px',
@@ -372,7 +383,7 @@ export default function ModalRegistroElectronica({
               opacity: 0.85,
               transition: 'all 0.15s ease',
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
+            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = headerTheme.closeHoverBg; }}
             onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.85'; e.currentTarget.style.backgroundColor = 'transparent'; }}
           >
             <X size={20} />

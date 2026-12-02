@@ -1880,7 +1880,7 @@ export default function ModalSolicitudMaterial({
                   required={esCompra}
                   className="w-full rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-[#84CC16]/30 focus:border-[#84CC16] transition-all"
                   style={{
-                    backgroundColor: 'var(--bg, #0b1120)',
+                    backgroundColor: 'var(--bg-input, #ffffff)',
                     borderColor: 'var(--line, #334155)',
                     color: 'var(--text, #f8fafc)',
                   }}
@@ -1913,7 +1913,7 @@ export default function ModalSolicitudMaterial({
                   required
                   className="w-full rounded-xl px-3.5 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-[#84CC16]/30 focus:border-[#84CC16] transition-all"
                   style={{
-                    backgroundColor: 'var(--bg, #0b1120)',
+                    backgroundColor: 'var(--bg-input, #ffffff)',
                     borderColor: 'var(--line, #334155)',
                     color: 'var(--text, #f8fafc)',
                   }}
@@ -1943,7 +1943,7 @@ export default function ModalSolicitudMaterial({
                     onClick={() => setDropdownProyectoOpen((prev) => !prev)}
                     className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-2 focus:ring-[#84CC16]/30 focus:border-[#84CC16] transition-all text-left"
                     style={{
-                      backgroundColor: 'var(--bg, #0b1120)',
+                      backgroundColor: 'var(--bg-input, #ffffff)',
                       borderColor: dropdownProyectoOpen ? '#84CC16' : 'var(--line, #334155)',
                       color: 'var(--text, #f8fafc)',
                       minHeight: '44px',

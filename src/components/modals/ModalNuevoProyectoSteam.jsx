@@ -554,7 +554,7 @@ export default function ModalNuevoProyectoSteam({
                     fontWeight: 700,
                     color: 'var(--text-h, #013a52)',
                     borderColor: '#abd037',
-                    backgroundColor: 'var(--surface, #ffffff)',
+                    backgroundColor: 'var(--bg-input, #ffffff)',
                   }}
                 >
                   {listaProyectos.map((p) => {

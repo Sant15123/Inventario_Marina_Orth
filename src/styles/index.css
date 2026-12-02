@@ -325,11 +325,7 @@
 }
 
 [data-theme="light"] .modal-header {
-  border-bottom-color: #e2e8f0;
-}
-
-[data-theme="light"] .modal-header h3 {
-  color: #0f172a;
+  border-bottom-color: rgba(255, 255, 255, 0.16);
 }
 
 [data-theme="light"] .modal-footer {
@@ -2206,7 +2202,7 @@ textarea {
   padding: 9px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--bg-input, var(--surface));
   color: var(--text);
   font-family: inherit;
   font-size: 13.5px;
@@ -2219,7 +2215,7 @@ textarea:focus {
   outline: none;
   border-color: var(--copper);
   box-shadow: 0 0 0 2px var(--copper-glow);
-  background: var(--bg-alt);
+  background: var(--bg-input, var(--surface));
 }
 
 .form-actions {
@@ -2969,7 +2965,7 @@ tbody tr:hover {
 .form-group input,
 .form-group select,
 .form-group textarea {
-  background: var(--bg);
+  background: var(--bg-input, var(--surface));
   border: 1px solid var(--line);
   border-radius: var(--radius);
   color: var(--text);
@@ -7156,10 +7152,10 @@ html.dark textarea:focus {
 
 .modal-header,
 .visorth-modal-header {
-  background: linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%) !important;
-  color: #FFFFFF !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
-  padding: 18px 24px !important;
+  background: linear-gradient(135deg, #7B2CBF 0%, #5A189A 100%);
+  color: #FFFFFF;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 18px 24px;
 }
 
 .modal-header h2,
@@ -7168,22 +7164,21 @@ html.dark textarea:focus {
 .visorth-modal-header h2,
 .visorth-modal-header h3,
 .visorth-modal-header h4 {
-  color: #FFFFFF !important;
+  color: inherit;
 }
 
 .modal-header .close-btn,
 .modal-header .modal-close,
 .visorth-modal-header .close-btn {
-  color: rgba(255, 255, 255, 0.85) !important;
-  background: rgba(255, 255, 255, 0.12) !important;
-  border-radius: 10px !important;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
 }
 
 .modal-header .close-btn:hover,
 .modal-header .modal-close:hover,
 .visorth-modal-header .close-btn:hover {
-  color: #FFFFFF !important;
-  background: rgba(255, 255, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.24);
 }
 
 .btn.primary,

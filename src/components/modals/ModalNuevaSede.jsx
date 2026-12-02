@@ -509,7 +509,7 @@ export default function ModalNuevaSede({
                     fontWeight: 700,
                     color: 'var(--text-h, #013a52)',
                     borderColor: '#abd037',
-                    backgroundColor: 'var(--surface, #ffffff)',
+                    backgroundColor: 'var(--bg-input, #ffffff)',
                   }}
                 >
                   {listaSedes.map((s) => {

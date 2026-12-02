@@ -3,7 +3,7 @@ import { X, Laptop, Loader2, CheckCircle } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { supabase } from '../../services/supabase';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
-import { getProgramTheme } from '../../utils/programThemes';
+import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
 
 const CATEGORIAS_TECNOLOGICAS = [
   'Portátiles',
@@ -109,13 +109,13 @@ export default function ModalEditarActivo({
       fecha_adquisicion: itemActivo.fecha_compra
         ? String(itemActivo.fecha_compra).split('T')[0]
         : itemActivo.fecha_adquisicion
-        ? String(itemActivo.fecha_adquisicion).split('T')[0]
-        : '',
+          ? String(itemActivo.fecha_adquisicion).split('T')[0]
+          : '',
       valor_estimado: itemActivo.valor_compra !== undefined && itemActivo.valor_compra !== null
         ? String(itemActivo.valor_compra)
         : itemActivo.valor_estimado !== undefined && itemActivo.valor_estimado !== null
-        ? String(itemActivo.valor_estimado)
-        : '',
+          ? String(itemActivo.valor_estimado)
+          : '',
       observaciones: itemActivo.observaciones || itemActivo.descripcion || itemActivo.notas || '',
     };
 
@@ -264,12 +264,12 @@ export default function ModalEditarActivo({
     }
   };
 
-  const currentTheme = getProgramTheme(
+  const activeArea =
     typeof formData.area_asignada === 'string'
       ? formData.area_asignada
-      : (typeof formData.area === 'string' ? formData.area : 'Nuevas Tecnologías'),
-    'Nuevas Tecnologías'
-  );
+      : (typeof formData.area === 'string' ? formData.area : 'Nuevas Tecnologías');
+  const currentTheme = getProgramTheme(activeArea, 'NT');
+  const headerTheme = getProgramHeaderTheme(activeArea, 'NT');
 
   return (
     <div
@@ -305,43 +305,52 @@ export default function ModalEditarActivo({
           transition: 'border-color 0.3s ease',
         }}
       >
-        {/* ENCABEZADO INSTITUCIONAL VISORTH */}
+        {/* ENCABEZADO DINÁMICO POR PROGRAMA FMO */}
         <div
           className="visorth-modal-header"
           style={{
             padding: '16px 22px',
-            background: currentTheme.headerBg,
-            color: currentTheme.headerText,
+            background: headerTheme.gradient,
+            color: headerTheme.textColor,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '2px solid rgba(171, 208, 55, 0.45)',
-            transition: 'all 0.3s ease',
+            borderBottom: `2px solid ${headerTheme.iconBorder}`,
+            transition: 'background 0.3s ease, color 0.3s ease',
             flexShrink: 0,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div
               style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: currentTheme.iconBg,
+                width: '40px',
+                height: '40px',
+                borderRadius: '11px',
+                backgroundColor: headerTheme.iconBg,
+                border: `1px solid ${headerTheme.iconBorder}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: currentTheme.iconColor,
+                color: headerTheme.textColor,
                 flexShrink: 0,
-                transition: 'background-color 0.3s ease, color 0.3s ease',
+                transition: 'all 0.3s ease',
               }}
             >
-              <Laptop size={22} style={{ strokeWidth: 2.3 }} />
+              {headerTheme.circleSrc ? (
+                <img
+                  src={headerTheme.circleSrc}
+                  alt={headerTheme.name}
+                  style={{ width: '28px', height: '28px', objectFit: 'contain' }}
+                />
+              ) : (
+                <Laptop size={22} style={{ strokeWidth: 2.3 }} />
+              )}
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, letterSpacing: '0.01em', color: currentTheme.headerText, transition: 'color 0.3s ease' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700, letterSpacing: '0.01em', color: headerTheme.textColor, transition: 'color 0.3s ease' }}>
                 Editar Equipo Tecnológico
               </h3>
-              <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: currentTheme.headerSubtext, transition: 'color 0.3s ease' }}>
+              <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: headerTheme.subtextColor, transition: 'color 0.3s ease' }}>
                 Modifica los datos del equipo y sus especificaciones técnicas institucionales
               </p>
             </div>
@@ -352,9 +361,9 @@ export default function ModalEditarActivo({
             onClick={onClose}
             aria-label="Cerrar modal"
             style={{
-              background: 'none',
+              background: 'transparent',
               border: 'none',
-              color: currentTheme.headerText,
+              color: headerTheme.textColor,
               cursor: 'pointer',
               padding: '6px',
               borderRadius: '8px',
@@ -364,7 +373,7 @@ export default function ModalEditarActivo({
               opacity: 0.85,
               transition: 'all 0.15s ease',
             }}
-            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.15)'; }}
+            onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; e.currentTarget.style.backgroundColor = headerTheme.closeHoverBg; }}
             onMouseLeave={(e) => { e.currentTarget.style.opacity = '0.85'; e.currentTarget.style.backgroundColor = 'transparent'; }}
           >
             <X size={20} />
@@ -401,13 +410,12 @@ export default function ModalEditarActivo({
                   key={item.paso}
                   type="button"
                   onClick={() => handlePasoClick(item.paso)}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#abd037] text-[#013a52] font-bold border-[#abd037] shadow-sm'
-                      : isDone
+                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${isActive
+                    ? 'bg-[#abd037] text-[#013a52] font-bold border-[#abd037] shadow-sm'
+                    : isDone
                       ? 'bg-lime-500/10 text-[#013a52] dark:text-[#abd037] border-lime-500/30'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                  }`}
+                    }`}
                   style={{
                     flex: 1,
                     display: 'flex',
@@ -423,18 +431,18 @@ export default function ModalEditarActivo({
                     backgroundColor: isActive
                       ? '#abd037'
                       : isDone
-                      ? 'rgba(171, 208, 55, 0.15)'
-                      : 'var(--surface-3, #f1f5f9)',
+                        ? 'rgba(171, 208, 55, 0.15)'
+                        : 'var(--surface-3, #f1f5f9)',
                     color: isActive
                       ? '#013a52'
                       : isDone
-                      ? 'var(--text-h, #013a52)'
-                      : 'var(--text-dim, #475569)',
+                        ? 'var(--text-h, #013a52)'
+                        : 'var(--text-dim, #475569)',
                     border: isActive
                       ? '1.5px solid #abd037'
                       : isDone
-                      ? '1.5px solid rgba(171, 208, 55, 0.45)'
-                      : '1.5px solid var(--line, #cbd5e1)',
+                        ? '1.5px solid rgba(171, 208, 55, 0.45)'
+                        : '1.5px solid var(--line, #cbd5e1)',
                     boxShadow: isActive ? '0 2px 10px rgba(171, 208, 55, 0.35)' : 'none',
                   }}
                 >
@@ -451,13 +459,13 @@ export default function ModalEditarActivo({
                       backgroundColor: isActive
                         ? '#013a52'
                         : isDone
-                        ? '#abd037'
-                        : 'rgba(100, 116, 139, 0.2)',
+                          ? '#abd037'
+                          : 'rgba(100, 116, 139, 0.2)',
                       color: isActive
                         ? '#ffffff'
                         : isDone
-                        ? '#013a52'
-                        : 'currentColor',
+                          ? '#013a52'
+                          : 'currentColor',
                     }}
                   >
                     {isDone ? '✓' : item.numero}
