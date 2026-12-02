@@ -722,12 +722,12 @@ export default function ResumenView({
                             : 'alerta-qty-low bg-[#FEF2F2] text-[#DC2626] border border-[#FCA5A5] dark:bg-[#450A0A]/60 dark:text-[#FCA5A5] dark:border-[#B91C1C] font-semibold'
                             }`}
                         >
-                          {disp} {it.unit || 'und'}
+                          {disp} {it.unit && it.unit !== 'und' ? it.unit : (disp === 1 ? 'ud.' : 'uds.')}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 align-middle">
                         <span className="text-[13px] font-medium text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                          {min} {it.unit || 'und'}
+                          {min} {it.unit && it.unit !== 'und' ? it.unit : (min === 1 ? 'ud.' : 'uds.')}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 align-middle">
@@ -816,8 +816,8 @@ export default function ResumenView({
                   <th>Placas / Unidades</th>
                   <th>Responsable</th>
                   <th>Sede / Municipio</th>
-                  <th>Fecha Salida</th>
-                  <th>Devolución Esperada</th>
+                  <th>Fecha de salida</th>
+                  <th>Devolución esperada</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -850,7 +850,7 @@ export default function ResumenView({
                               </span>
                             ))
                           ) : (
-                            <span className="mono-num">{m.qty} und</span>
+                            <span className="mono-num">{m.qty} {Number(m.qty) === 1 ? 'ud.' : 'uds.'}</span>
                           )}
                         </div>
                       </td>

@@ -1600,7 +1600,7 @@ export default function ModalSolicitudMaterial({
 
                               <div className="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
                                 <span>
-                                  Cant: <strong className="text-slate-200">{it.cantidad} {it.unidad || 'und'}</strong>
+                                  Cant.: <strong className="text-slate-200">{it.cantidad} {it.unidad && it.unidad !== 'und' ? it.unidad : (Number(it.cantidad) === 1 ? 'ud.' : 'uds.')}</strong>
                                 </span>
                                 {it.precio_estimado > 0 && (
                                   <>
@@ -1828,7 +1828,7 @@ export default function ModalSolicitudMaterial({
                               >
                                 +
                               </button>
-                              <span className="text-[11px] text-slate-400 pl-0.5 pr-1">{it.unidad || 'und'}</span>
+                              <span className="text-[11px] text-slate-400 pl-0.5 pr-1">{it.unidad && it.unidad !== 'und' ? it.unidad : (Number(it.cantidad) === 1 ? 'ud.' : 'uds.')}</span>
                             </div>
                             <button
                               type="button"
@@ -1868,7 +1868,7 @@ export default function ModalSolicitudMaterial({
                 >
                   <Calendar size={14} style={{ color: '#6d6e71' }} />
                   <span>
-                    {esCompra ? 'Fecha Ideal Requerida' : 'Fecha de devolución pactada (Opcional)'}
+                    {esCompra ? 'Fecha ideal requerida' : 'Fecha de devolución pactada (opcional)'}
                   </span>
                   {esCompra && <span className="text-rose-400">*</span>}
                 </label>

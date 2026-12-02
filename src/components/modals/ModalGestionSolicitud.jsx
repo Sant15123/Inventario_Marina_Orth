@@ -1937,7 +1937,7 @@ export default function ModalGestionSolicitud({
                 </div>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-dim, #94a3b8)', display: 'block', marginBottom: '4px' }}>
-                    Nombre del Artículo / Insumo *
+                    Nombre del artículo o insumo *
                   </label>
                   <input
                     type="text"

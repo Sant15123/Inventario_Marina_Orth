@@ -72,7 +72,7 @@ export default function Sidebar({
         },
         {
           id: 'prestamos',
-          label: 'Préstamos y entregas',
+          label: 'Préstamos y Entregas',
           icon: <HandCoins className="w-4 h-4" />,
         },
         ...(isAdmin

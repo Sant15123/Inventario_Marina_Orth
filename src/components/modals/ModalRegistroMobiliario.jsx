@@ -166,7 +166,7 @@ export default function ModalRegistroMobiliario({
 
   const handleValidarPaso1 = () => {
     if (!formData.nombre?.trim()) {
-      showError('Validación', 'El Nombre del mueble es obligatorio.');
+      showError('Validación', 'El nombre del mueble es obligatorio.');
       return false;
     }
     const codigoActual = formData.codigo || formData.placa;
@@ -410,13 +410,12 @@ export default function ModalRegistroMobiliario({
                       setPaso(item.paso);
                     }
                   }}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#abd037] hover:bg-[#96bc28] text-[#013a52] border-[#abd037] shadow-sm'
-                      : isDone
-                        ? 'bg-lime-500/10 text-[#013a52] dark:text-[#abd037] border-lime-500/30 hover:bg-lime-500/20'
-                        : 'bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:bg-slate-200 dark:hover:bg-slate-800'
-                  }`}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${isActive
+                    ? 'bg-[#abd037] hover:bg-[#96bc28] text-[#013a52] border-[#abd037] shadow-sm'
+                    : isDone
+                      ? 'bg-lime-500/10 text-[#013a52] dark:text-[#abd037] border-lime-500/30 hover:bg-lime-500/20'
+                      : 'bg-slate-100 dark:bg-slate-800/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700/60 hover:bg-slate-200 dark:hover:bg-slate-800'
+                    }`}
                   style={{
                     flex: 1,
                     display: 'flex',
@@ -448,13 +447,12 @@ export default function ModalRegistroMobiliario({
                   }}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] ${
-                      isActive
-                        ? 'bg-[#013a52] text-white font-extrabold'
-                        : isDone
-                          ? 'bg-[#abd037] text-[#013a52] font-bold'
-                          : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold'
-                    }`}
+                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] ${isActive
+                      ? 'bg-[#013a52] text-white font-extrabold'
+                      : isDone
+                        ? 'bg-[#abd037] text-[#013a52] font-bold'
+                        : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold'
+                      }`}
                     style={{
                       width: '18px',
                       height: '18px',
@@ -518,7 +516,7 @@ export default function ModalRegistroMobiliario({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Nombre Del Mueble *
+                      Nombre del mueble *
                     </label>
                     <input
                       required
@@ -556,11 +554,10 @@ export default function ModalRegistroMobiliario({
                         onChange={handleChange}
                         placeholder="Ej: MOB-001"
                         disabled={isEditing}
-                        className={`w-full font-sans tracking-wide rounded-lg px-3 py-1.5 text-sm border focus:outline-none transition-colors ${
-                          isEditing
-                            ? 'opacity-80 cursor-not-allowed text-slate-400'
-                            : 'focus:ring-2 focus:ring-[#abd037]/50 focus:border-[#abd037]'
-                        }`}
+                        className={`w-full font-sans tracking-wide rounded-lg px-3 py-1.5 text-sm border focus:outline-none transition-colors ${isEditing
+                          ? 'opacity-80 cursor-not-allowed text-slate-400'
+                          : 'focus:ring-2 focus:ring-[#abd037]/50 focus:border-[#abd037]'
+                          }`}
                         style={{
                           backgroundColor: 'var(--bg, #0f172a)',
                           color: isEditing ? 'var(--text-dim, #94a3b8)' : 'var(--text, #f8fafc)',
@@ -604,7 +601,7 @@ export default function ModalRegistroMobiliario({
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Cantidad / Unidades *
+                      Cantidad (unidades) *
                     </label>
                     <input
                       required
@@ -628,7 +625,7 @@ export default function ModalRegistroMobiliario({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Condición Física
+                      Condición física
                     </label>
                     <select
                       name="condicion_fisica"
@@ -651,7 +648,7 @@ export default function ModalRegistroMobiliario({
 
                   <div className="space-y-1.5">
                     <ProgramAreaSelect
-                      label="Área Asignada / Programa FMO"
+                      label="Área asignada / programa FMO"
                       value={formData.area_proceso || 'General'}
                       defaultProgram="teachlabs"
                       showPreview={false}
@@ -678,7 +675,7 @@ export default function ModalRegistroMobiliario({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Sede Institucional *
+                      Sede institucional *
                     </label>
                     <select
                       name="sede"
@@ -702,7 +699,7 @@ export default function ModalRegistroMobiliario({
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Espacio / Área Específica
+                      Espacio o área específica
                     </label>
                     <input
                       type="text"
@@ -740,7 +737,7 @@ export default function ModalRegistroMobiliario({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Material de Fabricación
+                      Material de fabricación
                     </label>
                     <select
                       name="material"
@@ -785,7 +782,7 @@ export default function ModalRegistroMobiliario({
                 {/* Fila 2: Dimensiones */}
                 <div style={{ marginBottom: '12px' }}>
                   <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                    Dimensiones (Alto x Ancho x Fondo)
+                    Dimensiones (alto × ancho × fondo)
                   </label>
                   <input
                     type="text"
@@ -822,7 +819,7 @@ export default function ModalRegistroMobiliario({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Responsable / Asignado
+                      Responsable o custodio asignado
                     </label>
                     <input
                       type="text"
@@ -842,7 +839,7 @@ export default function ModalRegistroMobiliario({
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Estado Operativo
+                      Estado operativo
                     </label>
                     <select
                       name="estado_operativo"
@@ -868,7 +865,7 @@ export default function ModalRegistroMobiliario({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Fecha Adquisición / Registro
+                      Fecha de adquisición o registro
                     </label>
                     <input
                       type="date"
@@ -886,7 +883,7 @@ export default function ModalRegistroMobiliario({
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Proveedor / Fabricante / Donante
+                      Proveedor, fabricante o donante
                     </label>
                     <input
                       type="text"
@@ -908,7 +905,7 @@ export default function ModalRegistroMobiliario({
                 {/* Fila 3: Observaciones Físicas o Notas */}
                 <div style={{ marginBottom: '12px' }}>
                   <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                    Observaciones Físicas o Notas
+                    Observaciones físicas o notas
                   </label>
                   <textarea
                     rows={2}

@@ -184,11 +184,10 @@ export const ModalBajaConsumible = ({ material, isOpen, onClose, onConfirmarBaja
               return (
                 <div
                   key={item.paso}
-                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border text-xs font-bold transition-all ${
-                    isActive
-                      ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                      : 'bg-rose-950/20 text-rose-500 border-rose-500/30'
-                  }`}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl border text-xs font-bold transition-all ${isActive
+                    ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                    : 'bg-rose-950/20 text-rose-500 border-rose-500/30'
+                    }`}
                   style={{
                     flex: 1,
                     display: 'flex',
@@ -299,7 +298,7 @@ export const ModalBajaConsumible = ({ material, isOpen, onClose, onConfirmarBaja
 
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                  Nombre Del Insumo / Material *
+                  Nombre del insumo o material *
                 </label>
                 <input
                   readOnly

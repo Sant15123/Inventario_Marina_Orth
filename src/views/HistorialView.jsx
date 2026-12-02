@@ -1035,10 +1035,11 @@ export default function HistorialView({
                     statusClass = 'default';
                   }
 
+                  const qtyHist = Number(m.qty || m.cantidad || 1);
                   const displayUnits =
                     m.unitCodes && m.unitCodes.length > 0 && !m.unitCodes.includes(m.itemId)
                       ? m.unitCodes.join(', ')
-                      : `${m.qty || m.cantidad || 1} und`;
+                      : `${qtyHist} ${qtyHist === 1 ? 'ud.' : 'uds.'}`;
 
                   const displayMotivo = m.motivo || m.motive || m.detalles;
                   const badgeInfo = getTypeBadge(norm, m);

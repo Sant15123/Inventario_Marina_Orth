@@ -674,7 +674,7 @@ export default function UsuariosView({
                 <thead>
                   <tr>
                     <th style={{ width: isAdmin ? '12%' : '14%', padding: '10px 8px', textAlign: 'center' }}>DOCUMENTO</th>
-                    <th style={{ width: isAdmin ? '24%' : '27%', padding: '10px 10px', textAlign: 'left' }}>USUARIO & CARGO</th>
+                    <th style={{ width: isAdmin ? '24%' : '27%', padding: '10px 10px', textAlign: 'left' }}>USUARIO Y CARGO</th>
                     <th style={{ width: isAdmin ? '13%' : '15%', padding: '10px 8px', textAlign: 'left' }}>TELÉFONO</th>
                     <th style={{ width: isAdmin ? '20%' : '23%', padding: '10px 8px', textAlign: 'left' }}>CORREO ELECTRÓNICO</th>
                     <th style={{ width: isAdmin ? '11%' : '11%', padding: '10px 6px', textAlign: 'center' }}>SEDE</th>

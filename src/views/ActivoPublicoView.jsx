@@ -179,12 +179,12 @@ export default function ActivoPublicoView({ items = [], movements = [] }) {
           {!isEquipo && (
             <>
               <div className="info-item">
-                <span className="info-label">Existencias Disponibles</span>
-                <span className="info-val mono-num">{foundItem.quantity} {foundItem.unit || 'und'}</span>
+                <span className="info-label">Existencias disponibles</span>
+                <span className="info-val mono-num">{foundItem.quantity} {foundItem.unit && foundItem.unit !== 'und' ? foundItem.unit : (Number(foundItem.quantity) === 1 ? 'ud.' : 'uds.')}</span>
               </div>
               <div className="info-item">
-                <span className="info-label">Stock Mínimo</span>
-                <span className="info-val mono-num">{foundItem.minStock} {foundItem.unit || 'und'}</span>
+                <span className="info-label">Stock mínimo</span>
+                <span className="info-val mono-num">{foundItem.minStock} {foundItem.unit && foundItem.unit !== 'und' ? foundItem.unit : (Number(foundItem.minStock) === 1 ? 'ud.' : 'uds.')}</span>
               </div>
             </>
           )}
@@ -228,7 +228,7 @@ export default function ActivoPublicoView({ items = [], movements = [] }) {
         </div>
 
         <footer className="public-footer">
-          Fundación Marina Orth · Robótica, Nuevas Tecnologías & STEAM · Medellín - Antioquia
+          Fundación Marina Orth · Robótica, Nuevas Tecnologías y STEAM · Medellín - Antioquia
         </footer>
       </div>
     </div>

@@ -981,7 +981,7 @@ export default function MiPanelUsuarioView({
                 <thead>
                   <tr>
                     <th style={{ width: '11%', padding: '10px 8px', textAlign: 'center' }}>PLACA</th>
-                    <th style={{ width: '27%', padding: '10px 10px', textAlign: 'left' }}>EQUIPO & MODELO</th>
+                    <th style={{ width: '27%', padding: '10px 10px', textAlign: 'left' }}>EQUIPO Y MODELO</th>
                     <th style={{ width: '13%', padding: '10px 8px', textAlign: 'center' }}>SEDE</th>
                     <th style={{ width: '13%', padding: '10px 8px', textAlign: 'center' }}>F. ENTREGA</th>
                     <th style={{ width: '14%', padding: '10px 8px', textAlign: 'center' }}>F. DEVOLUCIÓN</th>

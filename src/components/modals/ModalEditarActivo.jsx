@@ -495,7 +495,7 @@ export default function ModalEditarActivo({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Nombre Del Equipo Tecnológico *
+                      Nombre del equipo tecnológico *
                     </label>
                     <input
                       type="text"
@@ -568,7 +568,7 @@ export default function ModalEditarActivo({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Categoría / Tipo *
+                      Categoría o tipo *
                     </label>
                     <select
                       name="categoria"
@@ -655,7 +655,7 @@ export default function ModalEditarActivo({
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)' }}>
-                      Área Asignada / Programa FMO <span style={{ color: '#e11d48' }}>*</span>
+                      Área asignada / programa FMO <span style={{ color: '#e11d48' }}>*</span>
                     </label>
                     <ProgramAreaBadge
                       area={typeof formData.area_asignada === 'string' ? formData.area_asignada : (formData.area || 'Nuevas Tecnologías')}
@@ -797,7 +797,7 @@ export default function ModalEditarActivo({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Ubicación Física
+                      Ubicación física
                     </label>
                     <input
                       type="text"
@@ -825,7 +825,7 @@ export default function ModalEditarActivo({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Estado Operativo *
+                      Estado operativo *
                     </label>
                     <select
                       name="estado"
@@ -852,7 +852,7 @@ export default function ModalEditarActivo({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Responsable / Custodio Asignado
+                      Responsable o custodio asignado
                     </label>
                     <input
                       type="text"
@@ -891,7 +891,7 @@ export default function ModalEditarActivo({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Fecha De Adquisición
+                      Fecha de adquisición
                     </label>
                     <input
                       type="date"
@@ -914,7 +914,7 @@ export default function ModalEditarActivo({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Valor / Costo Estimado (COP)
+                      Valor o costo estimado (COP)
                     </label>
                     <input
                       type="text"
@@ -940,7 +940,7 @@ export default function ModalEditarActivo({
                 {/* FILA 2: Observaciones / Especificaciones Técnicas */}
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                    Especificaciones Técnicas / Observaciones
+                    Especificaciones técnicas y observaciones
                   </label>
                   <textarea
                     name="observaciones"

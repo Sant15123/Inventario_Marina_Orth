@@ -282,7 +282,7 @@ export default function DetalleActivoPublico({ items = [], movements = [] }) {
 
               {(itemData.observaciones || itemData.descripcion) && (
                 <div className="info-item full">
-                  <span className="info-label">Observaciones Físicas</span>
+                  <span className="info-label">Observaciones físicas</span>
                   <p className="info-val" style={{ margin: '4px 0 0', lineHeight: 1.45, whiteSpace: 'pre-line' }}>
                     {itemData.observaciones || itemData.descripcion}
                   </p>
@@ -293,7 +293,7 @@ export default function DetalleActivoPublico({ items = [], movements = [] }) {
             <AccionesPublicas />
 
             <footer className="public-footer">
-              Fundación Marina Orth · Dotación, Sillería & Mobiliario Escolar · Medellín - Antioquia
+              Fundación Marina Orth · Dotación, Sillería y Mobiliario Escolar · Medellín - Antioquia
             </footer>
           </div>
         </div>
@@ -457,7 +457,7 @@ export default function DetalleActivoPublico({ items = [], movements = [] }) {
             <AccionesPublicas />
 
             <footer className="public-footer">
-              Fundación Marina Orth · Material Pedagógico, Robótica & Insumos STEAM · Medellín - Antioquia
+              Fundación Marina Orth · Material Pedagógico, Robótica e Insumos STEAM · Medellín - Antioquia
             </footer>
           </div>
         </div>
@@ -634,7 +634,7 @@ export default function DetalleActivoPublico({ items = [], movements = [] }) {
           <AccionesPublicas />
 
           <footer className="public-footer">
-            Fundación Marina Orth · Robótica, Nuevas Tecnologías & STEAM · Medellín - Antioquia
+            Fundación Marina Orth · Robótica, Nuevas Tecnologías y STEAM · Medellín - Antioquia
           </footer>
         </div>
       </div>

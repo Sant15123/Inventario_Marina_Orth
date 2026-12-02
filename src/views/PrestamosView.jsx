@@ -1390,7 +1390,7 @@ export default function PrestamosView({
                                 className="badge-placa"
                                 title="Ver ficha técnica del equipo"
                               >
-                                {m.placa || `${m.qty || 1} und`}
+                                {m.placa || `${m.qty || 1} ${Number(m.qty || 1) === 1 ? 'ud.' : 'uds.'}`}
                               </button>
                             )}
                           </div>
@@ -1836,7 +1836,7 @@ export default function PrestamosView({
                                     whiteSpace: 'nowrap',
                                   }}
                                 >
-                                  [{it.cantidad} und]
+                                  [{it.cantidad} {Number(it.cantidad) === 1 ? 'ud.' : 'uds.'}]
                                 </span>
                                 <strong style={{ fontWeight: 600 }}>{it.nombre || it.material}</strong>
                                 {it.material_id && (
@@ -1862,7 +1862,7 @@ export default function PrestamosView({
                               gap: '4px',
                             }}
                           >
-                            📦 {totalItems} {totalItems === 1 ? 'material' : 'materiales'} ({totalUnidades} und en total)
+                            📦 {totalItems} {totalItems === 1 ? 'material' : 'materiales'} ({totalUnidades} {Number(totalUnidades) === 1 ? 'ud.' : 'uds.'} en total)
                           </span>
                         </td>
                         <td className="py-2.5" style={{ paddingLeft: '12px', paddingRight: '12px' }}>
@@ -2488,7 +2488,7 @@ export default function PrestamosView({
                   className="btn btn-primary"
                   disabled={!selectedEquipoId || selectedUnits.length === 0}
                 >
-                  Confirmar Préstamo ({selectedUnits.length} und)
+                  Confirmar préstamo ({selectedUnits.length} {selectedUnits.length === 1 ? 'ud.' : 'uds.'})
                 </button>
               </div>
             </form>
@@ -2690,7 +2690,7 @@ export default function PrestamosView({
                           const estaAgotado = disponibleReal <= 0;
                           return (
                             <option key={c.id} value={c.id} disabled={estaAgotado}>
-                              {c.id} - {c.name || c.material} (Disp: {disponibleReal} {c.unit || 'und'}){estaAgotado ? ' [Agotado]' : ''}
+                              {c.id} - {c.name || c.material} (Disp.: {disponibleReal} {c.unit && c.unit !== 'und' ? c.unit : (disponibleReal === 1 ? 'ud.' : 'uds.')}){estaAgotado ? ' [Agotado]' : ''}
                             </option>
                           );
                         })}
@@ -2740,7 +2740,7 @@ export default function PrestamosView({
 
                   {consumibleSeleccionado && (
                     <small style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)', margin: 0 }}>
-                      Stock total en bodega: <strong style={{ color: 'var(--text, #f8fafc)' }}>{maxAvailableConsumible} {consumibleSeleccionado.unit || 'und'}</strong>
+                      Stock total en bodega: <strong style={{ color: 'var(--text, #f8fafc)' }}>{maxAvailableConsumible} {consumibleSeleccionado.unit && consumibleSeleccionado.unit !== 'und' ? consumibleSeleccionado.unit : (maxAvailableConsumible === 1 ? 'ud.' : 'uds.')}</strong>
                       {cantidadYaEnCanasta > 0 && ` (Ya en canasta: ${cantidadYaEnCanasta})`}
                       {' • '}Disponible para agregar: <strong style={{ color: maxAgregable > 0 ? '#84CC16' : '#ef4444' }}>{maxAgregable}</strong>
                     </small>
@@ -2935,7 +2935,7 @@ export default function PrestamosView({
                       </span>
                     ))
                   ) : (
-                    <span className="mono-num">{detailLoan.qty || 1} und</span>
+                    <span className="mono-num">{detailLoan.qty || 1} {Number(detailLoan.qty || 1) === 1 ? 'ud.' : 'uds.'}</span>
                   )}
                 </div>
               </div>
@@ -3181,7 +3181,7 @@ export default function PrestamosView({
                           <strong style={{ color: '#0f172a' }}>{item.nombre || item.material}</strong>
                         </td>
                         <td style={{ padding: '8px 10px', textAlign: 'center', fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '12px' }}>
-                          {item.cantidad || item.cantidadEntrega} und
+                          {item.cantidad || item.cantidadEntrega} {Number(item.cantidad || item.cantidadEntrega) === 1 ? 'ud.' : 'uds.'}
                         </td>
                         <td style={{ padding: '8px 10px', textAlign: 'center', color: '#475569' }}>
                           Consumido
@@ -3195,7 +3195,7 @@ export default function PrestamosView({
                         TOTAL UNIDADES ENTREGADAS:
                       </td>
                       <td style={{ padding: '8px 10px', textAlign: 'center', fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: '13px' }}>
-                        {remisionParaImprimir.total_unidades} und
+                        {remisionParaImprimir.total_unidades} {Number(remisionParaImprimir.total_unidades) === 1 ? 'ud.' : 'uds.'}
                       </td>
                       <td></td>
                     </tr>

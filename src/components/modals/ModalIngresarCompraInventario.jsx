@@ -1113,7 +1113,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Nombre del Equipo *</label>
+                      <label style={labelStyle}>Nombre del equipo *</label>
                       <input
                         type="text"
                         required
@@ -1153,7 +1153,7 @@ export default function ModalIngresarCompraInventario({
                       <input type="text" value={formData.serial || ''} onChange={(e) => handleField('serial', e.target.value)} placeholder="Opcional" style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Estado Inicial *</label>
+                      <label style={labelStyle}>Estado inicial *</label>
                       <select value={formData.estado || 'Disponible'} onChange={(e) => handleField('estado', e.target.value)} style={inputStyle}>
                         <option value="Disponible">Disponible</option>
                         <option value="En campo / Prestado">En campo / Prestado</option>
@@ -1161,7 +1161,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Sede Oficial *</label>
+                      <label style={labelStyle}>Sede oficial *</label>
                       <select value={formData.sede || 'Medellín'} onChange={(e) => handleField('sede', e.target.value)} style={inputStyle}>
                         {sedesOpciones.map((s) => (
                           <option key={s} value={s}>{s}</option>
@@ -1169,7 +1169,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Ubicación / Estante</label>
+                      <label style={labelStyle}>Ubicación o estante</label>
                       <input type="text" value={formData.ubicacion_estante || ''} onChange={(e) => handleField('ubicacion_estante', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
@@ -1182,11 +1182,11 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Fecha de Compra / Adquisición</label>
+                      <label style={labelStyle}>Fecha de compra o adquisición</label>
                       <input type="date" value={formData.fecha_adquisicion || ''} onChange={(e) => handleField('fecha_adquisicion', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Valor Facturado (COP)</label>
+                      <label style={labelStyle}>Valor facturado (COP)</label>
                       <input type="number" min="0" value={formData.valor_estimado ?? ''} onChange={(e) => handleField('valor_estimado', e.target.value)} style={inputStyle} />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '22px' }}>
@@ -1224,7 +1224,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Nombre del Equipo de Electrónica *</label>
+                      <label style={labelStyle}>Nombre del equipo de electrónica *</label>
                       <input
                         type="text"
                         required
@@ -1265,7 +1265,7 @@ export default function ModalIngresarCompraInventario({
                       <input type="text" value={formData.serial || ''} onChange={(e) => handleField('serial', e.target.value)} placeholder="Serial del fabricante" style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Condición Física</label>
+                      <label style={labelStyle}>Condición física</label>
                       <select value={formData.condicion || 'Excelente / Nuevo'} onChange={(e) => handleField('condicion', e.target.value)} style={inputStyle}>
                         <option value="Excelente / Nuevo">Excelente / Nuevo</option>
                         <option value="Bueno">Bueno</option>
@@ -1273,7 +1273,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Estado Inicial *</label>
+                      <label style={labelStyle}>Estado inicial *</label>
                       <select value={formData.estado || 'Disponible'} onChange={(e) => handleField('estado', e.target.value)} style={inputStyle}>
                         <option value="Disponible">Disponible</option>
                         <option value="En Préstamo">En Préstamo</option>
@@ -1281,7 +1281,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Sede Oficial *</label>
+                      <label style={labelStyle}>Sede oficial *</label>
                       <select value={formData.sede || 'Medellín'} onChange={(e) => handleField('sede', e.target.value)} style={inputStyle}>
                         {sedesOpciones.map((s) => (
                           <option key={s} value={s}>{s}</option>
@@ -1289,7 +1289,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Ubicación / Laboratorio / Gaveta</label>
+                      <label style={labelStyle}>Ubicación, laboratorio o gaveta</label>
                       <input type="text" value={formData.ubicacion || ''} onChange={(e) => handleField('ubicacion', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
@@ -1302,11 +1302,11 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Fecha de Adquisición</label>
+                      <label style={labelStyle}>Fecha de adquisición</label>
                       <input type="date" value={formData.fecha_adquisicion || ''} onChange={(e) => handleField('fecha_adquisicion', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Valor Estimado / Facturado (COP)</label>
+                      <label style={labelStyle}>Valor estimado o facturado (COP)</label>
                       <input type="number" min="0" value={formData.valor_estimado ?? ''} onChange={(e) => handleField('valor_estimado', e.target.value)} style={inputStyle} />
                     </div>
                   </div>
@@ -1335,7 +1335,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Nombre del Material / Insumo *</label>
+                      <label style={labelStyle}>Nombre del material o insumo *</label>
                       <input
                         type="text"
                         required
@@ -1357,7 +1357,7 @@ export default function ModalIngresarCompraInventario({
                       )}
                     </div>
                     <div>
-                      <label style={labelStyle}>Cantidad Inicial *</label>
+                      <label style={labelStyle}>Cantidad inicial *</label>
                       <input
                         type="number"
                         min="1"
@@ -1368,7 +1368,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Stock Mínimo de Alerta *</label>
+                      <label style={labelStyle}>Stock mínimo de alerta *</label>
                       <input
                         type="number"
                         min="0"
@@ -1379,7 +1379,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Sede Oficial *</label>
+                      <label style={labelStyle}>Sede oficial *</label>
                       <select value={formData.sede || 'Medellín'} onChange={(e) => handleField('sede', e.target.value)} style={inputStyle}>
                         {sedesOpciones.map((s) => (
                           <option key={s} value={s}>{s}</option>
@@ -1387,7 +1387,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Estante / Caja / Gaveta</label>
+                      <label style={labelStyle}>Estante, caja o gaveta</label>
                       <input type="text" value={formData.ubicacion_estante || ''} onChange={(e) => handleField('ubicacion_estante', e.target.value)} placeholder="Ej. Caja Rimax 12" style={inputStyle} />
                     </div>
                     <div>
@@ -1403,11 +1403,11 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Valor Compra (COP)</label>
+                      <label style={labelStyle}>Valor de compra (COP)</label>
                       <input type="number" min="0" value={formData.valor_compra ?? ''} onChange={(e) => handleField('valor_compra', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Fecha de Compra</label>
+                      <label style={labelStyle}>Fecha de compra</label>
                       <input type="date" value={formData.fecha_compra || ''} onChange={(e) => handleField('fecha_compra', e.target.value)} style={inputStyle} />
                     </div>
                   </div>
@@ -1434,7 +1434,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Nombre del Mueble / Enser *</label>
+                      <label style={labelStyle}>Nombre del mueble o enser *</label>
                       <input type="text" required value={formData.nombre || ''} onChange={(e) => handleField('nombre', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
@@ -1457,7 +1457,7 @@ export default function ModalIngresarCompraInventario({
                       />
                     </div>
                     <div>
-                      <label style={labelStyle}>Material de Fabricación</label>
+                      <label style={labelStyle}>Material de fabricación</label>
                       <select value={formData.material_fabricacion || 'Madera / MDF'} onChange={(e) => handleField('material_fabricacion', e.target.value)} style={inputStyle}>
                         {MATERIALES_MOBILIARIO.map((m) => (
                           <option key={m} value={m}>{m}</option>
@@ -1473,7 +1473,7 @@ export default function ModalIngresarCompraInventario({
                       <input type="text" value={formData.dimensiones || ''} onChange={(e) => handleField('dimensiones', e.target.value)} placeholder="Ej. 120x60x75 cm" style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Sede Oficial *</label>
+                      <label style={labelStyle}>Sede oficial *</label>
                       <select value={formData.sede || 'Medellín'} onChange={(e) => handleField('sede', e.target.value)} style={inputStyle}>
                         {sedesOpciones.map((s) => (
                           <option key={s} value={s}>{s}</option>
@@ -1481,7 +1481,7 @@ export default function ModalIngresarCompraInventario({
                       </select>
                     </div>
                     <div>
-                      <label style={labelStyle}>Espacio / Ubicación Específica</label>
+                      <label style={labelStyle}>Espacio o ubicación específica</label>
                       <input type="text" value={formData.ubicacion || ''} onChange={(e) => handleField('ubicacion', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
@@ -1489,7 +1489,7 @@ export default function ModalIngresarCompraInventario({
                       <input type="text" value={formData.proveedor || ''} onChange={(e) => handleField('proveedor', e.target.value)} style={inputStyle} />
                     </div>
                     <div>
-                      <label style={labelStyle}>Fecha de Adquisición</label>
+                      <label style={labelStyle}>Fecha de adquisición</label>
                       <input type="date" value={formData.fecha_adquisicion || ''} onChange={(e) => handleField('fecha_adquisicion', e.target.value)} style={inputStyle} />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '22px' }}>

@@ -409,13 +409,12 @@ export default function ModalRegistroElectronica({
                   key={item.paso}
                   type="button"
                   onClick={() => handlePasoClick(item.paso)}
-                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[#abd037] text-[#013a52] font-bold border-[#abd037] shadow-sm'
-                      : isDone
+                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${isActive
+                    ? 'bg-[#abd037] text-[#013a52] font-bold border-[#abd037] shadow-sm'
+                    : isDone
                       ? 'bg-lime-500/10 text-[#013a52] dark:text-[#abd037] border-lime-500/30'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                  }`}
+                    }`}
                   style={{
                     flex: 1,
                     display: 'flex',
@@ -431,18 +430,18 @@ export default function ModalRegistroElectronica({
                     backgroundColor: isActive
                       ? '#abd037'
                       : isDone
-                      ? 'rgba(171, 208, 55, 0.15)'
-                      : 'var(--surface-3, #f1f5f9)',
+                        ? 'rgba(171, 208, 55, 0.15)'
+                        : 'var(--surface-3, #f1f5f9)',
                     color: isActive
                       ? '#013a52'
                       : isDone
-                      ? 'var(--text-h, #013a52)'
-                      : 'var(--text-dim, #475569)',
+                        ? 'var(--text-h, #013a52)'
+                        : 'var(--text-dim, #475569)',
                     border: isActive
                       ? '1.5px solid #abd037'
                       : isDone
-                      ? '1.5px solid rgba(171, 208, 55, 0.45)'
-                      : '1.5px solid var(--line, #cbd5e1)',
+                        ? '1.5px solid rgba(171, 208, 55, 0.45)'
+                        : '1.5px solid var(--line, #cbd5e1)',
                     boxShadow: isActive ? '0 2px 10px rgba(171, 208, 55, 0.35)' : 'none',
                   }}
                 >
@@ -459,13 +458,13 @@ export default function ModalRegistroElectronica({
                       backgroundColor: isActive
                         ? '#013a52'
                         : isDone
-                        ? '#abd037'
-                        : 'rgba(100, 116, 139, 0.2)',
+                          ? '#abd037'
+                          : 'rgba(100, 116, 139, 0.2)',
                       color: isActive
                         ? '#ffffff'
                         : isDone
-                        ? '#013a52'
-                        : 'currentColor',
+                          ? '#013a52'
+                          : 'currentColor',
                     }}
                   >
                     {isDone ? '✓' : item.numero}
@@ -503,7 +502,7 @@ export default function ModalRegistroElectronica({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Nombre del Equipo de Electrónica *
+                      Nombre del equipo de electrónica *
                     </label>
                     <input
                       type="text"
@@ -585,7 +584,7 @@ export default function ModalRegistroElectronica({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Subcategoría / Tipo *
+                      Subcategoría o tipo *
                     </label>
                     <select
                       name="subcategoria"
@@ -672,7 +671,7 @@ export default function ModalRegistroElectronica({
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)' }}>
-                      Área Asignada / Programa FMO <span style={{ color: '#e11d48' }}>*</span>
+                      Área asignada / programa FMO <span style={{ color: '#e11d48' }}>*</span>
                     </label>
                     <ProgramAreaBadge
                       area={typeof formData.area_asignada === 'string' ? formData.area_asignada : 'Robótica'}
@@ -813,7 +812,7 @@ export default function ModalRegistroElectronica({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Ubicación Física
+                      Ubicación física
                     </label>
                     <input
                       type="text"
@@ -841,7 +840,7 @@ export default function ModalRegistroElectronica({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Estado Operativo *
+                      Estado operativo *
                     </label>
                     <select
                       name="estado"
@@ -868,7 +867,7 @@ export default function ModalRegistroElectronica({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Responsable / Custodio Asignado
+                      Responsable o custodio asignado
                     </label>
                     <input
                       type="text"
@@ -907,7 +906,7 @@ export default function ModalRegistroElectronica({
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Fecha De Adquisición
+                      Fecha de adquisición
                     </label>
                     <input
                       type="date"
@@ -930,7 +929,7 @@ export default function ModalRegistroElectronica({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Valor / Costo Estimado (COP)
+                      Valor o costo estimado (COP)
                     </label>
                     <input
                       type="text"
@@ -956,7 +955,7 @@ export default function ModalRegistroElectronica({
                 {/* FILA 2: Observaciones / Especificaciones Técnicas */}
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                    Especificaciones Técnicas / Observaciones
+                    Especificaciones técnicas y observaciones
                   </label>
                   <textarea
                     name="observaciones"

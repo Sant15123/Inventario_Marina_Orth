@@ -472,7 +472,7 @@ export default function GestionComprasView({
             ingresado_inventario: Boolean(it.ingresado_inventario || sc.ingresado_inventario),
           }));
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     if (itemsList.length === 0) {
@@ -1068,7 +1068,7 @@ export default function GestionComprasView({
     if (typeof onRefreshInventory === 'function') {
       try {
         await onRefreshInventory();
-      } catch (_) {}
+      } catch (_) { }
     }
   };
 
@@ -1388,7 +1388,7 @@ export default function GestionComprasView({
               {conteos.pendientes}
             </div>
             <div className="card-title" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-h, #013a52)' }}>
-              Solicitud & Evaluación
+              Solicitud y Evaluación
             </div>
           </div>
           <div className="card-subtitle" style={{ fontSize: '12px', color: 'var(--text-dim, #6d6e71)', marginTop: '4px' }}>
@@ -1470,7 +1470,7 @@ export default function GestionComprasView({
               {conteos.aprobadas}
             </div>
             <div className="card-title" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-h, #013a52)' }}>
-              Aprobación & Adquisición
+              Aprobación y Adquisición
             </div>
           </div>
           <div className="card-subtitle" style={{ fontSize: '12px', color: 'var(--text-dim, #6d6e71)', marginTop: '4px' }}>
@@ -1552,7 +1552,7 @@ export default function GestionComprasView({
               {conteos.compradas}
             </div>
             <div className="card-title" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-h, #013a52)' }}>
-              Compra & Recepción
+              Compra y Recepción
             </div>
           </div>
           <div className="card-subtitle" style={{ fontSize: '12px', color: 'var(--text-dim, #6d6e71)', marginTop: '4px' }}>
@@ -2006,7 +2006,7 @@ export default function GestionComprasView({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  SOLICITANTE & SEDE
+                  SOLICITANTE Y SEDE
                 </th>
                 <th
                   className="px-4 py-3"
@@ -2057,7 +2057,7 @@ export default function GestionComprasView({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  ESTADO & COMPRA
+                  ESTADO Y COMPRA
                 </th>
                 <th
                   className="px-4 py-3"
@@ -2767,7 +2767,7 @@ export default function GestionComprasView({
                     }}
                   >
                     <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#7B2CBF' }}></span>
-                    <span>1. Requerimiento Institucional & Justificación</span>
+                    <span>1. Requerimiento Institucional y Justificación</span>
                   </div>
 
                   {/* Ficha de Solicitante y Sede */}
@@ -2965,7 +2965,7 @@ export default function GestionComprasView({
                     }}
                   >
                     <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#2cacd0' }}></span>
-                    <span>2. Cruce con Bodega & Dictamen Técnico</span>
+                    <span>2. Cruce con Bodega y Dictamen Técnico</span>
                   </div>
 
                   {/* Alerta de Existencias en Bodega */}
@@ -3613,7 +3613,7 @@ export default function GestionComprasView({
                   {/* Fecha de Compra */}
                   <div>
                     <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: 'var(--text-h, #013a52)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                      Fecha de Compra *:
+                      Fecha de compra *:
                     </label>
                     <input
                       type="date"

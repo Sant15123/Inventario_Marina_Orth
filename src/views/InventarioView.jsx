@@ -1,6 +1,6 @@
 import FmoCobrandingBadge from '../components/common/FmoCobrandingBadge';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../components/common/ProgramAreaBadge';
-import { PROGRAM_ASSETS } from '../components/ProgramBadge';
+import ProgramBadge, { PROGRAM_ASSETS } from '../components/ProgramBadge';
 import { getProgramTheme } from '../utils/programThemes';
 import {
   FmoProgramBadge,
@@ -515,10 +515,10 @@ export default function InventarioView({
             type="button"
             onClick={() => setModalImpresionMasivaOpen(true)}
             className="bg-[#abd037] hover:bg-[#96b82d] text-[#013a52] font-bold px-4 py-2 rounded-lg shadow-sm transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.02] text-xs sm:text-sm"
-            title="Abrir vista previa e impresión de etiquetas QR (12 stickers por hoja)"
+            title="Abrir vista previa e impresión de etiquetas QR (12 etiquetas por hoja)"
           >
             <span>🖨️</span>
-            <span>Imprimir QRs Seleccionados</span>
+            <span>Imprimir códigos QR seleccionados</span>
             <span className="bg-[#013a52] text-[#abd037] px-2 py-0.5 rounded-full text-xs font-bold">
               {selectedQRs.length}
             </span>
@@ -1643,7 +1643,7 @@ export default function InventarioView({
     }
 
     if (!nombre) {
-      showError('Validación', 'El Nombre del equipo es obligatorio.');
+      showError('Validación', 'El nombre del equipo es obligatorio.');
       setPasoActualEquipo(1);
       return;
     }
@@ -1955,7 +1955,7 @@ export default function InventarioView({
       return;
     }
     if (!nombre) {
-      showError('Validación', 'El Nombre del equipo es obligatorio.');
+      showError('Validación', 'El nombre del equipo es obligatorio.');
       setPasoActualEditarEquipo(1);
       return;
     }
@@ -3285,7 +3285,7 @@ export default function InventarioView({
             >
               <Printer size={14} style={{ strokeWidth: 2.2 }} />
             </span>
-            <span>Imprimir QRs</span>
+            <span>Imprimir códigos QR</span>
             {selectedQRs.length > 0 && (
               <span
                 style={{
@@ -3466,10 +3466,10 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '1050px', borderCollapse: 'collapse' }}>
+              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '42px', padding: '10px 4px', textAlign: 'center' }}>
+                    <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={areAllVisibleEquiposSelected}
@@ -3480,12 +3480,12 @@ export default function InventarioView({
                       />
                     </th>
                     <th style={{ width: '11%', padding: '10px 8px' }}>PLACA / CÓDIGO</th>
-                    <th style={{ width: '20%', padding: '10px 8px' }}>EQUIPO & MODELO</th>
-                    <th style={{ width: '12%', padding: '10px 8px' }}>SERIAL</th>
+                    <th style={{ width: '24%', padding: '10px 8px' }}>EQUIPO Y MODELO</th>
+                    <th style={{ width: '11%', padding: '10px 8px' }}>SERIAL</th>
                     <th style={{ width: '16%', padding: '10px 8px' }}>SEDE / UBICACIÓN</th>
                     <th style={{ width: '13%', padding: '10px 8px' }}>RESPONSABLE ACTUAL</th>
-                    <th style={{ width: '11%', textAlign: 'center', padding: '10px 8px' }}>ESTADO</th>
-                    <th style={{ width: '14%', textAlign: 'center', padding: '10px 6px' }}>ACCIONES</th>
+                    <th style={{ width: '10%', textAlign: 'center', padding: '10px 6px' }}>ESTADO</th>
+                    <th style={{ width: '140px', minWidth: '140px', textAlign: 'center', padding: '10px 4px' }}>ACCIONES</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3659,13 +3659,13 @@ export default function InventarioView({
                         </td>
 
                         {/* 7. ACCIONES: 📷 QR, 👁️ Ver, ✏️ Editar, 🗑️ Eliminar */}
-                        <td className="py-2.5" style={{ textAlign: 'center', paddingLeft: '6px', paddingRight: '6px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        <td className="py-2.5" style={{ width: '140px', minWidth: '140px', textAlign: 'center', paddingLeft: '4px', paddingRight: '4px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div
                             style={{
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: '6px',
+                              gap: '4px',
                               padding: '0 2px',
                             }}
                           >
@@ -3673,7 +3673,7 @@ export default function InventarioView({
                             <button
                               type="button"
                               className="btn-icon-crud shrink-0"
-                              title="Ver e Imprimir Código QR del Equipo"
+                              title="Ver e imprimir código QR del equipo"
                               onClick={() => setQrModalItem({
                                 code: u.code,
                                 placa: u.placa || u.code,
@@ -3920,7 +3920,7 @@ export default function InventarioView({
         <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div className="section-header" style={{ marginBottom: '6px', paddingBottom: '2px' }}>
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.25rem', color: '#013a52' }}>
-              <span>Control de Equipos de Electrónica & Instrumentación</span>
+              <span>Control de Equipos de Electrónica e Instrumentación</span>
               <span className="pill default" style={{ fontSize: '11px', padding: '2px 8px', fontWeight: 700, backgroundColor: 'rgba(1, 58, 82, 0.08)', color: '#013a52', border: '1px solid rgba(1, 58, 82, 0.15)' }}>
                 {rawElectronica.length} equipos en catálogo
               </span>
@@ -3997,10 +3997,10 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)', backgroundColor: 'var(--surface, #ffffff)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '1150px', borderCollapse: 'collapse' }}>
+              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid #abd037' }}>
-                    <th style={{ width: '42px', minWidth: '42px', padding: '10px 4px', textAlign: 'center' }}>
+                    <th style={{ width: '38px', minWidth: '38px', padding: '10px 4px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={areAllVisibleElectronicaSelected}
@@ -4010,28 +4010,25 @@ export default function InventarioView({
                         title="Seleccionar o deseleccionar todos los equipos visibles"
                       />
                     </th>
-                    <th style={{ width: '11%', minWidth: '105px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '12%', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       PLACA / CÓDIGO
                     </th>
-                    <th style={{ width: '20%', minWidth: '195px', padding: '10px 10px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
-                      EQUIPO & MODELO
+                    <th style={{ width: '28%', padding: '10px 10px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                      EQUIPO Y MODELO
                     </th>
-                    <th style={{ width: '8%', minWidth: '80px', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '9%', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       CANTIDAD
                     </th>
-                    <th style={{ width: '13%', minWidth: '125px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '14%', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       SUBCATEGORÍA
                     </th>
-                    <th style={{ width: '12%', minWidth: '115px', padding: '10px 8px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
-                      PROGRAMA FMO
-                    </th>
-                    <th style={{ width: '13%', minWidth: '135px', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '15%', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       SEDE / UBICACIÓN
                     </th>
-                    <th style={{ width: '10%', minWidth: '95px', padding: '10px 8px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '10%', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       ESTADO
                     </th>
-                    <th style={{ width: '13%', minWidth: '125px', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
+                    <th style={{ width: '140px', minWidth: '140px', padding: '10px 4px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       ACCIONES
                     </th>
                   </tr>
@@ -4091,9 +4088,9 @@ export default function InventarioView({
                           </button>
                         </td>
 
-                        {/* Equipo & Modelo */}
+                        {/* Equipo y Modelo + Programa FMO */}
                         <td style={{ padding: '8px 10px', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
                             <strong
                               className="item-title truncate block"
                               title={nombre}
@@ -4126,13 +4123,16 @@ export default function InventarioView({
                               {[e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipo institucional'}
                               {e.serial ? ` · S/N: ${e.serial}` : ''}
                             </span>
+                            <div className="mt-1.5" style={{ marginTop: '6px' }}>
+                              <ProgramBadge program={e.area_asignada || 'Robótica'} variant="line" size={14} />
+                            </div>
                           </div>
                         </td>
 
                         {/* Cantidad */}
                         <td style={{ padding: '8px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            {cant} <span className="text-xs text-slate-500 font-normal">und</span>
+                            {cant} <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
                           </div>
                         </td>
 
@@ -4159,13 +4159,6 @@ export default function InventarioView({
                             >
                               {subcat}
                             </span>
-                          </div>
-                        </td>
-
-                        {/* Programa FMO */}
-                        <td style={{ textAlign: 'center', padding: '8px 8px', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                            <ProgramAreaBadge area={e.area_asignada || 'Robótica'} size="sm" />
                           </div>
                         </td>
 
@@ -4236,13 +4229,13 @@ export default function InventarioView({
                         </td>
 
                         {/* Acciones */}
-                        <td style={{ textAlign: 'center', padding: '8px 6px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        <td style={{ width: '140px', minWidth: '140px', textAlign: 'center', padding: '8px 4px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div
                             style={{
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: '6px',
+                              gap: '4px',
                               padding: '0 2px',
                             }}
                           >
@@ -4250,7 +4243,7 @@ export default function InventarioView({
                             <button
                               type="button"
                               className="btn-icon-crud shrink-0"
-                              title="Ver e Imprimir Código QR"
+                              title="Ver e imprimir código QR"
                               onClick={() => setQrModalItem(normalizeItemForQR(e, 'electronica'))}
                               style={{
                                 width: '28px',
@@ -4544,10 +4537,10 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%', minWidth: '1000px', borderCollapse: 'collapse' }}>
+              <table className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '42px', padding: '10px 4px', textAlign: 'center' }}>
+                    <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={areAllVisibleConsumiblesSelected}
@@ -4561,8 +4554,8 @@ export default function InventarioView({
                     <th className="w-[15%] text-center px-2" style={{ width: '15%', padding: '10px 8px', textAlign: 'center' }}>CATEGORÍA</th>
                     <th className="w-[11%] text-center px-2" style={{ width: '11%', padding: '10px 8px', textAlign: 'center' }}>DISPONIBLE</th>
                     <th className="w-[18%] text-left px-3" style={{ width: '18%', padding: '10px 12px', textAlign: 'left' }}>UBICACIÓN FÍSICA</th>
-                    <th className="w-[12%] text-center px-2" style={{ width: '12%', padding: '10px 8px', textAlign: 'center' }}>ESTADO DE STOCK</th>
-                    <th className="w-[14%] text-center px-2" style={{ width: '14%', padding: '10px 8px', textAlign: 'center' }}>ACCIONES</th>
+                    <th className="w-[13%] text-center px-2" style={{ width: '13%', padding: '10px 8px', textAlign: 'center' }}>ESTADO DE STOCK</th>
+                    <th className="text-center px-1" style={{ width: '140px', minWidth: '140px', padding: '10px 4px', textAlign: 'center' }}>ACCIONES</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -4632,7 +4625,7 @@ export default function InventarioView({
                         {/* 3. DISPONIBLE: Indicador numérico con unidad según diseño institucional */}
                         <td className="py-2.5" style={{ textAlign: 'center', paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            {disp} <span className="text-xs text-slate-500 font-normal">{it.unit || 'und'}</span>
+                            {disp} <span className="text-xs text-slate-500 font-normal">{it.unit && it.unit !== 'und' ? it.unit : (disp === 1 ? 'ud.' : 'uds.')}</span>
                           </div>
                         </td>
 
@@ -4933,7 +4926,7 @@ export default function InventarioView({
         <section style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div className="section-header" style={{ marginBottom: '4px', paddingBottom: '2px' }}>
             <h2>
-              <span>Control de Papelería & Guías STEAM</span>
+              <span>Control de Papelería y Guías STEAM</span>
               {filterStockPapeleria === 'minimo' ? (
                 <span
                   className="pill low"
@@ -5027,10 +5020,10 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '980px', borderCollapse: 'collapse' }}>
+              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '42px', padding: '10px 4px', textAlign: 'center' }}>
+                    <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={areAllVisiblePapeleriaSelected}
@@ -5040,12 +5033,12 @@ export default function InventarioView({
                         title="Seleccionar o deseleccionar todos los insumos visibles"
                       />
                     </th>
-                    <th style={{ width: '11%', padding: '10px 12px', textAlign: 'left' }}>CÓDIGO / PLACA</th>
-                    <th style={{ width: '24%', padding: '10px 12px', textAlign: 'left' }}>MATERIAL / NOMBRE</th>
+                    <th style={{ width: '12%', padding: '10px 10px', textAlign: 'left' }}>CÓDIGO / PLACA</th>
+                    <th style={{ width: '25%', padding: '10px 10px', textAlign: 'left' }}>MATERIAL / NOMBRE</th>
                     <th style={{ width: '10%', padding: '10px 6px', textAlign: 'center' }}>CANTIDAD</th>
-                    <th style={{ width: '17%', padding: '10px 8px', textAlign: 'center' }}>CONDICIÓN</th>
-                    <th style={{ width: '19%', padding: '10px 14px', textAlign: 'left' }}>UBICACIÓN</th>
-                    <th style={{ width: '16%', padding: '10px 12px', textAlign: 'center' }}>ACCIONES</th>
+                    <th style={{ width: '16%', padding: '10px 8px', textAlign: 'center' }}>CONDICIÓN</th>
+                    <th style={{ width: '20%', padding: '10px 12px', textAlign: 'left' }}>UBICACIÓN</th>
+                    <th style={{ width: '140px', minWidth: '140px', padding: '10px 4px', textAlign: 'center' }}>ACCIONES</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -5133,7 +5126,7 @@ export default function InventarioView({
                         <td className="py-2.5" style={{ textAlign: 'center', verticalAlign: 'middle' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
                             <div className="font-semibold text-slate-800 dark:text-slate-100">
-                              {disp} <span className="text-xs text-slate-500 font-normal">und</span>
+                              {disp} <span className="text-xs text-slate-500 font-normal">{disp === 1 ? 'ud.' : 'uds.'}</span>
                             </div>
                             {isZero ? (
                               <span className="pill vencido" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
@@ -5436,7 +5429,7 @@ export default function InventarioView({
         <section style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div className="section-header" style={{ marginBottom: '4px', paddingBottom: '2px' }}>
             <h2>
-              <span>Control de Mobiliario & Muebles Modulares</span>
+              <span>Control de Mobiliario y Muebles Modulares</span>
               <span className="pill default" style={{ fontSize: '11px', padding: '2px 8px' }}>
                 {rawMobiliario.length} muebles en catálogo
               </span>
@@ -5485,10 +5478,10 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '980px', borderCollapse: 'collapse' }}>
+              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: '42px', padding: '10px 4px', textAlign: 'center' }}>
+                    <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
                       <input
                         type="checkbox"
                         checked={areAllVisibleMobiliarioSelected}
@@ -5498,12 +5491,12 @@ export default function InventarioView({
                         title="Seleccionar o deseleccionar todos los muebles visibles"
                       />
                     </th>
-                    <th style={{ width: '15%', padding: '10px 14px', textAlign: 'left' }}>PLACA / CÓDIGO</th>
-                    <th style={{ width: '26%', padding: '10px 12px', textAlign: 'left' }}>MOBILIARIO & DESCRIPCIÓN</th>
-                    <th style={{ width: '11%', padding: '10px 8px', textAlign: 'center' }}>CANTIDAD</th>
-                    <th style={{ width: '17%', padding: '10px 12px', textAlign: 'left' }}>SEDE / ESPACIO ASIGNADO</th>
-                    <th style={{ width: '12%', padding: '10px 8px', textAlign: 'center' }}>ESTADO</th>
-                    <th style={{ width: '16%', padding: '10px 16px', textAlign: 'right' }}>ACCIONES</th>
+                    <th style={{ width: '14%', padding: '10px 12px', textAlign: 'left' }}>PLACA / CÓDIGO</th>
+                    <th style={{ width: '28%', padding: '10px 10px', textAlign: 'left' }}>MOBILIARIO Y DESCRIPCIÓN</th>
+                    <th style={{ width: '10%', padding: '10px 6px', textAlign: 'center' }}>CANTIDAD</th>
+                    <th style={{ width: '19%', padding: '10px 10px', textAlign: 'left' }}>SEDE / ESPACIO ASIGNADO</th>
+                    <th style={{ width: '12%', padding: '10px 6px', textAlign: 'center' }}>ESTADO</th>
+                    <th style={{ width: '140px', minWidth: '140px', padding: '10px 4px', textAlign: 'center' }}>ACCIONES</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -5554,7 +5547,7 @@ export default function InventarioView({
                         {/* 3. Cantidad con unidad según diseño institucional */}
                         <td className="py-2.5" style={{ textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            {cant} <span className="text-xs text-slate-500 font-normal">{m.unit || 'und'}</span>
+                            {cant} <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
                           </div>
                         </td>
 
@@ -5581,13 +5574,13 @@ export default function InventarioView({
                         </td>
 
                         {/* 6. Acciones: Idénticas a Equipos Tecnológicos y Consumibles */}
-                        <td className="py-2.5" style={{ textAlign: 'center', paddingLeft: '4px', paddingRight: '4px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        <td className="py-2.5" style={{ width: '140px', minWidth: '140px', textAlign: 'center', paddingLeft: '4px', paddingRight: '4px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              gap: '6px',
+                              gap: '4px',
                             }}
                           >
                             {/* 📷 QR */}
@@ -6138,7 +6131,7 @@ export default function InventarioView({
               title="Abrir vista previa de impresión en cuadrícula 2x2"
             >
               <span>🖨️</span>
-              <span>Imprimir QRs</span>
+              <span>Imprimir códigos QR</span>
             </button>
             <button
               type="button"
@@ -6714,7 +6707,7 @@ export default function InventarioView({
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                       <div>
                         <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                          Nombre Del Elemento / Material *
+                          Nombre del elemento o material *
                         </label>
                         <input
                           required
@@ -7607,7 +7600,7 @@ export default function InventarioView({
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px', marginBottom: '12px' }}>
                       <div>
                         <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                          Nombre Del Elemento / Material *
+                          Nombre del elemento o material *
                         </label>
                         <input
                           required
@@ -7629,7 +7622,7 @@ export default function InventarioView({
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold">
-                            Código Del Ítem *
+                            Código del ítem *
                           </label>
                           <span className={`text-[10px] font-medium ${themeModalNuevo.codeBadgeClass}`} style={{ color: themeModalNuevo.codeBadgeColor }}>
                             {isPapeleriaNuevo ? 'Formato PapeXXXX' : 'Formato RobXXXX'}
