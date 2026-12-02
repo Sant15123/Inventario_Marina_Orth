@@ -796,7 +796,9 @@ export default function ResumenView({
           <h2>
             <span>Préstamos que requieren seguimiento</span>
             {activeLoans.length > 0 && (
-              <span className="pill prestado">{activeLoans.length} en curso</span>
+              <span className="pill prestado ml-3" style={{ marginLeft: '12px' }}>
+                {activeLoans.length} en curso
+              </span>
             )}
           </h2>
           <span className="section-subtitle">
