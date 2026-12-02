@@ -748,7 +748,7 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
               </>
             ) : (
               <>
-                <span>Iniciar Sesión Institucional</span>
+                <span>Iniciar Sesión</span>
                 <ArrowRight className="w-4 h-4" style={{ width: '16px', height: '16px' }} />
               </>
             )}
