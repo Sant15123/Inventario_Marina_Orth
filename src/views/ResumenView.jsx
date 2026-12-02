@@ -1,6 +1,6 @@
 import ProgramBadge, { OFFICIAL_PROGRAMS_LIST } from '../components/ProgramBadge';
 import VisorthHeroBanner from '../components/common/VisorthHeroBanner';
-import { Package, AlertTriangle, RefreshCw, Clock, ShoppingCart, ClipboardCheck } from 'lucide-react';
+import { Package, AlertTriangle, RefreshCw, Clock, ShoppingCart, ClipboardCheck, MapPin } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { fmtDate, available, isOverdue, getDaysDiff, today } from '../services/mockData';
 import inventoryApi from '../services/inventoryApi';
@@ -98,12 +98,12 @@ export default function ResumenView({
         const activosArr = Array.isArray(activosRes) ? activosRes : [];
         const consumiblesArr = Array.isArray(consumiblesRes)
           ? consumiblesRes.filter((c) => {
-              if (!c) return false;
-              const cat = String(c.categoria || c.category || '').trim();
-              const sub = String(c.subtipo || '').toLowerCase();
-              const idStr = String(c.id || '').toLowerCase();
-              return cat !== 'Papelería' && cat !== 'Mobiliario' && sub !== 'papeleria' && !idStr.startsWith('pape');
-            })
+            if (!c) return false;
+            const cat = String(c.categoria || c.category || '').trim();
+            const sub = String(c.subtipo || '').toLowerCase();
+            const idStr = String(c.id || '').toLowerCase();
+            return cat !== 'Papelería' && cat !== 'Mobiliario' && sub !== 'papeleria' && !idStr.startsWith('pape');
+          })
           : [];
         const electronicaArr = Array.isArray(electronicaRes) ? electronicaRes : [];
         const mobiliarioArr = Array.isArray(mobiliarioRes) ? mobiliarioRes : [];
@@ -423,89 +423,89 @@ export default function ResumenView({
 
   const metricCards = isCoordinador
     ? [
-        {
-          key: 'eval',
-          label: 'Solicitudes por Evaluar',
-          value: comprasCount.pendientes,
-          badge: 'Etapa 1',
-          icon: <Clock size={22} />,
-          iconBg: '#7B2CBF',
-          iconColor: '#FFFFFF',
-          onClick: () => onNavigate && onNavigate('compras', { tab: 'pendientes' }),
-        },
-        {
-          key: 'apro',
-          label: 'Aprobadas para Compra',
-          value: comprasCount.aprobadas,
-          badge: 'Etapa 2',
-          icon: <ClipboardCheck size={22} />,
-          iconBg: '#013A53',
-          iconColor: '#FFFFFF',
-          onClick: () => onNavigate && onNavigate('compras', { tab: 'aprobadas' }),
-        },
-        {
-          key: 'mes',
-          label: 'Compradas en el Mes',
-          value: comprasCount.compradasMes,
-          badge: 'Etapa 3',
-          icon: <ShoppingCart size={22} />,
-          iconBg: '#ABD037',
-          iconColor: '#013A53',
-          onClick: () => onNavigate && onNavigate('compras', { tab: 'compradas' }),
-        },
-        {
-          key: 'stock',
-          label: 'Alertas de Stock Mínimo',
-          value: stockCriticoCount,
-          badge: stockCriticoCount > 0 ? `${stockCriticoCount} críticos` : 'Óptimo',
-          icon: <AlertTriangle size={22} />,
-          iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
-          iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
-          onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
-        },
-      ]
+      {
+        key: 'eval',
+        label: 'Solicitudes por Evaluar',
+        value: comprasCount.pendientes,
+        badge: 'Etapa 1',
+        icon: <Clock size={22} />,
+        iconBg: '#7B2CBF',
+        iconColor: '#FFFFFF',
+        onClick: () => onNavigate && onNavigate('compras', { tab: 'pendientes' }),
+      },
+      {
+        key: 'apro',
+        label: 'Aprobadas para Compra',
+        value: comprasCount.aprobadas,
+        badge: 'Etapa 2',
+        icon: <ClipboardCheck size={22} />,
+        iconBg: '#013A53',
+        iconColor: '#FFFFFF',
+        onClick: () => onNavigate && onNavigate('compras', { tab: 'aprobadas' }),
+      },
+      {
+        key: 'mes',
+        label: 'Compradas en el Mes',
+        value: comprasCount.compradasMes,
+        badge: 'Etapa 3',
+        icon: <ShoppingCart size={22} />,
+        iconBg: '#ABD037',
+        iconColor: '#013A53',
+        onClick: () => onNavigate && onNavigate('compras', { tab: 'compradas' }),
+      },
+      {
+        key: 'stock',
+        label: 'Alertas de Stock Mínimo',
+        value: stockCriticoCount,
+        badge: stockCriticoCount > 0 ? `${stockCriticoCount} críticos` : 'Óptimo',
+        icon: <AlertTriangle size={22} />,
+        iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
+        iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
+        onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
+      },
+    ]
     : [
-        {
-          key: 'total',
-          label: 'Materiales y Equipos Registrados',
-          value: totalItemsCount,
-          badge: `${totalEquiposCount} equipos · ${totalConsumiblesCount} insumos`,
-          icon: <Package size={22} />,
-          iconBg: '#7B2CBF',
-          iconColor: '#FFFFFF',
-          onClick: () => onNavigate && onNavigate('inventario', { tab: 'equipos', stockFilter: 'todos' }),
-        },
-        {
-          key: 'stock',
-          label: 'Alertas de Stock Mínimo',
-          value: stockCriticoCount,
-          badge: stockCriticoCount > 0 ? `${stockCriticoCount} por reabastecer` : 'Stock óptimo',
-          icon: <AlertTriangle size={22} />,
-          iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
-          iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
-          onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
-        },
-        {
-          key: 'activos',
-          label: 'Préstamos Activos en Campo',
-          value: prestamosActivosCount,
-          badge: 'En campo',
-          icon: <RefreshCw size={22} />,
-          iconBg: '#013A53',
-          iconColor: '#FFFFFF',
-          onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Activo' }),
-        },
-        {
-          key: 'vencidos',
-          label: 'Préstamos Vencidos',
-          value: prestamosVencidosCount,
-          badge: prestamosVencidosCount > 0 ? 'Acción requerida' : 'Al día',
-          icon: <Clock size={22} />,
-          iconBg: '#ABD037',
-          iconColor: '#013A53',
-          onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Vencido' }),
-        },
-      ];
+      {
+        key: 'total',
+        label: 'Materiales y Equipos Registrados',
+        value: totalItemsCount,
+        badge: `${totalEquiposCount} equipos · ${totalConsumiblesCount} insumos`,
+        icon: <Package size={22} />,
+        iconBg: '#7B2CBF',
+        iconColor: '#FFFFFF',
+        onClick: () => onNavigate && onNavigate('inventario', { tab: 'equipos', stockFilter: 'todos' }),
+      },
+      {
+        key: 'stock',
+        label: 'Alertas de Stock Mínimo',
+        value: stockCriticoCount,
+        badge: stockCriticoCount > 0 ? `${stockCriticoCount} por reabastecer` : 'Stock óptimo',
+        icon: <AlertTriangle size={22} />,
+        iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
+        iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
+        onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
+      },
+      {
+        key: 'activos',
+        label: 'Préstamos Activos en Campo',
+        value: prestamosActivosCount,
+        badge: 'En campo',
+        icon: <RefreshCw size={22} />,
+        iconBg: '#013A53',
+        iconColor: '#FFFFFF',
+        onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Activo' }),
+      },
+      {
+        key: 'vencidos',
+        label: 'Préstamos Vencidos',
+        value: prestamosVencidosCount,
+        badge: prestamosVencidosCount > 0 ? 'Acción requerida' : 'Al día',
+        icon: <Clock size={22} />,
+        iconBg: '#ABD037',
+        iconColor: '#013A53',
+        onClick: () => onNavigate && onNavigate('prestamos', { section: 'prestamos', estado: 'Vencido' }),
+      },
+    ];
 
   return (
     <div className="resumen-container">
@@ -579,8 +579,8 @@ export default function ResumenView({
               prog.key === 'ROB'
                 ? 'consumibles'
                 : prog.key === 'TL'
-                ? 'papeleria'
-                : 'equipos';
+                  ? 'papeleria'
+                  : 'equipos';
             return (
               <div
                 key={prog.key}
@@ -728,7 +728,7 @@ export default function ResumenView({
                       <td className="py-3.5 px-4 align-middle">
                         <div className="flex flex-col items-start gap-1">
                           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-                            <FmoStarIcon indicator="sede" size={12} color="#6d6e71" />
+                            <MapPin size={12} style={{ color: '#6D6E71', flexShrink: 0 }} />
                             <span>{it.location || '—'}</span>
                           </span>
                           {it.sede && (

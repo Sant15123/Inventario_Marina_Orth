@@ -1123,15 +1123,23 @@ export const inventoryApi = {
 
   deleteEquipoElectronica: async (placa, motivo = 'Baja de equipo') => {
     try {
-      const { supabase } = await import('./supabase');
-      if (supabase && placa) {
-        await supabase
-          .from('equipos_electronica')
-          .update({ estado: 'Baja', observaciones: motivo, updated_at: new Date().toISOString() })
-          .eq('placa', placa);
+      await request(`/equipos-electronica/${encodeURIComponent(String(placa || '').trim())}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ motivo }),
+      });
+    } catch (apiErr) {
+      console.warn('Aviso API delete equipos_electronica, intentando Supabase:', apiErr.message);
+      try {
+        const { supabase } = await import('./supabase');
+        if (supabase && placa) {
+          await supabase
+            .from('equipos_electronica')
+            .update({ estado: 'Baja', observaciones: motivo, updated_at: new Date().toISOString() })
+            .eq('placa', placa);
+        }
+      } catch (err) {
+        console.warn('Aviso delete equipos_electronica:', err.message);
       }
-    } catch (err) {
-      console.warn('Aviso delete equipos_electronica:', err.message);
     }
 
     // Registrar en auditoría / movimientos
