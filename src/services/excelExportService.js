@@ -1,39 +1,127 @@
 import ExcelJS from 'exceljs';
-import { saveAs } from 'file-saver';
+import fileSaver from 'file-saver';
+
+const saveAs = fileSaver?.saveAs || fileSaver;
 import { inventoryApi } from './inventoryApi';
 import { supabase } from './supabase';
 import catalogoPapeleriaFMO from '../data/catalogoPapeleriaFMO.json';
+import brandTokens from '../assets/SIGA_FMO_Brand_Assets_PNG/brandTokens.json';
+import LogoBlancoUrl from '../assets/SIGA_FMO_Brand_Assets_PNG/Logo_version_BLANCO.png';
 
 /**
- * Paleta Institucional Verde Lima Fundación Marina Orth
- * Formato ARGB estricto: 8 caracteres hexadecimales sin '#'
+ * Convierte un HEX (#RRGGBB) a ARGB de 8 caracteres para ExcelJS.
+ */
+const hexToArgb = (hex, fallback = 'FF7B2CBF') => {
+  if (!hex) return fallback;
+  const clean = String(hex).trim().replace(/^#/, '').toUpperCase();
+  return clean.length === 6 ? `FF${clean}` : fallback;
+};
+
+/**
+ * Paleta Oficial Fundación Marina Orth / Visorth (src/assets/SIGA_FMO_Brand_Assets_PNG/brandTokens.json)
+ * Formato ARGB estricto: 8 caracteres hexadecimales sin '#'.
  */
 const COLORS = {
-  // Banner Principal
-  limePrimary: 'FF84CC16',      // Verde Lima corporativo (#84CC16)
-  limeMedium: 'FF65A30D',       // Verde Lima medio (#65A30D)
-  limeLight: 'FFBEF264',        // Verde Lima claro (#BEF264)
-  
-  // Cabeceras y Fondos Oscuros Institucionales
-  headerGreenDark: 'FF14532D',  // Verde bosque oscuro institucional (#14532D)
-  headerBorderLime: 'FF84CC16', // Borde inferior Verde Lima (#84CC16)
-  titleDark: 'FF0B132B',        // Texto oscuro contrastante (#0B132B)
-  white: 'FFFFFFFF',            // Blanco (#FFFFFF)
-  
-  // Zebra Striping
-  zebraEven: 'FFFFFFFF',        // Blanco (#FFFFFF)
-  zebraOdd: 'FFF7FEE7',         // Verde lima muy sutil (#F7FEE7 / lima 50)
-  
-  // Bordes y Textos
-  borderLight: 'FFE2E8F0',      // Slate-200
-  borderDark: 'FF166534',       // Verde 800
-  textPrimary: 'FF0F172A',      // Slate-900
-  
-  // Badges de Estados según requerimiento institucional
-  dispBg: 'FFD9F99D', dispText: 'FF365314',     // Disponible / Devuelto / Normal: Verde lima claro
-  campoBg: 'FFFEF08A', campoText: 'FF854D0E',   // En campo / Prestado: Amarillo cálido
-  bajaBg: 'FFFEE2E2', bajaText: 'FF991B1B',     // De baja / Vencido / Crítico: Rojo suave
-  alertaBg: 'FFFEF3C7', alertaText: 'FF92400E', // Mantenimiento / Regular: Ámbar
+  // Primarios Visorth / FMO
+  purplePrimary: hexToArgb(brandTokens.primary.purple, 'FF7B2CBF'),     // #7B2CBF
+  purpleDark: hexToArgb(brandTokens.primary.purple_dark, 'FF5A189A'),   // #5A189A
+  purpleLight: hexToArgb(brandTokens.primary.purple_light, 'FF9D4EDD'), // #9D4EDD
+  lime: hexToArgb(brandTokens.primary.lime, 'FFABD037'),                // #ABD037
+  navy: hexToArgb(brandTokens.primary.navy, 'FF013A53'),                // #013A53
+  gray: hexToArgb(brandTokens.primary.gray, 'FF6D6E71'),                // #6D6E71
+  white: 'FFFFFFFF',
+
+  // Superficies y cebreado ejecutivo
+  zebraEven: 'FFFFFFFF',
+  zebraOdd: 'FFF7F2FC',    // Lavanda muy suave (#F7F2FC)
+  borderLight: hexToArgb(brandTokens.surfaces.light_border, 'FFE5E7EB'), // #E5E7EB
+  textPrimary: hexToArgb(brandTokens.primary.navy, 'FF013A53'),          // #013A53
+
+  // Semáforo y estados
+  criticoBg: hexToArgb(brandTokens.programs.INGLES.soft_bg, 'FFFDECE9'), // #FDECE9
+  criticoText: hexToArgb(brandTokens.programs.INGLES.hex, 'FFEF4625'),   // #EF4625
+  alertaBg: hexToArgb(brandTokens.programs.HSPV.soft_bg, 'FFFEF6E2'),    // #FEF6E2
+  alertaText: 'FFB45309',                                                // #B45309
+  operativoBg: hexToArgb(brandTokens.programs.BE.soft_bg, 'FFF4F9E6'),   // #F4F9E6
+  operativoText: 'FF3F6212',                                             // #3F6212
+};
+
+/**
+ * Temas por programa oficial para pestañas (tabColor) y hojas de detalle.
+ */
+const SHEET_THEMES = {
+  resumen: {
+    tab: COLORS.purplePrimary, // #7B2CBF
+    banner: COLORS.purplePrimary,
+    sub: COLORS.purpleDark,    // #5A189A
+    header: COLORS.purplePrimary,
+    total: COLORS.navy,        // #013A53
+    text: COLORS.white,
+  },
+  activos: {
+    tab: hexToArgb(brandTokens.programs.NT.hex, 'FF00ABCC'), // #00ABCC (Nuevas Tecnologías)
+    banner: hexToArgb(brandTokens.programs.NT.hex, 'FF00ABCC'),
+    sub: 'FF007E99',
+    header: hexToArgb(brandTokens.programs.NT.hex, 'FF00ABCC'),
+    total: 'FF007E99',
+    text: COLORS.white,
+  },
+  electronica: {
+    tab: hexToArgb(brandTokens.programs.ROB.hex, 'FF103B56'), // #103B56 (Robótica)
+    banner: hexToArgb(brandTokens.programs.ROB.hex, 'FF103B56'),
+    sub: 'FF092436',
+    header: hexToArgb(brandTokens.programs.ROB.hex, 'FF103B56'),
+    total: 'FF092436',
+    text: COLORS.white,
+  },
+  consumibles: {
+    tab: hexToArgb(brandTokens.programs.ROB.hex, 'FF103B56'), // #103B56 (Robótica)
+    banner: hexToArgb(brandTokens.programs.ROB.hex, 'FF103B56'),
+    sub: 'FF092436',
+    header: hexToArgb(brandTokens.programs.ROB.hex, 'FF103B56'),
+    total: 'FF092436',
+    text: COLORS.white,
+  },
+  mobiliario: {
+    tab: COLORS.purplePrimary, // #7B2CBF (General / Institucional)
+    banner: COLORS.purplePrimary,
+    sub: COLORS.purpleDark,
+    header: COLORS.purplePrimary,
+    total: COLORS.purpleDark,
+    text: COLORS.white,
+  },
+  papeleria: {
+    tab: hexToArgb(brandTokens.programs.TL.hex, 'FF73479C'), // #73479C (TeachLabs)
+    banner: hexToArgb(brandTokens.programs.TL.hex, 'FF73479C'),
+    sub: 'FF512D73',
+    header: hexToArgb(brandTokens.programs.TL.hex, 'FF73479C'),
+    total: 'FF512D73',
+    text: COLORS.white,
+  },
+  prestamos: {
+    tab: COLORS.purpleDark, // #5A189A
+    banner: COLORS.purplePrimary,
+    sub: COLORS.purpleDark,
+    header: COLORS.purpleDark,
+    total: COLORS.navy,
+    text: COLORS.white,
+  },
+  compras: {
+    tab: COLORS.purplePrimary, // #7B2CBF
+    banner: COLORS.purplePrimary,
+    sub: COLORS.purpleDark,
+    header: COLORS.purplePrimary,
+    total: COLORS.purpleDark,
+    text: COLORS.white,
+  },
+  historial: {
+    tab: COLORS.navy, // #013A53
+    banner: COLORS.navy,
+    sub: COLORS.purpleDark,
+    header: COLORS.purplePrimary,
+    total: COLORS.navy,
+    text: COLORS.white,
+  },
 };
 
 /**
@@ -46,7 +134,6 @@ const sanitizarCelda = (valor, fallback = '') => {
     return Number.isFinite(valor) ? valor : 0;
   }
   if (typeof valor === 'boolean') return valor;
-  // Convertir a string, remover caracteres de control ASCII (excepto saltos válidos) y recortar
   const str = String(valor)
     .replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '')
     .trim();
@@ -54,55 +141,193 @@ const sanitizarCelda = (valor, fallback = '') => {
 };
 
 /**
- * Aplica estilos limpios y estrictos a las cabeceras de columnas (Fila 5)
+ * Convierte valores numéricos de stock/cantidad respetando el cero real (0 !== 1).
  */
-function styleHeaderCell(cell) {
-  cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.white } };
-  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-  cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+const parseCantidadSegura = (valor, fallback = 1) => {
+  if (valor === undefined || valor === null || valor === '') return fallback;
+  const num = Number(valor);
+  return Number.isFinite(num) ? Math.max(0, num) : fallback;
+};
+
+/**
+ * Carga opcional de Logo_version_BLANCO.png en ArrayBuffer para insertarlo en el banner con ExcelJS.
+ */
+async function cargarLogoBlancoBuffer() {
+  try {
+    if (typeof fetch !== 'function' || !LogoBlancoUrl) return null;
+    const resp = await fetch(LogoBlancoUrl);
+    if (!resp.ok) return null;
+    return await resp.arrayBuffer();
+  } catch {
+    return null;
+  }
+}
+
+const THIN_LIGHT_BORDER = {
+  top: { style: 'thin', color: { argb: COLORS.borderLight } },
+  bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
+  left: { style: 'thin', color: { argb: COLORS.borderLight } },
+  right: { style: 'thin', color: { argb: COLORS.borderLight } },
+};
+
+/**
+ * Aplica colores de semáforo institucional a celdas de estado o alerta.
+ */
+function applyBadgeStyle(cell, rawValue) {
+  const est = String(rawValue || '').toLowerCase().trim();
+  if (!est) return false;
+
+  if (
+    est.includes('crítico') ||
+    est.includes('critico') ||
+    est.includes('baja') ||
+    est.includes('vencid') ||
+    est.includes('mora') ||
+    est === 'malo' ||
+    est.includes('rechaz')
+  ) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.criticoBg } };
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.criticoText } };
+    return true;
+  }
+
+  if (
+    est.includes('alerta') ||
+    est.includes('reabastec') ||
+    est.includes('campo') ||
+    est === 'prestado' ||
+    est === 'activo' ||
+    est.includes('manten') ||
+    est.includes('repar') ||
+    est.includes('regular') ||
+    est.includes('pendiente')
+  ) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.alertaBg } };
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.alertaText } };
+    return true;
+  }
+
+  if (
+    est.includes('operativ') ||
+    est.includes('disponible') ||
+    est.includes('óptim') ||
+    est.includes('optim') ||
+    est === 'normal' ||
+    est.includes('excelente') ||
+    est.includes('nuevo') ||
+    est.includes('bueno') ||
+    est === 'devuelto' ||
+    est === 'completado' ||
+    est.includes('reutilizable') ||
+    est.includes('dotación') ||
+    est.includes('dotacion') ||
+    est.includes('aprobad')
+  ) {
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.operativoBg } };
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.operativoText } };
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Aplica estilos limpios y estrictos a cabeceras de tablas según el tema de la hoja.
+ */
+function styleHeaderCell(cell, headerColorArgb = COLORS.purplePrimary, textColorArgb = COLORS.white, align = 'center') {
+  cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: textColorArgb } };
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: headerColorArgb } };
+  cell.alignment = { horizontal: align, vertical: 'middle', wrapText: true };
   cell.border = {
-    top: { style: 'thin', color: { argb: COLORS.borderDark } },
-    bottom: { style: 'double', color: { argb: COLORS.headerBorderLime } },
-    left: { style: 'thin', color: { argb: COLORS.borderDark } },
-    right: { style: 'thin', color: { argb: COLORS.borderDark } },
+    top: { style: 'thin', color: { argb: headerColorArgb } },
+    bottom: { style: 'medium', color: { argb: COLORS.lime } },
+    left: { style: 'thin', color: { argb: COLORS.borderLight } },
+    right: { style: 'thin', color: { argb: COLORS.borderLight } },
   };
 }
 
 /**
- * Ajusta automáticamente el ancho de columnas en base al contenido
+ * Crea banner superior + franja de subtítulo con borde inferior lima #ABD037 para hojas de detalle.
+ */
+function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme) {
+  ws.mergeCells(`A1:${lastColLetter}1`);
+  const t1 = ws.getCell('A1');
+  t1.value = title;
+  t1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: theme.text } };
+  t1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.banner } };
+  t1.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 34;
+
+  ws.mergeCells(`A2:${lastColLetter}2`);
+  const subRow = ws.getRow(2);
+  subRow.height = 22;
+  const t2 = ws.getCell('A2');
+  t2.value = subtitle;
+  t2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
+  t2.alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let c = 1; c <= totalCols; c++) {
+    const cell = subRow.getCell(c);
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.sub } };
+    cell.border = {
+      bottom: { style: 'medium', color: { argb: COLORS.lime } },
+    };
+  }
+
+  ws.getRow(3).height = 6;
+  ws.getRow(4).height = 6;
+}
+
+/**
+ * Estiliza la fila de totales de una hoja de detalle de forma uniforme.
+ */
+function styleDetailTotalRow(row, totalCols, theme, alignMap = {}) {
+  row.height = 24;
+  for (let c = 1; c <= totalCols; c++) {
+    const cell = row.getCell(c);
+    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: theme.text } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.total } };
+    cell.alignment = { horizontal: alignMap[c] || 'center', vertical: 'middle' };
+    cell.border = {
+      top: { style: 'medium', color: { argb: COLORS.lime } },
+      bottom: { style: 'medium', color: { argb: COLORS.lime } },
+      left: { style: 'thin', color: { argb: theme.total } },
+      right: { style: 'thin', color: { argb: theme.total } },
+    };
+  }
+}
+
+/**
+ * Ajusta automáticamente el ancho de columnas en base al contenido (con tope legible).
  */
 function autoFitColumns(worksheet, minCol = 1, startRow = 5, margin = 4) {
-  worksheet.columns.forEach((col) => {
+  worksheet.columns.forEach((col, idx) => {
+    if (idx + 1 < minCol) return;
     let maxLength = 0;
     col.eachCell({ includeEmpty: true }, (cell, rowNumber) => {
       if (rowNumber < startRow) return;
       let val = cell.value;
-      if (typeof val === 'object' && val !== null && val.result !== undefined) {
-        val = val.result;
+      if (typeof val === 'object' && val !== null) {
+        if (val.result !== undefined) val = val.result;
+        else if (val.text !== undefined) val = val.text;
       }
       if (val !== null && val !== undefined) {
-        const strVal = String(val);
-        if (strVal.length > maxLength) maxLength = strVal.length;
+        const lines = String(val).split('\n');
+        lines.forEach((line) => {
+          if (line.length > maxLength) maxLength = line.length;
+        });
       }
     });
-    const safeLength = Math.max(maxLength + margin, 12);
-    col.width = safeLength;
+    col.width = Math.min(Math.max(maxLength + margin, 13), 50);
   });
 }
 
 /**
- * Genera y descarga el Libro de Trabajo Maestro Multi-hoja institucional (SIGA FMO)
- * Estructura XML 100% limpia sin errores de recuperación en Excel:
- * - Nombres de hojas sanitizados (< 30 caracteres, sin caracteres prohibidos)
- * - Valores numéricos precalculados (sin fórmulas desalineadas o cadenas no resueltas)
- * - Rangos de celdas combinadas estrictos
- * - Tipado MIME exacto de salida
- * 
+ * Genera y descarga el Libro de Trabajo Maestro Multi-hoja institucional (SIGA-FMO).
  * @param {Object} options - Parámetros opcionales para precarga o filtros
  */
 export async function exportarLibroMaestroExcelFMO(options = {}) {
-  // 1. Consulta paralela de datos de las 5 colecciones oficiales
-  let [activosRaw, electronicaRaw, consumiblesRaw, prestamosRaw, mobiliarioRaw, papeleriaRaw] = await Promise.all([
+  // 1. Consulta paralela de datos de las colecciones oficiales (sin modificar consultas BD)
+  const [activosRaw, electronicaRaw, consumiblesRaw, prestamosRaw, mobiliarioRaw, papeleriaRaw, logoBuffer] = await Promise.all([
     options.activos ? Promise.resolve(options.activos) : inventoryApi.getActivos().catch(() => []),
     options.electronica ? Promise.resolve(options.electronica) : (async () => {
       try {
@@ -133,6 +358,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       } catch (_) {}
       return Array.isArray(catalogoPapeleriaFMO) ? catalogoPapeleriaFMO : [];
     })(),
+    cargarLogoBlancoBuffer(),
   ]);
 
   const activos = Array.isArray(activosRaw) ? activosRaw : (activosRaw?.data || []);
@@ -143,11 +369,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const papeleria = Array.isArray(papeleriaRaw) ? papeleriaRaw : (papeleriaRaw?.data || []);
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Fundación Marina Orth - SIGA';
+  workbook.creator = 'Fundación Marina Orth - SIGA-FMO';
   workbook.created = new Date();
   workbook.modified = new Date();
 
-  // Fecha actual formateada
   const hoy = new Date();
   const dia = String(hoy.getDate()).padStart(2, '0');
   const mes = String(hoy.getMonth() + 1).padStart(2, '0');
@@ -155,7 +380,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const fechaEmisionDDMMAAAA = `${dia}/${mes}/${anio}`;
   const fechaArchivoYYYYMMDD = `${anio}${mes}${dia}`;
 
-  // Cálculos de métricas globales precalculadas
+  // Métricas globales precalculadas
   const totalActivos = activos.length;
   const totalElectronica = electronica.length;
   const totalMobiliario = mobiliario.length;
@@ -171,60 +396,66 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   }, 0);
 
   const totalCantidadElectronica = electronica.reduce((acc, e) => {
-    return acc + Number(e.cantidad ?? 1);
+    return acc + parseCantidadSegura(e.cantidad, 1);
   }, 0);
 
   const totalCantidadConsumibles = consumibles.reduce((acc, c) => {
-    return acc + Number(c.disponible ?? c.quantity ?? 0);
+    return acc + parseCantidadSegura(c.disponible ?? c.quantity, 0);
   }, 0);
 
   const totalMinimoConsumibles = consumibles.reduce((acc, c) => {
-    return acc + Number(c.minimo ?? c.minStock ?? 5);
+    return acc + parseCantidadSegura(c.minimo ?? c.minStock, 5);
   }, 0);
 
   const totalCantidadMobiliario = mobiliario.reduce((acc, m) => {
-    return acc + Number(m.cantidad ?? m.disponible ?? 1);
+    return acc + parseCantidadSegura(m.cantidad ?? m.disponible, 1);
   }, 0);
 
   const totalCantidadPapeleria = papeleria.reduce((acc, p) => {
-    return acc + Number(p.disponible ?? p.quantity ?? 0);
+    return acc + parseCantidadSegura(p.disponible ?? p.quantity, 0);
   }, 0);
 
   const totalMinimoPapeleria = papeleria.reduce((acc, p) => {
-    return acc + Number(p.minimo ?? p.minStock ?? 3);
+    return acc + parseCantidadSegura(p.minimo ?? p.minStock, 3);
   }, 0);
 
   const roboticaAlertas = consumibles.filter((c) => {
-    const disp = Number(c.disponible ?? c.quantity ?? 0);
-    const min = Number(c.minimo ?? c.minStock ?? 5);
+    const disp = parseCantidadSegura(c.disponible ?? c.quantity, 0);
+    const min = parseCantidadSegura(c.minimo ?? c.minStock, 5);
     return disp <= min;
   });
 
   const papeleriaAlertas = papeleria.filter((p) => {
-    const disp = Number(p.disponible ?? p.quantity ?? 0);
-    const min = Number(p.minimo ?? p.minStock ?? 3);
+    const disp = parseCantidadSegura(p.disponible ?? p.quantity, 0);
+    const min = parseCantidadSegura(p.minimo ?? p.minStock, 3);
     return disp <= min;
   });
 
-  // Top 10 de materiales que requieren reabastecimiento urgente (Robótica y Papelería)
   const listaAlertas = [
-    ...roboticaAlertas.map((c) => ({
-      nombre: sanitizarCelda(c.material || c.name, 'Insumo Robótica'),
-      tipo: 'Robótica / STEAM',
-      disponible: Number(c.disponible ?? c.quantity ?? 0),
-      minimo: Number(c.minimo ?? c.minStock ?? 5),
-      diferencia: Number(c.disponible ?? c.quantity ?? 0) - Number(c.minimo ?? c.minStock ?? 5),
-    })),
-    ...papeleriaAlertas.map((p) => ({
-      nombre: sanitizarCelda(p.material || p.name, 'Insumo Papelería'),
-      tipo: 'Papelería / Didáctico',
-      disponible: Number(p.disponible ?? p.quantity ?? 0),
-      minimo: Number(p.minimo ?? p.minStock ?? 3),
-      diferencia: Number(p.disponible ?? p.quantity ?? 0) - Number(p.minimo ?? p.minStock ?? 3),
-    })),
+    ...roboticaAlertas.map((c) => {
+      const disp = parseCantidadSegura(c.disponible ?? c.quantity, 0);
+      const min = parseCantidadSegura(c.minimo ?? c.minStock, 5);
+      return {
+        nombre: sanitizarCelda(c.material || c.name, 'Insumo Robótica'),
+        tipo: 'Robótica / STEAM',
+        disponible: disp,
+        minimo: min,
+        diferencia: disp - min,
+      };
+    }),
+    ...papeleriaAlertas.map((p) => {
+      const disp = parseCantidadSegura(p.disponible ?? p.quantity, 0);
+      const min = parseCantidadSegura(p.minimo ?? p.minStock, 3);
+      return {
+        nombre: sanitizarCelda(p.material || p.name, 'Insumo Papelería'),
+        tipo: 'Papelería / Didáctico',
+        disponible: disp,
+        minimo: min,
+        diferencia: disp - min,
+      };
+    }),
   ].sort((a, b) => a.diferencia - b.diferencia).slice(0, 10);
 
-  // Estados de conservación de Mobiliario
   const estadosMobiliario = { Excelente: 0, Bueno: 0, Regular: 0, Malo: 0 };
   mobiliario.forEach((m) => {
     const est = String(m.estado_conservacion || m.estado || m.condicion || '').toLowerCase();
@@ -239,7 +470,6 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     }
   });
 
-  // Consolidado de bienes por Sede institucional
   const sedesClave = ['Medellín', 'Santuario', 'Villa del Socorro'];
   const sedesMap = {};
   sedesClave.forEach((s) => {
@@ -272,123 +502,145 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   // =========================================================================
   // HOJA 1: "Resumen Ejecutivo"
   // =========================================================================
+  const themeResumen = SHEET_THEMES.resumen;
   const sheetResumen = workbook.addWorksheet('Resumen Ejecutivo', {
-    views: [{ showGridLines: true }],
-    properties: { tabColor: { argb: 'FF84CC16' } },
+    pageSetup: { orientation: 'landscape', paperSize: 9 },
+    views: [{ showGridLines: false }],
+    properties: { tabColor: { argb: themeResumen.tab } },
   });
 
-  sheetResumen.getColumn(1).width = 4;   // Margen
-  sheetResumen.getColumn(2).width = 38;  // Concepto / Nombre
-  sheetResumen.getColumn(3).width = 22;  // Tipo / Detalle
-  sheetResumen.getColumn(4).width = 16;  // Stock / Valor
-  sheetResumen.getColumn(5).width = 16;  // Mínimo / Valor 2
-  sheetResumen.getColumn(6).width = 18;  // Estado / Alerta
+  sheetResumen.getColumn(1).width = 4;   // Margen izquierdo
+  sheetResumen.getColumn(2).width = 42;  // Concepto / Nombre
+  sheetResumen.getColumn(3).width = 24;  // Tipo / Detalle
+  sheetResumen.getColumn(4).width = 18;  // Stock / Sede
+  sheetResumen.getColumn(5).width = 18;  // Mínimo / Equipos
+  sheetResumen.getColumn(6).width = 20;  // Estado / Mobiliario
 
-  // Título Banner (B2:F2)
+  // Banner principal (B2:F2)
   sheetResumen.mergeCells('B2:F2');
   const cellTitulo = sheetResumen.getCell('B2');
-  cellTitulo.value = 'FUNDACIÓN MARINA ORTH - BALANCE CONSOLIDADO DE INVENTARIO';
-  cellTitulo.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FF0B132B' } };
-  cellTitulo.alignment = { horizontal: 'center', vertical: 'middle' };
-  cellTitulo.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF84CC16' } };
-  sheetResumen.getRow(2).height = 30;
+  cellTitulo.value = 'FUNDACIÓN MARINA ORTH — BALANCE CONSOLIDADO DE INVENTARIO';
+  cellTitulo.font = { name: 'Calibri', size: 14.5, bold: true, color: { argb: COLORS.white } };
+  cellTitulo.alignment = {
+    horizontal: logoBuffer ? 'center' : 'center',
+    vertical: 'middle',
+    indent: logoBuffer ? 6 : 0,
+  };
+  cellTitulo.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.purplePrimary } };
+  sheetResumen.getRow(2).height = 36;
 
-  // Subtítulo (B3:F3)
+  if (logoBuffer) {
+    try {
+      const logoImageId = workbook.addImage({
+        buffer: logoBuffer,
+        extension: 'png',
+      });
+      sheetResumen.addImage(logoImageId, {
+        tl: { col: 1.06, row: 1.08 },
+        ext: { width: 96, height: 39 },
+      });
+    } catch (_) {}
+  }
+
+  // Franja de subtítulo (B3:F3) con borde inferior verde lima #ABD037
   sheetResumen.mergeCells('B3:F3');
+  const rowSubResumen = sheetResumen.getRow(3);
+  rowSubResumen.height = 22;
   const cellSub = sheetResumen.getCell('B3');
-  cellSub.value = `Sistema SIGA | Reporte Oficial emitido el ${fechaEmisionDDMMAAAA} | Total Existencias: ${totalActivos + totalMobiliario + totalConsumibles + totalPapeleria} registros`;
-  cellSub.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FFFFFFFF' } };
+  cellSub.value = `SIGA-FMO | Reporte Oficial emitido el ${fechaEmisionDDMMAAAA} | Total Existencias: ${totalActivos + totalElectronica + totalMobiliario + totalConsumibles + totalPapeleria} registros`;
+  cellSub.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
   cellSub.alignment = { horizontal: 'center', vertical: 'middle' };
-  cellSub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF65A30D' } };
-  sheetResumen.getRow(3).height = 20;
+  for (let c = 2; c <= 6; c++) {
+    const cell = rowSubResumen.getCell(c);
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.purpleDark } };
+    cell.border = {
+      bottom: { style: 'medium', color: { argb: COLORS.lime } },
+    };
+  }
 
+  sheetResumen.getRow(4).height = 10;
   let rIdx = 5;
 
   const aplicarEstiloSeccion = (rowNum, titulo) => {
     sheetResumen.mergeCells(`B${rowNum}:F${rowNum}`);
+    const row = sheetResumen.getRow(rowNum);
+    row.height = 25;
     const c = sheetResumen.getCell(`B${rowNum}`);
     c.value = titulo;
-    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14532D' } };
+    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: COLORS.white } };
     c.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
-    sheetResumen.getRow(rowNum).height = 24;
+    for (let col = 2; col <= 6; col++) {
+      row.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.navy } };
+    }
   };
 
   const aplicarFilaSubheader = (rowNum, valores) => {
     const row = sheetResumen.getRow(rowNum);
+    row.height = 26;
     valores.forEach((val, i) => {
       const c = row.getCell(i + 2);
       c.value = val;
-      c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF166534' } };
-      c.alignment = { horizontal: i >= 2 ? 'center' : 'left', vertical: 'middle' };
-      c.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderDark } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderDark } },
-        left: { style: 'thin', color: { argb: COLORS.borderDark } },
-        right: { style: 'thin', color: { argb: COLORS.borderDark } },
-      };
+      styleHeaderCell(c, COLORS.purplePrimary, COLORS.white, i >= 2 ? 'center' : 'left');
     });
-    row.height = 20;
   };
 
-  // -------------------------------------------------------------------------
   // BLOQUE 1: BALANCE GENERAL DE EXISTENCIAS
-  // -------------------------------------------------------------------------
   aplicarEstiloSeccion(rIdx, '1. BALANCE GENERAL DE EXISTENCIAS');
   rIdx++;
   aplicarFilaSubheader(rIdx, ['Categoría de Inventario', 'Tipo de Control', 'Total Registros', 'Disponibilidad', 'Estado Operativo']);
   rIdx++;
 
   const existenciasData = [
-    ['Equipos Tecnológicos (Cómputo / Robótica)', 'Placa ACT-FMO / Serial', totalActivos, `${activos.filter(a => (a.estado||'').toLowerCase() === 'disponible').length} en bodega`, 'Operativo'],
-    ['Equipos de Electrónica & Instrumentación', 'Placa ELE-FMO / Serial', totalElectronica, `${electronica.filter(e => (e.estado||'').toLowerCase() === 'disponible').length} en bodega`, 'Reutilizable'],
+    ['Equipos Tecnológicos (Cómputo / Robótica)', 'Placa ACT-FMO / Serial', totalActivos, `${activos.filter((a) => (a.estado || '').toLowerCase() === 'disponible').length} en bodega`, 'Operativo'],
+    ['Equipos de Electrónica e Instrumentación', 'Placa ELE-FMO / Serial', totalElectronica, `${electronica.filter((e) => (e.estado || '').toLowerCase() === 'disponible').length} en bodega`, 'Reutilizable'],
     ['Consumibles de Robótica STEAM', 'Código Rob-XXXX', totalConsumibles, `${roboticaAlertas.length} en alerta`, roboticaAlertas.length > 0 ? 'Reabastecer' : 'Óptimo'],
     ['Referencias de Papelería e Insumos', 'Código Pape-XXXX', totalPapeleria, `${papeleriaAlertas.length} en alerta`, papeleriaAlertas.length > 0 ? 'Reabastecer' : 'Óptimo'],
-    ['Mobiliario y Enseres de Sedes', 'Placa MOB-XXXX', totalMobiliario, `${mobiliario.filter(m => (m.estado||'').toLowerCase() === 'bueno' || (m.estado_conservacion||'').toLowerCase() === 'bueno').length} operativos`, 'Dotación'],
+    ['Mobiliario y Enseres de Sedes', 'Placa MOB-XXXX', totalMobiliario, `${mobiliario.filter((m) => (m.estado || '').toLowerCase() === 'bueno' || (m.estado_conservacion || '').toLowerCase() === 'bueno').length} operativos`, 'Dotación'],
   ];
 
   existenciasData.forEach((rowVals, idx) => {
     const row = sheetResumen.getRow(rIdx);
-    const bg = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF7FEE7';
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
     rowVals.forEach((val, cIdx) => {
       const c = row.getCell(cIdx + 2);
       c.value = val;
       c.font = { name: 'Calibri', size: 10, bold: cIdx === 0 || cIdx === 2, color: { argb: COLORS.textPrimary } };
       c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       c.alignment = { horizontal: cIdx >= 2 ? 'center' : 'left', vertical: 'middle' };
-      c.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      c.border = THIN_LIGHT_BORDER;
+      if (cIdx === 4) {
+        applyBadgeStyle(c, val);
+      }
     });
-    row.height = 20;
+    row.height = 21;
     rIdx++;
   });
 
   rIdx++;
 
-  // -------------------------------------------------------------------------
   // BLOQUE 2: SEMÁFORO Y ALERTAS DE STOCK MÍNIMO
-  // -------------------------------------------------------------------------
   aplicarEstiloSeccion(rIdx, '2. SEMÁFORO Y ALERTAS DE STOCK MÍNIMO (REABASTECIMIENTO)');
   rIdx++;
-  
+
   const rowSem = sheetResumen.getRow(rIdx);
   sheetResumen.mergeCells(`B${rIdx}:C${rIdx}`);
   rowSem.getCell(2).value = `Insumos de Robótica con Stock Bajo (≤ Mínimo): ${roboticaAlertas.length}`;
-  rowSem.getCell(2).font = { name: 'Calibri', size: 10, bold: true, color: { argb: roboticaAlertas.length > 0 ? 'FF991B1B' : 'FF166534' } };
-  rowSem.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: roboticaAlertas.length > 0 ? 'FFFEE2E2' : 'FFDCFCE7' } };
+  rowSem.getCell(2).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.navy } };
   rowSem.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let col = 2; col <= 3; col++) {
+    rowSem.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.alertaBg } };
+    rowSem.getCell(col).border = THIN_LIGHT_BORDER;
+  }
 
   sheetResumen.mergeCells(`D${rIdx}:F${rIdx}`);
   rowSem.getCell(4).value = `Insumos de Papelería con Stock Bajo (≤ Mínimo): ${papeleriaAlertas.length}`;
-  rowSem.getCell(4).font = { name: 'Calibri', size: 10, bold: true, color: { argb: papeleriaAlertas.length > 0 ? 'FF991B1B' : 'FF166534' } };
-  rowSem.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: papeleriaAlertas.length > 0 ? 'FFFEE2E2' : 'FFDCFCE7' } };
+  rowSem.getCell(4).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.criticoText } };
   rowSem.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
-  rowSem.height = 22;
+  for (let col = 4; col <= 6; col++) {
+    rowSem.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.criticoBg } };
+    rowSem.getCell(col).border = THIN_LIGHT_BORDER;
+  }
+  rowSem.height = 24;
   rIdx++;
 
   aplicarFilaSubheader(rIdx, ['Top 10 Materiales que Requieren Reabastecimiento Urgente', 'Tipo de Insumo', 'Stock Actual', 'Mínimo Requerido', 'Estado Alerta']);
@@ -397,39 +649,39 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   if (listaAlertas.length === 0) {
     const row = sheetResumen.getRow(rIdx);
     sheetResumen.mergeCells(`B${rIdx}:F${rIdx}`);
-    row.getCell(2).value = '✅ Todos los insumos de Robótica y Papelería se encuentran por encima del umbral mínimo de seguridad.';
-    row.getCell(2).font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF166534' } };
-    row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+    row.getCell(2).value = 'Todos los insumos de Robótica y Papelería se encuentran por encima del umbral mínimo de seguridad.';
+    row.getCell(2).font = { name: 'Calibri', size: 10, bold: true, italic: true, color: { argb: COLORS.operativoText } };
     row.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
-    row.height = 20;
+    for (let col = 2; col <= 6; col++) {
+      row.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.operativoBg } };
+      row.getCell(col).border = THIN_LIGHT_BORDER;
+    }
+    row.height = 22;
     rIdx++;
   } else {
     listaAlertas.forEach((item, idx) => {
       const row = sheetResumen.getRow(rIdx);
+      const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
       const rowVals = [item.nombre, item.tipo, item.disponible, item.minimo, 'CRÍTICO'];
       rowVals.forEach((val, cIdx) => {
         const c = row.getCell(cIdx + 2);
         c.value = val;
-        c.font = { name: 'Calibri', size: 10, bold: cIdx === 2 || cIdx === 4, color: cIdx === 4 ? { argb: 'FF991B1B' } : { argb: COLORS.textPrimary } };
-        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cIdx === 4 ? 'FFFEE2E2' : (idx % 2 === 0 ? 'FFFFFFFF' : 'FFF7FEE7') } };
+        c.font = { name: 'Calibri', size: 10, bold: cIdx === 2 || cIdx === 4, color: { argb: COLORS.textPrimary } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
         c.alignment = { horizontal: cIdx >= 2 ? 'center' : 'left', vertical: 'middle' };
-        c.border = {
-          top: { style: 'thin', color: { argb: COLORS.borderLight } },
-          bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-          left: { style: 'thin', color: { argb: COLORS.borderLight } },
-          right: { style: 'thin', color: { argb: COLORS.borderLight } },
-        };
+        c.border = THIN_LIGHT_BORDER;
+        if (cIdx === 4) {
+          applyBadgeStyle(c, val);
+        }
       });
-      row.height = 19;
+      row.height = 20;
       rIdx++;
     });
   }
 
   rIdx++;
 
-  // -------------------------------------------------------------------------
-  // BLOQUE 3: ESTADO FÍSICO Y DISTRIBUCIÓN
-  // -------------------------------------------------------------------------
+  // BLOQUE 3: ESTADO FÍSICO Y DISTRIBUCIÓN POR SEDE
   aplicarEstiloSeccion(rIdx, '3. ESTADO FÍSICO Y DISTRIBUCIÓN POR SEDE');
   rIdx++;
 
@@ -454,75 +706,58 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     const row = sheetResumen.getRow(rIdx);
     const est = estadosArr[i];
     const s = sedesRows[i];
-    const bg = i % 2 === 0 ? 'FFFFFFFF' : 'FFF7FEE7';
+    const bg = i % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
 
-    // Col B y C: Mobiliario
     row.getCell(2).value = est.label;
     row.getCell(2).font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
     row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    row.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+
     row.getCell(3).value = est.val;
     row.getCell(3).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
     row.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-    row.getCell(3).alignment = { horizontal: 'center' };
+    row.getCell(3).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    // Col D, E y F: Sedes
     row.getCell(4).value = s.sede;
     row.getCell(4).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
     row.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    row.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
 
     row.getCell(5).value = `${s.eq} equipos`;
     row.getCell(5).font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
     row.getCell(5).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-    row.getCell(5).alignment = { horizontal: 'center' };
+    row.getCell(5).alignment = { horizontal: 'center', vertical: 'middle' };
 
     row.getCell(6).value = `${s.mob} muebles`;
     row.getCell(6).font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
     row.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-    row.getCell(6).alignment = { horizontal: 'center' };
+    row.getCell(6).alignment = { horizontal: 'center', vertical: 'middle' };
 
     for (let c = 2; c <= 6; c++) {
-      row.getCell(c).border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      row.getCell(c).border = THIN_LIGHT_BORDER;
     }
-    row.height = 20;
+    row.height = 21;
     rIdx++;
   }
 
   // =========================================================================
-  // HOJA 2: "Activos Tecnologicos"
+  // HOJA 2: "Equipos Tecnologicos" (Nuevas Tecnologías · #00ABCC)
   // =========================================================================
-  const wsActivos = workbook.addWorksheet('Activos Tecnologicos', {
+  const themeActivos = SHEET_THEMES.activos;
+  const wsActivos = workbook.addWorksheet('Equipos Tecnologicos', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
-    views: [{ state: 'frozen', ySplit: 5 }],
-    properties: { tabColor: { argb: COLORS.limePrimary } },
+    views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
+    properties: { tabColor: { argb: themeActivos.tab } },
   });
 
-  wsActivos.mergeCells('A1:L1');
-  const aT1 = wsActivos.getCell('A1');
-  aT1.value = 'FUNDACIÓN MARINA ORTH - REPORTE DE ACTIVOS TECNOLÓGICOS';
-  aT1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: COLORS.titleDark } };
-  aT1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limePrimary } };
-  aT1.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsActivos.getRow(1).height = 28;
-
-  wsActivos.mergeCells('A2:L2');
-  const aT2 = wsActivos.getCell('A2');
-  aT2.value = `Catálogo Maestro de Equipos y Cómputo - Emisión: ${fechaEmisionDDMMAAAA} | Total: ${activos.length} activos`;
-  aT2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
-  aT2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeMedium } };
-  aT2.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsActivos.getRow(2).height = 20;
-
-  wsActivos.mergeCells('A3:L3');
-  const aT3 = wsActivos.getCell('A3');
-  aT3.value = '';
-  aT3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-  wsActivos.getRow(3).height = 4;
-  wsActivos.getRow(4).height = 8;
+  applyDetailBanner(
+    wsActivos,
+    'L',
+    12,
+    'FUNDACIÓN MARINA ORTH — EQUIPOS TECNOLÓGICOS',
+    `Catálogo Maestro de Equipos y Cómputo (Nuevas Tecnologías) · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${activos.length} activos`,
+    themeActivos
+  );
 
   const colsActivosDef = [
     { key: 'placa', header: 'Placa / Código', align: 'center' },
@@ -542,42 +777,27 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const headerActRow = wsActivos.getRow(5);
   headerActRow.values = colsActivosDef.map((c) => c.header);
   headerActRow.height = 26;
-  headerActRow.eachCell(styleHeaderCell);
+  headerActRow.eachCell((cell, colNumber) => {
+    styleHeaderCell(cell, themeActivos.header, themeActivos.text, colsActivosDef[colNumber - 1]?.align || 'center');
+  });
 
   let rAIdx = 6;
   activos.forEach((a, idx) => {
-    const isEven = idx % 2 === 0;
-    const bg = isEven ? COLORS.zebraEven : COLORS.zebraOdd;
-
-    const placa = sanitizarCelda(a.placa || a.code || a.id, 'S/P');
-    const nombre = sanitizarCelda(a.nombre || a.name || a.material, 'Equipo Tecnológico');
-    const categoria = sanitizarCelda(a.categoria || a.category, 'Tecnología');
-    const marca = sanitizarCelda(a.marca || a.brand, '—');
-    const modelo = sanitizarCelda(a.modelo || a.model, '—');
-    const serial = sanitizarCelda(a.serial || a.serialNumber, '—');
-    const sede = sanitizarCelda(a.sede || a.ubicacion || a.location, 'Medellín');
-    const responsable = sanitizarCelda(a.responsable || a.custodio || a.assignedTo, 'Bodega Central');
-    const estado = sanitizarCelda(a.estado, 'Disponible');
-    const condicion = sanitizarCelda(a.condicion, 'Buen Estado');
-    const valor = Number(a.valor_unitario ?? a.valor_compra ?? a.precio ?? 0);
-
-    const enContabilidad = a.en_contabilidad ? 'Sí' : 'No';
-
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
     const row = wsActivos.addRow([
-      placa,
-      nombre,
-      categoria,
-      marca,
-      modelo,
-      serial,
-      sede,
-      responsable,
-      estado,
-      condicion,
-      valor,
-      enContabilidad,
+      sanitizarCelda(a.placa || a.code || a.id, 'S/P'),
+      sanitizarCelda(a.nombre || a.name || a.material, 'Equipo Tecnológico'),
+      sanitizarCelda(a.categoria || a.category, 'Tecnología'),
+      sanitizarCelda(a.marca || a.brand, '—'),
+      sanitizarCelda(a.modelo || a.model, '—'),
+      sanitizarCelda(a.serial || a.serialNumber, '—'),
+      sanitizarCelda(a.sede || a.ubicacion || a.location, 'Medellín'),
+      sanitizarCelda(a.responsable || a.custodio || a.assignedTo, 'Bodega Central'),
+      sanitizarCelda(a.estado, 'Disponible'),
+      sanitizarCelda(a.condicion, 'Buen Estado'),
+      Number(a.valor_unitario ?? a.valor_compra ?? a.precio ?? 0),
+      a.en_contabilidad ? 'Sí' : 'No',
     ]);
-
     row.height = 22;
 
     row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
@@ -585,59 +805,26 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
-      cell.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
         cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
-      }
-
-      if (colNumber === 11) {
+      } else if (colNumber === 11) {
         cell.numFmt = '"$"#,##0.00';
-      }
-
-      if (colNumber === 9) {
-        const est = String(cell.value || '').toLowerCase().trim();
-        if (est === 'disponible') {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.dispBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.dispText } };
-        } else if (est.includes('campo') || est === 'prestado') {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.campoBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.campoText } };
-        } else if (est.includes('baja')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.bajaBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.bajaText } };
-        } else if (est.includes('mantenimiento') || est.includes('repar')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.alertaBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.alertaText } };
-        }
+      } else if (colNumber === 9) {
+        applyBadgeStyle(cell, cell.value);
       }
     });
 
     rAIdx++;
   });
 
-  // Fila Total Activos con valor precalculado
   const totActRow = wsActivos.getRow(rAIdx);
   totActRow.getCell(1).value = 'TOTAL:';
   totActRow.getCell(2).value = `${activos.length} activos inventariados`;
   totActRow.getCell(11).value = totalValorActivos;
   totActRow.getCell(11).numFmt = '"$"#,##0.00';
-  totActRow.height = 24;
-
-  totActRow.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-    cell.alignment = { horizontal: colNumber === 11 ? 'right' : 'center', vertical: 'middle' };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.limePrimary } },
-      bottom: { style: 'medium', color: { argb: COLORS.limePrimary } },
-    };
-  });
+  styleDetailTotalRow(totActRow, 12, themeActivos, { 2: 'left', 11: 'right' });
 
   if (rAIdx > 6) {
     wsActivos.autoFilter = `A5:L${rAIdx - 1}`;
@@ -645,36 +832,23 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsActivos, 1, 5, 4);
 
   // =========================================================================
-  // HOJA: "Equipos de Electronica"
+  // HOJA 3: "Equipos de Electronica" (Robótica · #103B56)
   // =========================================================================
+  const themeElectronica = SHEET_THEMES.electronica;
   const wsElectronica = workbook.addWorksheet('Equipos de Electronica', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
-    views: [{ state: 'frozen', ySplit: 5 }],
-    properties: { tabColor: { argb: 'FF2CACD0' } },
+    views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
+    properties: { tabColor: { argb: themeElectronica.tab } },
   });
 
-  wsElectronica.mergeCells('A1:O1');
-  const eT1 = wsElectronica.getCell('A1');
-  eT1.value = 'FUNDACIÓN MARINA ORTH - EQUIPOS DE ELECTRÓNICA & INSTRUMENTACIÓN';
-  eT1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: COLORS.titleDark } };
-  eT1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limePrimary } };
-  eT1.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsElectronica.getRow(1).height = 28;
-
-  wsElectronica.mergeCells('A2:O2');
-  const eT2 = wsElectronica.getCell('A2');
-  eT2.value = `Instrumentación, Herramientas y Placas Reutilizables - Emisión: ${fechaEmisionDDMMAAAA} | Total: ${electronica.length} equipos`;
-  eT2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
-  eT2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeMedium } };
-  eT2.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsElectronica.getRow(2).height = 20;
-
-  wsElectronica.mergeCells('A3:O3');
-  const eT3 = wsElectronica.getCell('A3');
-  eT3.value = '';
-  eT3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-  wsElectronica.getRow(3).height = 4;
-  wsElectronica.getRow(4).height = 8;
+  applyDetailBanner(
+    wsElectronica,
+    'O',
+    15,
+    'FUNDACIÓN MARINA ORTH — EQUIPOS DE ELECTRÓNICA E INSTRUMENTACIÓN',
+    `Instrumentación, Herramientas y Placas Reutilizables · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${electronica.length} equipos (${totalCantidadElectronica} uds.)`,
+    themeElectronica
+  );
 
   const colsElectronicaDef = [
     { key: 'placa', header: 'Placa / Código', align: 'center' },
@@ -698,20 +872,12 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   headerEleRow.values = colsElectronicaDef.map((c) => c.header);
   headerEleRow.height = 26;
   headerEleRow.eachCell((cell, colNumber) => {
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF013A52' } };
-    cell.alignment = { horizontal: colsElectronicaDef[colNumber - 1]?.align || 'center', vertical: 'middle', wrapText: true };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.borderDark } },
-      bottom: { style: 'medium', color: { argb: COLORS.borderDark } },
-      left: { style: 'thin', color: { argb: COLORS.borderDark } },
-      right: { style: 'thin', color: { argb: COLORS.borderDark } },
-    };
+    styleHeaderCell(cell, themeElectronica.header, themeElectronica.text, colsElectronicaDef[colNumber - 1]?.align || 'center');
   });
 
   let rEIdx = 6;
   electronica.forEach((e, idx) => {
-    const bg = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
     const row = wsElectronica.addRow([
       sanitizarCelda(e.placa || e.code || e.id, 'ELE-FMO-000'),
       sanitizarCelda(e.nombre || e.material || e.name, 'Equipo de Electrónica'),
@@ -719,9 +885,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       sanitizarCelda(e.marca, '—'),
       sanitizarCelda(e.modelo, '—'),
       sanitizarCelda(e.serial, '—'),
-      (e.cantidad !== undefined && e.cantidad !== null && e.cantidad !== '' && Number.isFinite(Number(e.cantidad))
-        ? Math.max(0, Number(e.cantidad))
-        : 1),
+      parseCantidadSegura(e.cantidad, 1),
       sanitizarCelda(e.condicion, 'Bueno'),
       sanitizarCelda(e.estado, 'Disponible'),
       sanitizarCelda(e.area_asignada || e.area, 'Robótica'),
@@ -732,19 +896,18 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       sanitizarCelda(e.observaciones, ''),
     ]);
     row.height = 21;
-    row.eachCell((cell, colNumber) => {
+    row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
       const colDef = colsElectronicaDef[colNumber - 1];
       cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef?.align || 'left', vertical: 'middle' };
-      cell.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
-      if (colDef?.key === 'valor') {
+      cell.border = THIN_LIGHT_BORDER;
+      if (colNumber === 1) {
+        cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
+      } else if (colDef?.key === 'valor') {
         cell.numFmt = '"$"#,##0';
+      } else if (colDef?.key === 'estado') {
+        applyBadgeStyle(cell, cell.value);
       }
     });
     rEIdx++;
@@ -753,58 +916,34 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const totEleRow = wsElectronica.getRow(rEIdx);
   totEleRow.getCell(1).value = 'TOTAL:';
   totEleRow.getCell(2).value = `${electronica.length} equipos de electrónica registrados`;
-  totEleRow.getCell(7).value = electronica.reduce((acc, e) => acc + (Number(e.cantidad) || 1), 0);
+  totEleRow.getCell(7).value = totalCantidadElectronica;
   totEleRow.getCell(14).value = totalValorElectronica;
   totEleRow.getCell(14).numFmt = '"$"#,##0';
-  totEleRow.height = 24;
-  totEleRow.eachCell((cell) => {
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.titleDark } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.borderDark } },
-      bottom: { style: 'medium', color: { argb: COLORS.borderDark } },
-      left: { style: 'thin', color: { argb: COLORS.borderDark } },
-      right: { style: 'thin', color: { argb: COLORS.borderDark } },
-    };
-  });
-  rEIdx++;
+  styleDetailTotalRow(totEleRow, 15, themeElectronica, { 2: 'left', 7: 'center', 14: 'right' });
 
-  if (rEIdx > 7) {
-    wsElectronica.autoFilter = `A5:O${rEIdx - 2}`;
+  if (rEIdx > 6) {
+    wsElectronica.autoFilter = `A5:O${rEIdx - 1}`;
   }
   autoFitColumns(wsElectronica, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 3: "Robotica y Consumibles"
+  // HOJA 4: "Robotica y Consumibles" (Robótica · #103B56)
   // =========================================================================
+  const themeConsumibles = SHEET_THEMES.consumibles;
   const wsConsumibles = workbook.addWorksheet('Robotica y Consumibles', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
-    views: [{ state: 'frozen', ySplit: 5 }],
-    properties: { tabColor: { argb: COLORS.limePrimary } },
+    views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
+    properties: { tabColor: { argb: themeConsumibles.tab } },
   });
 
-  wsConsumibles.mergeCells('A1:I1');
-  const cT1 = wsConsumibles.getCell('A1');
-  cT1.value = 'FUNDACIÓN MARINA ORTH - MATERIALES Y CONSUMIBLES DE ROBÓTICA';
-  cT1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: COLORS.titleDark } };
-  cT1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limePrimary } };
-  cT1.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsConsumibles.getRow(1).height = 28;
-
-  wsConsumibles.mergeCells('A2:I2');
-  const cT2 = wsConsumibles.getCell('A2');
-  cT2.value = `Control de Insumos y Stock en Bodega - Emisión: ${fechaEmisionDDMMAAAA} | Total: ${consumibles.length} ítems`;
-  cT2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
-  cT2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeMedium } };
-  cT2.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsConsumibles.getRow(2).height = 20;
-
-  wsConsumibles.mergeCells('A3:I3');
-  const cT3 = wsConsumibles.getCell('A3');
-  cT3.value = '';
-  cT3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-  wsConsumibles.getRow(3).height = 4;
-  wsConsumibles.getRow(4).height = 8;
+  applyDetailBanner(
+    wsConsumibles,
+    'I',
+    9,
+    'FUNDACIÓN MARINA ORTH — MATERIALES Y CONSUMIBLES DE ROBÓTICA',
+    `Control de Insumos y Stock en Bodega · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${consumibles.length} ítems`,
+    themeConsumibles
+  );
 
   const colsConsumiblesDef = [
     { key: 'codigo', header: 'Código', align: 'center' },
@@ -821,34 +960,27 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const headerConsRow = wsConsumibles.getRow(5);
   headerConsRow.values = colsConsumiblesDef.map((c) => c.header);
   headerConsRow.height = 26;
-  headerConsRow.eachCell(styleHeaderCell);
+  headerConsRow.eachCell((cell, colNumber) => {
+    styleHeaderCell(cell, themeConsumibles.header, themeConsumibles.text, colsConsumiblesDef[colNumber - 1]?.align || 'center');
+  });
 
   let rCIdx = 6;
   consumibles.forEach((c, idx) => {
-    const isEven = idx % 2 === 0;
-    const bg = isEven ? COLORS.zebraEven : COLORS.zebraOdd;
-
-    const idCod = sanitizarCelda(c.id, `Rob${String(idx + 1).padStart(4, '0')}`);
-    const material = sanitizarCelda(c.material || c.name, 'Insumo');
-    const categoria = sanitizarCelda(c.categoria || c.category, 'Robótica');
-    const disp = Number(c.disponible ?? c.quantity ?? 0);
-    const min = Number(c.minimo ?? c.minStock ?? 5);
-    const condicion = sanitizarCelda(c.condicion, 'Nuevo');
-    const estado = sanitizarCelda(c.estado, 'Bueno');
-    const ubicacion = sanitizarCelda(c.ubicacion || c.location, 'Oficina FMO');
-    const observaciones = sanitizarCelda(c.observaciones || c.descripcion || c.description, '—');
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
+    const disp = parseCantidadSegura(c.disponible ?? c.quantity, 0);
+    const min = parseCantidadSegura(c.minimo ?? c.minStock, 5);
     const esAlerta = disp <= min;
 
     const row = wsConsumibles.addRow([
-      idCod,
-      material,
-      categoria,
+      sanitizarCelda(c.id, `Rob${String(idx + 1).padStart(4, '0')}`),
+      sanitizarCelda(c.material || c.name, 'Insumo'),
+      sanitizarCelda(c.categoria || c.category, 'Robótica'),
       disp,
       min,
-      condicion,
-      estado,
-      ubicacion,
-      observaciones,
+      sanitizarCelda(c.condicion, 'Nuevo'),
+      sanitizarCelda(c.estado, 'Bueno'),
+      sanitizarCelda(c.ubicacion || c.location, 'Oficina FMO'),
+      sanitizarCelda(c.observaciones || c.descripcion || c.description, '—'),
     ]);
 
     row.height = 22;
@@ -858,49 +990,27 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
-      cell.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
         cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
-      }
-
-      if (colNumber === 4 && esAlerta) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
-        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFB91C1C' } };
-        cell.border = {
-          top: { style: 'thin', color: { argb: 'FFF87171' } },
-          bottom: { style: 'thin', color: { argb: 'FFF87171' } },
-          left: { style: 'thin', color: { argb: 'FFF87171' } },
-          right: { style: 'thin', color: { argb: 'FFF87171' } },
-        };
+      } else if (colNumber === 4 && esAlerta) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.criticoBg } };
+        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.criticoText } };
+      } else if (colNumber === 7) {
+        applyBadgeStyle(cell, cell.value);
       }
     });
 
     rCIdx++;
   });
 
-  // Fila Total Consumibles con valores precalculados
   const totConsRow = wsConsumibles.getRow(rCIdx);
   totConsRow.getCell(1).value = 'TOTAL:';
   totConsRow.getCell(2).value = `${consumibles.length} tipos de materiales`;
   totConsRow.getCell(4).value = totalCantidadConsumibles;
   totConsRow.getCell(5).value = totalMinimoConsumibles;
-  totConsRow.height = 24;
-
-  totConsRow.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.limePrimary } },
-      bottom: { style: 'medium', color: { argb: COLORS.limePrimary } },
-    };
-  });
+  styleDetailTotalRow(totConsRow, 9, themeConsumibles, { 2: 'left' });
 
   if (rCIdx > 6) {
     wsConsumibles.autoFilter = `A5:I${rCIdx - 1}`;
@@ -908,36 +1018,23 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsConsumibles, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 4: "Mobiliario y Enseres" (Nombre sanitizado sin caracteres especiales)
+  // HOJA 5: "Mobiliario y Enseres" (Institucional · #7B2CBF)
   // =========================================================================
+  const themeMobiliario = SHEET_THEMES.mobiliario;
   const wsMobiliario = workbook.addWorksheet('Mobiliario y Enseres', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
-    views: [{ state: 'frozen', ySplit: 5 }],
-    properties: { tabColor: { argb: COLORS.limePrimary } },
+    views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
+    properties: { tabColor: { argb: themeMobiliario.tab } },
   });
 
-  wsMobiliario.mergeCells('A1:N1');
-  const mT1 = wsMobiliario.getCell('A1');
-  mT1.value = 'FUNDACIÓN MARINA ORTH - INVENTARIO DE MOBILIARIO Y ENSERES';
-  mT1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: COLORS.titleDark } };
-  mT1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limePrimary } };
-  mT1.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsMobiliario.getRow(1).height = 28;
-
-  wsMobiliario.mergeCells('A2:N2');
-  const mT2 = wsMobiliario.getCell('A2');
-  mT2.value = `Dotación, Mesas de Robótica y Sillería - Emisión: ${fechaEmisionDDMMAAAA} | Total: ${mobiliario.length} muebles`;
-  mT2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
-  mT2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeMedium } };
-  mT2.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsMobiliario.getRow(2).height = 20;
-
-  wsMobiliario.mergeCells('A3:N3');
-  const mT3 = wsMobiliario.getCell('A3');
-  mT3.value = '';
-  mT3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-  wsMobiliario.getRow(3).height = 4;
-  wsMobiliario.getRow(4).height = 8;
+  applyDetailBanner(
+    wsMobiliario,
+    'N',
+    14,
+    'FUNDACIÓN MARINA ORTH — INVENTARIO DE MOBILIARIO Y ENSERES',
+    `Dotación, Mesas de Robótica y Sillería · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${mobiliario.length} muebles`,
+    themeMobiliario
+  );
 
   const colsMobiliarioDef = [
     { key: 'placa', header: 'Placa / Código', align: 'center' },
@@ -959,44 +1056,28 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const headerMobRow = wsMobiliario.getRow(5);
   headerMobRow.values = colsMobiliarioDef.map((c) => c.header);
   headerMobRow.height = 26;
-  headerMobRow.eachCell(styleHeaderCell);
+  headerMobRow.eachCell((cell, colNumber) => {
+    styleHeaderCell(cell, themeMobiliario.header, themeMobiliario.text, colsMobiliarioDef[colNumber - 1]?.align || 'center');
+  });
 
   let rMIdx = 6;
   mobiliario.forEach((m, idx) => {
-    const isEven = idx % 2 === 0;
-    const bg = isEven ? COLORS.zebraEven : COLORS.zebraOdd;
-
-    const placa = sanitizarCelda(m.placa || m.code || m.id, 'S/P');
-    const nombre = sanitizarCelda(m.nombre || m.name || m.material, 'Mobiliario');
-    const categoria = sanitizarCelda(m.categoria || m.subcategoria || m.category, 'Mesas y Escritorios');
-    const sede = sanitizarCelda(m.sede || m.ubicacion, 'Medellín');
-    const ubicacionEsp = sanitizarCelda(m.ubicacion_especifica || m.ubicacion_estante || m.espacio, '—');
-    const material = sanitizarCelda(m.material, '—');
-    const color = sanitizarCelda(m.color, '—');
-    const dimensiones = sanitizarCelda(m.dimensiones, '—');
-    const estado = sanitizarCelda(m.estado_conservacion || m.estado || m.condicion, 'Bueno');
-    const cantidad = Number(m.cantidad ?? m.disponible ?? 1);
-    const fechaAdq = m.fecha_adquisicion ? String(m.fecha_adquisicion).split('T')[0] : '—';
-    const proveedor = sanitizarCelda(m.proveedor_origen || m.proveedor || m.origen, '—');
-    const obs = sanitizarCelda(m.observaciones || m.descripcion, '—');
-
-    const enContabilidad = m.en_contabilidad ? 'Sí' : 'No';
-
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
     const row = wsMobiliario.addRow([
-      placa,
-      nombre,
-      categoria,
-      sede,
-      ubicacionEsp,
-      material,
-      color,
-      dimensiones,
-      estado,
-      cantidad,
-      fechaAdq,
-      proveedor,
-      obs,
-      enContabilidad,
+      sanitizarCelda(m.placa || m.code || m.id, 'S/P'),
+      sanitizarCelda(m.nombre || m.name || m.material, 'Mobiliario'),
+      sanitizarCelda(m.categoria || m.subcategoria || m.category, 'Mesas y Escritorios'),
+      sanitizarCelda(m.sede || m.ubicacion, 'Medellín'),
+      sanitizarCelda(m.ubicacion_especifica || m.ubicacion_estante || m.espacio, '—'),
+      sanitizarCelda(m.material, '—'),
+      sanitizarCelda(m.color, '—'),
+      sanitizarCelda(m.dimensiones, '—'),
+      sanitizarCelda(m.estado_conservacion || m.estado || m.condicion, 'Bueno'),
+      parseCantidadSegura(m.cantidad ?? m.disponible, 1),
+      m.fecha_adquisicion ? String(m.fecha_adquisicion).split('T')[0] : '—',
+      sanitizarCelda(m.proveedor_origen || m.proveedor || m.origen, '—'),
+      sanitizarCelda(m.observaciones || m.descripcion, '—'),
+      m.en_contabilidad ? 'Sí' : 'No',
     ]);
 
     row.height = 22;
@@ -1006,54 +1087,23 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
-      cell.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
         cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
-      }
-
-      if (colNumber === 9) {
-        const estStr = String(cell.value || '').toLowerCase();
-        if (estStr.includes('excelente') || estStr.includes('nuevo')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.dispBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.dispText } };
-        } else if (estStr.includes('bueno')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.dispBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.dispText } };
-        } else if (estStr.includes('regular')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.alertaBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.alertaText } };
-        } else if (estStr.includes('malo') || estStr.includes('baja')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.bajaBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.bajaText } };
-        }
+      } else if (colNumber === 9) {
+        applyBadgeStyle(cell, cell.value);
       }
     });
 
     rMIdx++;
   });
 
-  // Fila Total Mobiliario con valor precalculado
   const totMobRow = wsMobiliario.getRow(rMIdx);
   totMobRow.getCell(1).value = 'TOTAL:';
   totMobRow.getCell(2).value = `${mobiliario.length} muebles registrados`;
   totMobRow.getCell(10).value = totalCantidadMobiliario;
-  totMobRow.height = 24;
-
-  totMobRow.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.limePrimary } },
-      bottom: { style: 'medium', color: { argb: COLORS.limePrimary } },
-    };
-  });
+  styleDetailTotalRow(totMobRow, 14, themeMobiliario, { 2: 'left' });
 
   if (rMIdx > 6) {
     wsMobiliario.autoFilter = `A5:N${rMIdx - 1}`;
@@ -1061,36 +1111,23 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsMobiliario, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 5: "Papeleria e Insumos" (Nombre sanitizado sin caracteres especiales)
+  // HOJA 6: "Papeleria e Insumos" (TeachLabs · #73479C)
   // =========================================================================
+  const themePapeleria = SHEET_THEMES.papeleria;
   const wsPapeleria = workbook.addWorksheet('Papeleria e Insumos', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
-    views: [{ state: 'frozen', ySplit: 5 }],
-    properties: { tabColor: { argb: COLORS.limePrimary } },
+    views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
+    properties: { tabColor: { argb: themePapeleria.tab } },
   });
 
-  wsPapeleria.mergeCells('A1:H1');
-  const paT1 = wsPapeleria.getCell('A1');
-  paT1.value = 'FUNDACIÓN MARINA ORTH - INVENTARIO DE PAPELERÍA E INSUMOS EDUCATIVOS';
-  paT1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: COLORS.titleDark } };
-  paT1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limePrimary } };
-  paT1.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsPapeleria.getRow(1).height = 28;
-
-  wsPapeleria.mergeCells('A2:H2');
-  const paT2 = wsPapeleria.getCell('A2');
-  paT2.value = `Control de Insumos Pedagógicos y Oficina - Emisión: ${fechaEmisionDDMMAAAA} | Total: ${papeleria.length} referencias`;
-  paT2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
-  paT2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeMedium } };
-  paT2.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsPapeleria.getRow(2).height = 20;
-
-  wsPapeleria.mergeCells('A3:H3');
-  const paT3 = wsPapeleria.getCell('A3');
-  paT3.value = '';
-  paT3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-  wsPapeleria.getRow(3).height = 4;
-  wsPapeleria.getRow(4).height = 8;
+  applyDetailBanner(
+    wsPapeleria,
+    'H',
+    8,
+    'FUNDACIÓN MARINA ORTH — INVENTARIO DE PAPELERÍA E INSUMOS EDUCATIVOS',
+    `Control de Insumos Pedagógicos y Oficina (TeachLabs) · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${papeleria.length} referencias`,
+    themePapeleria
+  );
 
   const colsPapeleriaDef = [
     { key: 'id', header: 'Código', align: 'center' },
@@ -1106,31 +1143,26 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const headerPapRow = wsPapeleria.getRow(5);
   headerPapRow.values = colsPapeleriaDef.map((c) => c.header);
   headerPapRow.height = 26;
-  headerPapRow.eachCell(styleHeaderCell);
+  headerPapRow.eachCell((cell, colNumber) => {
+    styleHeaderCell(cell, themePapeleria.header, themePapeleria.text, colsPapeleriaDef[colNumber - 1]?.align || 'center');
+  });
 
   let rPaIdx = 6;
   papeleria.forEach((p, idx) => {
-    const isEven = idx % 2 === 0;
-    const bg = isEven ? COLORS.zebraEven : COLORS.zebraOdd;
-
-    const idCod = sanitizarCelda(p.id, `Pape${String(idx + 1).padStart(4, '0')}`);
-    const material = sanitizarCelda(p.material || p.name, 'Insumo Papelería');
-    const categoria = sanitizarCelda(p.categoria || p.category, 'Papelería');
-    const sede = sanitizarCelda(p.sede || p.ubicacion_sede, 'Medellín');
-    const disp = Number(p.disponible ?? p.quantity ?? 0);
-    const min = Number(p.minimo ?? p.minStock ?? 3);
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
+    const disp = parseCantidadSegura(p.disponible ?? p.quantity, 0);
+    const min = parseCantidadSegura(p.minimo ?? p.minStock, 3);
     const estadoAlerta = disp <= min ? 'CRÍTICO' : 'NORMAL';
-    const ubicacion = sanitizarCelda(p.ubicacion_estante || p.caja || p.ubicacion || p.location, 'Bodega General');
 
     const row = wsPapeleria.addRow([
-      idCod,
-      material,
-      categoria,
-      sede,
+      sanitizarCelda(p.id, `Pape${String(idx + 1).padStart(4, '0')}`),
+      sanitizarCelda(p.material || p.name, 'Insumo Papelería'),
+      sanitizarCelda(p.categoria || p.category, 'Papelería'),
+      sanitizarCelda(p.sede || p.ubicacion_sede, 'Medellín'),
       disp,
       min,
       estadoAlerta,
-      ubicacion,
+      sanitizarCelda(p.ubicacion_estante || p.caja || p.ubicacion || p.location, 'Bodega General'),
     ]);
 
     row.height = 22;
@@ -1140,48 +1172,24 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
-      cell.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
         cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
-      }
-
-      if (colNumber === 7) {
-        if (estadoAlerta === 'CRÍTICO') {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
-        } else {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.dispBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.dispText } };
-        }
+      } else if (colNumber === 7) {
+        applyBadgeStyle(cell, cell.value);
       }
     });
 
     rPaIdx++;
   });
 
-  // Fila Total Papelería con valores precalculados
   const totPapRow = wsPapeleria.getRow(rPaIdx);
   totPapRow.getCell(1).value = 'TOTAL:';
   totPapRow.getCell(2).value = `${papeleria.length} referencias inventariadas`;
   totPapRow.getCell(5).value = totalCantidadPapeleria;
   totPapRow.getCell(6).value = totalMinimoPapeleria;
-  totPapRow.height = 24;
-
-  totPapRow.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.limePrimary } },
-      bottom: { style: 'medium', color: { argb: COLORS.limePrimary } },
-    };
-  });
+  styleDetailTotalRow(totPapRow, 8, themePapeleria, { 2: 'left' });
 
   if (rPaIdx > 6) {
     wsPapeleria.autoFilter = `A5:H${rPaIdx - 1}`;
@@ -1189,36 +1197,23 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsPapeleria, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 6: "Prestamos y Asignaciones"
+  // HOJA 7: "Prestamos y Asignaciones" (Institucional · #5A189A)
   // =========================================================================
+  const themePrestamos = SHEET_THEMES.prestamos;
   const wsPrestamos = workbook.addWorksheet('Prestamos y Asignaciones', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
-    views: [{ state: 'frozen', ySplit: 5 }],
-    properties: { tabColor: { argb: COLORS.limePrimary } },
+    views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
+    properties: { tabColor: { argb: themePrestamos.tab } },
   });
 
-  wsPrestamos.mergeCells('A1:G1');
-  const pT1 = wsPrestamos.getCell('A1');
-  pT1.value = 'FUNDACIÓN MARINA ORTH - CONTROL DE PRÉSTAMOS Y ASIGNACIONES';
-  pT1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: COLORS.titleDark } };
-  pT1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limePrimary } };
-  pT1.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsPrestamos.getRow(1).height = 28;
-
-  wsPrestamos.mergeCells('A2:G2');
-  const pT2 = wsPrestamos.getCell('A2');
-  pT2.value = `Trazabilidad de Custodias y Equipos en Campo - Emisión: ${fechaEmisionDDMMAAAA} | Total: ${prestamos.length} registros`;
-  pT2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
-  pT2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeMedium } };
-  pT2.alignment = { horizontal: 'center', vertical: 'middle' };
-  wsPrestamos.getRow(2).height = 20;
-
-  wsPrestamos.mergeCells('A3:G3');
-  const pT3 = wsPrestamos.getCell('A3');
-  pT3.value = '';
-  pT3.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.limeLight } };
-  wsPrestamos.getRow(3).height = 4;
-  wsPrestamos.getRow(4).height = 8;
+  applyDetailBanner(
+    wsPrestamos,
+    'G',
+    7,
+    'FUNDACIÓN MARINA ORTH — CONTROL DE PRÉSTAMOS Y ASIGNACIONES',
+    `Trazabilidad de Custodias y Equipos en Campo · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${prestamos.length} registros`,
+    themePrestamos
+  );
 
   const colsPrestamosDef = [
     { key: 'codigo', header: 'Código Préstamo', align: 'center' },
@@ -1233,31 +1228,26 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   const headerPresRow = wsPrestamos.getRow(5);
   headerPresRow.values = colsPrestamosDef.map((c) => c.header);
   headerPresRow.height = 26;
-  headerPresRow.eachCell(styleHeaderCell);
+  headerPresRow.eachCell((cell, colNumber) => {
+    styleHeaderCell(cell, themePrestamos.header, themePrestamos.text, colsPrestamosDef[colNumber - 1]?.align || 'center');
+  });
 
   let rPIdx = 6;
   prestamos.forEach((p, idx) => {
-    const isEven = idx % 2 === 0;
-    const bg = isEven ? COLORS.zebraEven : COLORS.zebraOdd;
-
+    const bg = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
     const idPrestamo = p.id ? `PR-${String(p.id).padStart(4, '0')}` : `PR-${idx + 1}`;
-    const solicitante = sanitizarCelda(p.solicitante || p.person, 'Formador FMO');
-    const sede = sanitizarCelda(p.sede, 'Medellín');
     const placa = sanitizarCelda(p.placa_activo || (p.unitCodes ? p.unitCodes.join(', ') : 'S/P'), 'S/P');
     const nomActivo = sanitizarCelda(p.nombre_activo || p.itemName, '');
     const activoFull = nomActivo ? `[${placa}] ${nomActivo}` : placa;
-    const fSalida = p.fecha_salida ? String(p.fecha_salida).split('T')[0] : sanitizarCelda(p.date, '—');
-    const fDevolucion = p.fecha_devolucion_esperada ? String(p.fecha_devolucion_esperada).split('T')[0] : sanitizarCelda(p.expectedReturn, 'Sin fecha pactada');
-    const estado = sanitizarCelda(p.estado || (p.status === 'devuelto' ? 'Devuelto' : 'En campo'), 'En campo');
 
     const row = wsPrestamos.addRow([
       idPrestamo,
-      solicitante,
-      sede,
+      sanitizarCelda(p.solicitante || p.person, 'Formador FMO'),
+      sanitizarCelda(p.sede, 'Medellín'),
       activoFull,
-      fSalida,
-      fDevolucion,
-      estado,
+      p.fecha_salida ? String(p.fecha_salida).split('T')[0] : sanitizarCelda(p.date, '—'),
+      p.fecha_devolucion_esperada ? String(p.fecha_devolucion_esperada).split('T')[0] : sanitizarCelda(p.expectedReturn, 'Sin fecha pactada'),
+      sanitizarCelda(p.estado || (p.status === 'devuelto' ? 'Devuelto' : 'En campo'), 'En campo'),
     ]);
 
     row.height = 22;
@@ -1267,59 +1257,29 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
       cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
       cell.alignment = { horizontal: colDef ? colDef.align : 'left', vertical: 'middle' };
-      cell.border = {
-        top: { style: 'thin', color: { argb: COLORS.borderLight } },
-        bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-        left: { style: 'thin', color: { argb: COLORS.borderLight } },
-        right: { style: 'thin', color: { argb: COLORS.borderLight } },
-      };
+      cell.border = THIN_LIGHT_BORDER;
 
       if (colNumber === 1) {
         cell.font = { name: 'Consolas', size: 9.5, bold: true, color: { argb: COLORS.textPrimary } };
-      }
-
-      if (colNumber === 7) {
-        const est = String(cell.value || '').toLowerCase().trim();
-        if (est === 'devuelto' || est === 'completado') {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.dispBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.dispText } };
-        } else if (est.includes('campo') || est === 'activo' || est === 'prestado') {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.campoBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.campoText } };
-        } else if (est.includes('vencid') || est.includes('mora')) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.bajaBg } };
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.bajaText } };
-        }
+      } else if (colNumber === 7) {
+        applyBadgeStyle(cell, cell.value);
       }
     });
 
     rPIdx++;
   });
 
-  // Fila Total Préstamos con valor precalculado
   const totPresRow = wsPrestamos.getRow(rPIdx);
   totPresRow.getCell(1).value = 'TOTAL:';
   totPresRow.getCell(2).value = `${prestamos.length} asignaciones gestionadas`;
-  totPresRow.height = 24;
-
-  totPresRow.eachCell({ includeEmpty: true }, (cell) => {
-    cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.limePrimary } },
-      bottom: { style: 'medium', color: { argb: COLORS.limePrimary } },
-    };
-  });
+  styleDetailTotalRow(totPresRow, 7, themePrestamos, { 2: 'left' });
 
   if (rPIdx > 6) {
     wsPrestamos.autoFilter = `A5:G${rPIdx - 1}`;
   }
   autoFitColumns(wsPrestamos, 1, 5, 4);
 
-  // =========================================================================
-  // 5. AJUSTE SEGURO DEL BUFFER Y DESCARGA
-  // =========================================================================
+  // Generación segura de buffer y descarga
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1333,27 +1293,21 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 export const exportarReporteExcelFMO = exportarLibroMaestroExcelFMO;
 
 /**
- * =========================================================================
- * 6. EXPORTACIÓN ESPECÍFICA: BANDEJA DE COMPRAS Y ADQUISICIONES STEAM
- * Genera un archivo Excel (.xlsx) estructurado con trazabilidad por solicitante,
- * enlaces de compra y cálculo de presupuesto estimado en COP.
- * =========================================================================
+ * EXPORTACIÓN ESPECÍFICA: BANDEJA DE COMPRAS Y ADQUISICIONES STEAM
  */
 export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null) {
   let itemsAExportar = Array.isArray(compras) ? compras : [];
 
-  // Si no se pasaron elementos o viene vacío, intentar cargar desde el backend autenticado
   if (itemsAExportar.length === 0) {
     try {
-      const { inventoryApi } = await import('./inventoryApi');
-      const data = await inventoryApi.getSolicitudesCompra();
+      const { inventoryApi: api } = await import('./inventoryApi');
+      const data = await api.getSolicitudesCompra();
       if (Array.isArray(data)) {
         itemsAExportar = data;
       }
     } catch (_) {}
   }
 
-  // Filtrar por usuario específico si está definido y no es "TODOS"
   if (usuarioFiltro && usuarioFiltro !== 'TODOS') {
     const uNorm = String(usuarioFiltro).toLowerCase().trim();
     itemsAExportar = itemsAExportar.filter((s) => {
@@ -1363,40 +1317,45 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
   }
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Fundación Marina Orth - SIGA FMO';
+  workbook.creator = 'Fundación Marina Orth - SIGA-FMO';
   workbook.created = new Date();
 
+  const themeCompras = SHEET_THEMES.compras;
   const ws = workbook.addWorksheet('Compras y Adquisiciones', {
-    views: [{ showGridLines: true }],
+    pageSetup: { orientation: 'landscape', paperSize: 9 },
+    views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+    properties: { tabColor: { argb: themeCompras.tab } },
   });
 
-  // 1. BANNER INSTITUCIONAL (Filas 1 y 2)
-  ws.mergeCells('A1:L1');
-  const titleCell = ws.getCell('A1');
-  titleCell.value = 'FUNDACIÓN MARINA ORTH — SISTEMA DE GESTIÓN Y ADQUISICIONES STEAM (SIGA)';
-  titleCell.font = { name: 'Calibri', size: 12.5, bold: true, color: { argb: COLORS.white } };
-  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.headerGreenDark } };
-  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.getRow(1).height = 28;
-
-  ws.mergeCells('A2:L2');
-  const subtitleCell = ws.getCell('A2');
   const ahora = new Date();
   const fechaStr = ahora.toLocaleDateString('es-CO');
   const horaStr = ahora.toLocaleTimeString('es-CO');
   const filtroTexto = usuarioFiltro && usuarioFiltro !== 'TODOS'
     ? ` · Filtrado para el solicitante: ${usuarioFiltro}`
     : ' · Consolidado General de Todas las Solicitudes';
-  subtitleCell.value = `REPORTE OFICIAL DE SUGERENCIAS DE COMPRA${filtroTexto} · Generado el ${fechaStr} a las ${horaStr}`;
-  subtitleCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.textPrimary } };
-  subtitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.zebraOdd } };
-  subtitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.getRow(2).height = 20;
 
-  // Espaciador
+  ws.mergeCells('A1:L1');
+  const titleCell = ws.getCell('A1');
+  titleCell.value = 'FUNDACIÓN MARINA ORTH — SISTEMA DE GESTIÓN Y ADQUISICIONES STEAM (SIGA-FMO)';
+  titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: COLORS.white } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.banner } };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 32;
+
+  ws.mergeCells('A2:L2');
+  const subRow = ws.getRow(2);
+  subRow.height = 22;
+  const subtitleCell = ws.getCell('A2');
+  subtitleCell.value = `REPORTE OFICIAL DE SUGERENCIAS DE COMPRA${filtroTexto} · Generado el ${fechaStr} a las ${horaStr}`;
+  subtitleCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: COLORS.white } };
+  subtitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let c = 1; c <= 12; c++) {
+    subRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.sub } };
+    subRow.getCell(c).border = { bottom: { style: 'medium', color: { argb: COLORS.lime } } };
+  }
+
   ws.getRow(3).height = 8;
 
-  // 2. CABECERAS DE COLUMNAS (Fila 4)
   const headers = [
     'Solicitante (Usuario)',
     'Sede Destino',
@@ -1417,16 +1376,14 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
   headers.forEach((h, idx) => {
     const cell = headerRow.getCell(idx + 1);
     cell.value = h;
-    styleHeaderCell(cell);
+    styleHeaderCell(cell, themeCompras.header, themeCompras.text, 'center');
   });
 
-  // 3. REGISTROS DE COMPRA (Fila 5 en adelante)
   let rIdx = 5;
   let totalPresupuestoGeneral = 0;
   let totalUnidadesGeneral = 0;
 
   itemsAExportar.forEach((sol) => {
-    // Si la solicitud contiene array de ítems o es registro plano
     const itemsList = (Array.isArray(sol.items) && sol.items.length > 0)
       ? sol.items
       : (Array.isArray(sol.items_solicitud) && sol.items_solicitud.length > 0 ? sol.items_solicitud : [sol]);
@@ -1440,7 +1397,7 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
       const catDestino = String(it.categoria_destino || it.categoria_sugerida || it.categoria || sol.categoria_destino || 'consumibles').toLowerCase();
       const categoria = catDestino.includes('papel') ? 'Papelería General' : 'Consumibles y Robótica';
       const producto = it.nombre_producto || it.nombre_sugerido || it.nombre_item || it.nombre || 'Producto sugerido';
-      const cantidad = Number(it.cantidad) || Number(sol.cantidad) || 1;
+      const cantidad = parseCantidadSegura(it.cantidad ?? sol.cantidad, 1);
       const precioUnit = Number(it.precio_estimado) || Number(sol.precio_estimado) || 0;
       const subtotal = cantidad * precioUnit;
       const urlCompra = String(it.url_compra || it.url || sol.url_compra || '').trim();
@@ -1452,10 +1409,8 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
       totalUnidadesGeneral += cantidad;
       totalPresupuestoGeneral += subtotal;
 
-      const isEven = rIdx % 2 === 0;
-      const bgArgb = isEven ? COLORS.zebraEven : COLORS.zebraOdd;
+      const bgArgb = rIdx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
 
-      // Valores en celdas
       row.getCell(1).value = sanitizarCelda(userName);
       row.getCell(2).value = sanitizarCelda(sede);
       row.getCell(3).value = sanitizarCelda(categoria);
@@ -1478,21 +1433,14 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
       row.getCell(11).value = sanitizarCelda(estado);
       row.getCell(12).value = sanitizarCelda(justificacion);
 
-      // Aplicar estilos base a cada celda
       for (let c = 1; c <= 12; c++) {
         const cell = row.getCell(c);
         cell.font = { name: 'Calibri', size: 10, color: { argb: COLORS.textPrimary } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
-        cell.border = {
-          top: { style: 'thin', color: { argb: COLORS.borderLight } },
-          bottom: { style: 'thin', color: { argb: COLORS.borderLight } },
-          left: { style: 'thin', color: { argb: COLORS.borderLight } },
-          right: { style: 'thin', color: { argb: COLORS.borderLight } },
-        };
+        cell.border = THIN_LIGHT_BORDER;
         cell.alignment = { vertical: 'middle', horizontal: 'left' };
       }
 
-      // Alineación y tipado específico
       row.getCell(1).font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.textPrimary } };
       row.getCell(2).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(5).alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1501,48 +1449,31 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
       row.getCell(6).numFmt = '"$"#,##0';
       row.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
       row.getCell(7).numFmt = '"$"#,##0';
-      row.getCell(8).font = { name: 'Calibri', size: 9.5, color: { argb: 'FF15803D' }, underline: true };
+      if (urlCompra) {
+        row.getCell(8).font = { name: 'Calibri', size: 9.5, color: { argb: COLORS.purplePrimary }, underline: true };
+      }
       row.getCell(9).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(10).alignment = { vertical: 'middle', horizontal: 'center' };
       row.getCell(11).alignment = { vertical: 'middle', horizontal: 'center' };
+      applyBadgeStyle(row.getCell(11), estado);
 
       rIdx++;
     });
   });
 
-  // 4. FILA DE TOTALES GENERALES
   const totalRow = ws.getRow(rIdx);
-  totalRow.height = 26;
   totalRow.getCell(4).value = 'TOTALES GENERALES:';
-  totalRow.getCell(4).font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.headerGreenDark } };
-  totalRow.getCell(4).alignment = { vertical: 'middle', horizontal: 'right' };
-
   totalRow.getCell(5).value = totalUnidadesGeneral;
-  totalRow.getCell(5).font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.headerGreenDark } };
-  totalRow.getCell(5).alignment = { vertical: 'middle', horizontal: 'center' };
   totalRow.getCell(5).numFmt = '#,##0';
-
   totalRow.getCell(7).value = totalPresupuestoGeneral;
-  totalRow.getCell(7).font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: COLORS.headerGreenDark } };
-  totalRow.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
   totalRow.getCell(7).numFmt = '"$"#,##0';
+  styleDetailTotalRow(totalRow, 12, themeCompras, { 4: 'right', 5: 'center', 7: 'right' });
 
-  for (let c = 1; c <= 12; c++) {
-    const cell = totalRow.getCell(c);
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.zebraOdd } };
-    cell.border = {
-      top: { style: 'medium', color: { argb: COLORS.limePrimary } },
-      bottom: { style: 'double', color: { argb: COLORS.limePrimary } },
-    };
-  }
-
-  // 5. AUTOFILTROS Y AUTO-AJUSTE DE ANCHOS
   if (rIdx > 5) {
     ws.autoFilter = `A4:L${rIdx - 1}`;
   }
   autoFitColumns(ws, 1, 4, 3);
 
-  // 6. GENERAR Y DESCARGAR BUFFER
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1557,43 +1488,44 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
 }
 
 /**
- * Exporta la bitácora completa de historial y movimientos a un archivo Excel (.xlsx)
- * con diseño corporativo oficial de la Fundación Marina Orth.
+ * Exporta la bitácora completa de historial y movimientos a un archivo Excel (.xlsx).
  * @param {Array} movimientos - Lista de movimientos / auditoría
  */
 export async function exportarHistorialExcelFMO(movimientos = []) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Fundación Marina Orth - SIGA FMO';
+  workbook.creator = 'Fundación Marina Orth - SIGA-FMO';
   workbook.created = new Date();
 
+  const themeHistorial = SHEET_THEMES.historial;
   const ws = workbook.addWorksheet('Historial de Movimientos', {
     pageSetup: { paperSize: 9, orientation: 'landscape' },
-    views: [{ showGridLines: true }],
+    views: [{ state: 'frozen', ySplit: 4, showGridLines: false }],
+    properties: { tabColor: { argb: themeHistorial.tab } },
   });
 
-  // 1. BANNER INSTITUCIONAL
   ws.mergeCells('A1:K1');
   const bannerCell = ws.getCell('A1');
   bannerCell.value = 'FUNDACIÓN MARINA ORTH — BITÁCORA GENERAL DE AUDITORÍA Y MOVIMIENTOS HISTÓRICOS';
   bannerCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: COLORS.white } };
-  bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF013A52' } };
+  bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.banner } };
   bannerCell.alignment = { vertical: 'middle', horizontal: 'center' };
-  ws.getRow(1).height = 30;
+  ws.getRow(1).height = 32;
 
-  // Subtítulo con metadata
   ws.mergeCells('A2:K2');
+  const subRow = ws.getRow(2);
+  subRow.height = 22;
   const subCell = ws.getCell('A2');
   const hoyStr = new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
   subCell.value = `Generado el ${hoyStr} | Sistema Integrado de Gestión y Auditoría (SIGA-FMO) | Total de registros: ${movimientos.length}`;
-  subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FF64748B' } };
-  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+  subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: COLORS.white } };
   subCell.alignment = { vertical: 'middle', horizontal: 'center' };
-  ws.getRow(2).height = 18;
+  for (let c = 1; c <= 11; c++) {
+    subRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.sub } };
+    subRow.getCell(c).border = { bottom: { style: 'medium', color: { argb: COLORS.lime } } };
+  }
 
-  // Espacio
   ws.getRow(3).height = 8;
 
-  // 2. ENCABEZADOS DE COLUMNA
   const headers = [
     'N.°',
     'Fecha',
@@ -1609,30 +1541,24 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
   ];
 
   const headerRow = ws.getRow(4);
-  headerRow.height = 24;
+  headerRow.height = 26;
   headers.forEach((h, idx) => {
     const cell = headerRow.getCell(idx + 1);
     cell.value = h;
-    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: COLORS.white } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF013A52' } };
-    cell.alignment = { vertical: 'middle', horizontal: idx === 0 || idx === 6 ? 'center' : 'left' };
-    cell.border = {
-      top: { style: 'thin', color: { argb: 'FF334155' } },
-      bottom: { style: 'medium', color: { argb: 'FF84CC16' } },
-      left: { style: 'thin', color: { argb: 'FF334155' } },
-      right: { style: 'thin', color: { argb: 'FF334155' } },
-    };
+    styleHeaderCell(
+      cell,
+      themeHistorial.header,
+      themeHistorial.text,
+      idx === 0 || idx === 6 || idx === 10 ? 'center' : 'left'
+    );
   });
 
-  // 3. FILAS DE DATOS
   let rIdx = 5;
   (movimientos || []).forEach((m, idx) => {
     const row = ws.getRow(rIdx);
     row.height = 20;
-    const isEven = idx % 2 === 0;
-    const bgColor = isEven ? 'FFFFFFFF' : 'FFF8FAFC';
+    const bgColor = idx % 2 === 0 ? COLORS.zebraEven : COLORS.zebraOdd;
 
-    // Parsear fecha y hora
     const rawFecha = m.fecha || m.fullDate || m.date || m.created_at || '';
     let fechaStr = '';
     let horaStr = '';
@@ -1656,41 +1582,34 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
     row.getCell(1).value = idx + 1;
     row.getCell(2).value = fechaStr || '—';
     row.getCell(3).value = horaStr || '—';
-    row.getCell(4).value = m.tipo || m.type || 'Movimiento';
-    row.getCell(5).value = m.elemento || m.itemName || m.elemento_nombre || 'Material / Registro';
-    row.getCell(6).value = refLimpia || 'N/A';
-    row.getCell(7).value = Number(m.cantidad || m.qty || 1);
-    row.getCell(8).value = m.responsable || m.person || 'Administrador FMO';
-    row.getCell(9).value = m.sede || 'Medellín';
-    row.getCell(10).value = m.motivo || m.detalles || m.motive || '—';
-    row.getCell(11).value = m.status || 'Cerrado';
+    row.getCell(4).value = sanitizarCelda(m.tipo || m.type, 'Movimiento');
+    row.getCell(5).value = sanitizarCelda(m.elemento || m.itemName || m.elemento_nombre, 'Material / Registro');
+    row.getCell(6).value = sanitizarCelda(refLimpia, 'N/A');
+    row.getCell(7).value = parseCantidadSegura(m.cantidad ?? m.qty, 1);
+    row.getCell(8).value = sanitizarCelda(m.responsable || m.person, 'Administrador FMO');
+    row.getCell(9).value = sanitizarCelda(m.sede, 'Medellín');
+    row.getCell(10).value = sanitizarCelda(m.motivo || m.detalles || m.motive, '—');
+    row.getCell(11).value = sanitizarCelda(m.status, 'Cerrado');
 
     for (let c = 1; c <= 11; c++) {
       const cell = row.getCell(c);
-      cell.font = { name: 'Calibri', size: 9.5, color: { argb: 'FF0F172A' } };
+      cell.font = { name: 'Calibri', size: 9.5, color: { argb: COLORS.textPrimary } };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
       cell.alignment = {
         vertical: 'middle',
         horizontal: c === 1 || c === 6 || c === 7 || c === 11 ? 'center' : 'left',
       };
-      cell.border = {
-        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-        right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
-      };
+      cell.border = THIN_LIGHT_BORDER;
     }
 
     rIdx++;
   });
 
-  // 4. AUTOFILTROS Y AUTO-AJUSTE
   if (rIdx > 5) {
     ws.autoFilter = `A4:K${rIdx - 1}`;
   }
   autoFitColumns(ws, 1, 4, 3);
 
-  // 5. DESCARGAR EXCEL
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1700,4 +1619,3 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
   const nombreArchivo = `Historial_Movimientos_SIGA_FMO_${fechaArch}.xlsx`;
   saveAs(blob, nombreArchivo);
 }
-

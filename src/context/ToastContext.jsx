@@ -408,17 +408,17 @@ export function ToastProvider({ children }) {
                   backgroundColor: isLime
                     ? 'rgba(132, 204, 22, 0.16)'
                     : isInfo
-                    ? 'rgba(56, 189, 248, 0.16)'
-                    : isWarning
-                    ? 'rgba(245, 158, 11, 0.16)'
-                    : 'rgba(244, 63, 94, 0.16)',
+                      ? 'rgba(56, 189, 248, 0.16)'
+                      : isWarning
+                        ? 'rgba(245, 158, 11, 0.16)'
+                        : 'rgba(244, 63, 94, 0.16)',
                   color: isLime
                     ? '#84CC16'
                     : isInfo
-                    ? '#38BDF8'
-                    : isWarning
-                    ? '#FBBF24'
-                    : '#FB7185',
+                      ? '#38BDF8'
+                      : isWarning
+                        ? '#FBBF24'
+                        : '#FB7185',
                 }}
               >
                 {toast.iconType === 'pencil' && <Pencil className="w-4 h-4" />}
@@ -714,17 +714,17 @@ export function ToastProvider({ children }) {
                   gap: '6px',
                   ...(confirmModal.isDanger !== false
                     ? {
-                        backgroundColor: 'var(--red, #e11d48)',
-                        borderColor: 'var(--red, #e11d48)',
-                        color: '#ffffff',
-                        boxShadow: '0 4px 12px rgba(225, 29, 72, 0.3)',
-                      }
+                      backgroundColor: 'var(--red, #e11d48)',
+                      borderColor: 'var(--red, #e11d48)',
+                      color: '#ffffff',
+                      boxShadow: '0 4px 12px rgba(225, 29, 72, 0.3)',
+                    }
                     : {
-                        backgroundColor: '#84CC16',
-                        borderColor: '#84CC16',
-                        color: '#0f172a',
-                        boxShadow: '0 4px 12px rgba(132, 204, 22, 0.25)',
-                      }),
+                      backgroundColor: '#84CC16',
+                      borderColor: '#84CC16',
+                      color: '#0f172a',
+                      boxShadow: '0 4px 12px rgba(132, 204, 22, 0.25)',
+                    }),
                 }}
               >
                 {confirmModal.isDanger !== false ? (
