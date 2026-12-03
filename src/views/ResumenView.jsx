@@ -7,6 +7,7 @@ import inventoryApi from '../services/inventoryApi';
 import { useAuth } from '../context/AuthContext';
 import CoordinadorMisSolicitudesSection from '../components/coordinador/CoordinadorMisSolicitudesSection';
 import ModuleConnectionState from '../components/common/ModuleConnectionState';
+import InventoryDistributionCard from '../components/dashboard/InventoryDistributionCard';
 
 export default function ResumenView({
   items = [],
@@ -96,14 +97,22 @@ export default function ResumenView({
           setKpisData(kpis);
         }
         const activosArr = Array.isArray(activosRes) ? activosRes : [];
+        const isPapeleriaItem = (c) => {
+          if (!c) return false;
+          const cat = String(c.categoria || c.category || '').trim();
+          const sub = String(c.subtipo || '').toLowerCase();
+          const idStr = String(c.id || '').toLowerCase();
+          return cat === 'Papelería' || sub === 'papeleria' || idStr.startsWith('pape');
+        };
         const consumiblesArr = Array.isArray(consumiblesRes)
           ? consumiblesRes.filter((c) => {
             if (!c) return false;
             const cat = String(c.categoria || c.category || '').trim();
-            const sub = String(c.subtipo || '').toLowerCase();
-            const idStr = String(c.id || '').toLowerCase();
-            return cat !== 'Papelería' && cat !== 'Mobiliario' && sub !== 'papeleria' && !idStr.startsWith('pape');
+            return cat !== 'Mobiliario' && !isPapeleriaItem(c);
           })
+          : [];
+        const papeleriaArr = Array.isArray(consumiblesRes)
+          ? consumiblesRes.filter(isPapeleriaItem)
           : [];
         const electronicaArr = Array.isArray(electronicaRes) ? electronicaRes : [];
         const mobiliarioArr = Array.isArray(mobiliarioRes) ? mobiliarioRes : [];
@@ -119,6 +128,8 @@ export default function ResumenView({
           equipos: activosArr.length,
           consumibles: consumiblesArr.length,
           consumiblesUnits: sumUnits(consumiblesArr, 'disponible'),
+          papeleriaRows: papeleriaArr.length,
+          papeleriaUnits: sumUnits(papeleriaArr, 'disponible'),
           electronicaRows: electronicaArr.length,
           electronicaUnits: electronicaArr.reduce((acc, r) => acc + parseSafeQty(r?.cantidad, 1), 0),
           mobiliarioRows: mobiliarioArr.length,
@@ -927,6 +938,13 @@ export default function ResumenView({
           )}
         </div>
       </section>
+
+      {/* GRÁFICA INTERACTIVA: DISTRIBUCIÓN DEL INVENTARIO POR MÓDULO */}
+      <InventoryDistributionCard
+        counts={catalogCounts || {}}
+        loading={kpisLoading && !catalogCounts}
+        onNavigate={onNavigate}
+      />
     </div>
   );
 }
