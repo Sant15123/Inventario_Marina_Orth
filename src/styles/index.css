@@ -3691,52 +3691,32 @@ tbody tr:hover {
     display: flex !important;
     justify-content: center !important;
     align-items: center !important;
-    min-height: 80vh !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    min-height: 75vh !important;
     width: 100% !important;
   }
 
-  .printable-label {
-    display: block !important;
-    width: 340px !important;
-    max-width: 340px !important;
+  .printable-label,
+  .qr-sticker-card {
     background: #ffffff !important;
-    color: #000000 !important;
-    border: 2px solid #000000 !important;
-    border-radius: 8px !important;
-    padding: 16px !important;
+    border: 1.5px dashed #9CA3AF !important;
+    border-radius: 14px !important;
     box-shadow: none !important;
+    break-inside: avoid !important;
     page-break-inside: avoid !important;
-    margin: 30px auto !important;
-  }
-
-  .badge-mo-icon {
-    background: #000000 !important;
-    color: #ffffff !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  .badge-titles strong {
-    color: #000000 !important;
+  .qr-sticker-standard {
+    width: 6cm !important;
+    min-height: 7cm !important;
   }
 
-  .qr-placa {
-    color: #000000 !important;
-    font-size: 20px !important;
-  }
-
-  .qr-name {
-    color: #000000 !important;
-  }
-
-  .qr-sede {
-    color: #000000 !important;
-  }
-
-  .qr-visual svg,
-  #consumible-qr-svg-container svg {
-    width: 160px !important;
-    height: 160px !important;
+  .qr-sticker-compact {
+    width: 5cm !important;
+    min-height: 5cm !important;
   }
 
   /* CASO 3: FICHA TÉCNICA PÚBLICA (Móvil / Detalle) */
@@ -3773,9 +3753,9 @@ tbody tr:hover {
   .qr-page-grid {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    grid-template-rows: repeat(3, 7.8cm) !important;
     gap: 12px !important;
     width: 100% !important;
+    justify-items: center !important;
     box-sizing: border-box !important;
     page-break-after: always !important;
     break-after: page !important;
@@ -3790,15 +3770,10 @@ tbody tr:hover {
   .qr-card-print {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    height: 7.8cm !important;
-    min-height: 7.8cm !important;
-    max-height: 8.0cm !important;
-    width: 100% !important;
     box-sizing: border-box !important;
     background: #ffffff !important;
-    color: #000000 !important;
-    border: 1px dashed rgba(109, 110, 113, 0.6) !important;
-    border-radius: 10px !important;
+    border: 1.5px dashed #9CA3AF !important;
+    border-radius: 14px !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }

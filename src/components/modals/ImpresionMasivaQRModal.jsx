@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { QRCodeSVG } from 'qrcode.react';
 import { Printer, X, Hash } from 'lucide-react';
+import QRStickerLabel from '../common/QRStickerLabel';
 
 /**
  * ImpresionMasivaQRModal - Reescritura Total con Estilos en Línea
@@ -16,6 +16,7 @@ export default function ImpresionMasivaQRModal({
     items && items.length > 0 ? 'seleccionados' : 'todos'
   );
   const [copiasPorItem, setCopiasPorItem] = useState(1);
+  const [sizeVariant, setSizeVariant] = useState('estandar');
   const [rangoDesde, setRangoDesde] = useState('');
   const [rangoHasta, setRangoHasta] = useState('');
 
@@ -101,6 +102,7 @@ export default function ImpresionMasivaQRModal({
       const codigo = it.placa || it.code || it.codigo || it.id || 'S-COD';
       const nombre = it.nombre || it.name || it.material || it.parentName || 'Equipo';
       const serial = it.serial && it.serial !== '—' ? it.serial : '';
+      const categoria = it.subcategoria || it.categoria || it.category || '';
       const sede = it.sede || it.ubicacion || 'OFICINA FMO';
       const qrUrl =
         it.qrUrl ||
@@ -114,8 +116,10 @@ export default function ImpresionMasivaQRModal({
           codigo,
           nombre,
           serial,
+          categoria,
           sede,
           qrUrl,
+          rawItem: it,
           copiaNumero: c + 1,
           totalCopias: copias,
         });
@@ -476,114 +480,26 @@ export default function ImpresionMasivaQRModal({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', // ⚠️ FORZAR 3 COLUMNAS REALES UNO AL LADO DEL OTRO
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                   gap: '14px',
+                  justifyItems: 'center',
                 }}
               >
                 {etiquetasAImprimir.map((item, idx) => (
-                  <div
+                  <QRStickerLabel
                     key={item.uniqueKey || idx}
-                    style={{
-                      backgroundColor: '#ffffff',
-                      border: '1.5px dashed #94a3b8',
-                      borderRadius: '12px',
-                      padding: '12px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      textAlign: 'center',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    {/* Encabezado compacto: Isotipo FMO (22x22px) + FUNDACIÓN MARINA ORTH */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        borderBottom: '2px solid #abd037',
-                        paddingBottom: '6px',
-                        marginBottom: '8px',
-                        width: '100%',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <img
-                        src="/logo-marina-orth.png"
-                        alt="FMO"
-                        style={{
-                          width: '22px',
-                          height: '22px',
-                          flexShrink: 0,
-                          borderRadius: '50%',
-                          objectFit: 'contain',
-                        }}
-                      />
-                      <div style={{ textAlign: 'left' }}>
-                        <div
-                          style={{
-                            fontSize: '9px',
-                            fontWeight: 800,
-                            color: '#013a52',
-                            lineHeight: 1.1,
-                          }}
-                        >
-                          FUNDACIÓN MARINA ORTH
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '7px',
-                            fontWeight: 600,
-                            color: '#6d6e71',
-                          }}
-                        >
-                          CONTROL DE ACTIVOS FIJOS
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* QR Compacto y Nítido */}
-                    <div style={{ margin: '4px 0' }}>
-                      <QRCodeSVG size={96} value={item.qrUrl} level="M" includeMargin={false} />
-                    </div>
-
-                    {/* Datos del equipo */}
-                    <div
-                      style={{
-                        fontSize: '12px',
-                        fontWeight: 900,
-                        color: '#000000',
-                        marginTop: '8px',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      {item.codigo}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: '#013a52',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        maxWidth: '100%',
-                        marginTop: '2px',
-                      }}
-                      title={item.nombre}
-                    >
-                      {item.nombre}
-                    </div>
-                    <div style={{ fontSize: '9px', color: '#6d6e71', marginTop: '2px' }}>
-                      S/N: {item.serial || 'N/A'} •{' '}
-                      <span style={{ color: '#659c1e', fontWeight: 700 }}>{item.sede}</span>
-                      {item.totalCopias > 1 && (
-                        <span style={{ color: '#6d6e71', marginLeft: '4px' }}>
-                          (c.{item.copiaNumero})
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                    codigo={item.codigo}
+                    nombre={item.nombre}
+                    serial={item.serial}
+                    categoria={item.categoria}
+                    sede={item.sede}
+                    qrUrl={item.qrUrl}
+                    item={item.rawItem}
+                    sizeVariant={sizeVariant}
+                    copiaNumero={item.copiaNumero}
+                    totalCopias={item.totalCopias}
+                    style={{ width: '100%' }}
+                  />
                 ))}
               </div>
             )}
@@ -593,17 +509,48 @@ export default function ImpresionMasivaQRModal({
           <div
             style={{
               padding: '12px 24px',
-              borderTop: '1px solid #e2e8f0',
+              borderTop: '1px solid var(--line, #e2e8f0)',
               flexShrink: 0,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              backgroundColor: '#ffffff',
+              flexWrap: 'wrap',
+              gap: '10px',
+              backgroundColor: 'var(--surface, #ffffff)',
             }}
           >
-            <span style={{ fontSize: '12px', color: '#6d6e71' }}>
-              9 etiquetas por hoja Carta (3×3)
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-dim, #6d6e71)' }}>
+                9 etiquetas por hoja Carta (3×3)
+              </span>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                {[
+                  { id: 'estandar', label: 'Estándar 6×7 cm' },
+                  { id: 'compacta', label: 'Compacta 5×5 cm' },
+                ].map((opt) => {
+                  const active = sizeVariant === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSizeVariant(opt.id)}
+                      style={{
+                        padding: '4px 9px',
+                        borderRadius: '8px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: active ? '1.5px solid #7B2CBF' : '1px solid var(--line, #cbd5e1)',
+                        backgroundColor: active ? 'rgba(123, 44, 191, 0.12)' : 'transparent',
+                        color: active ? '#7B2CBF' : 'var(--text-dim, #6d6e71)',
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div style={{ display: 'flex', gap: '10px' }}>
               <button
                 type="button"
@@ -611,10 +558,10 @@ export default function ImpresionMasivaQRModal({
                 style={{
                   padding: '8px 16px',
                   borderRadius: '10px',
-                  border: '1px solid #cbd5e1',
-                  color: '#6d6e71',
+                  border: '1px solid var(--line, #cbd5e1)',
+                  color: 'var(--text-dim, #6d6e71)',
                   fontWeight: 600,
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'transparent',
                   cursor: 'pointer',
                   fontSize: '13px',
                 }}
@@ -627,8 +574,8 @@ export default function ImpresionMasivaQRModal({
                 style={{
                   padding: '8px 20px',
                   borderRadius: '10px',
-                  backgroundColor: '#abd037',
-                  color: '#013a52',
+                  backgroundColor: '#7B2CBF',
+                  color: '#FFFFFF',
                   fontWeight: 700,
                   border: 'none',
                   cursor: 'pointer',
@@ -638,7 +585,8 @@ export default function ImpresionMasivaQRModal({
                   gap: '6px',
                 }}
               >
-                🖨️ Imprimir Hoja
+                <Printer size={15} />
+                <span>Imprimir ahora</span>
               </button>
             </div>
           </div>
@@ -658,120 +606,29 @@ export default function ImpresionMasivaQRModal({
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gridTemplateRows: 'repeat(3, 7.8cm)',
                   gap: '12px',
                   width: '100%',
                   boxSizing: 'border-box',
+                  justifyItems: 'center',
                   pageBreakAfter: pageIdx < paginasDeEtiquetas.length - 1 ? 'always' : 'auto',
                   breakAfter: pageIdx < paginasDeEtiquetas.length - 1 ? 'page' : 'auto',
                 }}
               >
                 {pagina.map((item, idx) => (
-                  <div
+                  <QRStickerLabel
                     key={item.uniqueKey || idx}
+                    codigo={item.codigo}
+                    nombre={item.nombre}
+                    serial={item.serial}
+                    categoria={item.categoria}
+                    sede={item.sede}
+                    qrUrl={item.qrUrl}
+                    item={item.rawItem}
+                    sizeVariant={sizeVariant}
+                    copiaNumero={item.copiaNumero}
+                    totalCopias={item.totalCopias}
                     className="qr-card-3x3-print"
-                    style={{
-                      backgroundColor: '#ffffff',
-                      border: '1.5px dashed #6d6e71',
-                      borderRadius: '10px',
-                      padding: '10px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      textAlign: 'center',
-                      boxSizing: 'border-box',
-                      justifyContent: 'space-between',
-                      height: '7.8cm',
-                      minHeight: '7.8cm',
-                      maxHeight: '8.0cm',
-                      pageBreakInside: 'avoid',
-                      breakInside: 'avoid',
-                    }}
-                  >
-                    {/* Encabezado compacto */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        borderBottom: '2px solid #abd037',
-                        paddingBottom: '5px',
-                        marginBottom: '6px',
-                        width: '100%',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <img
-                        src="/logo-marina-orth.png"
-                        alt="FMO"
-                        style={{
-                          width: '22px',
-                          height: '22px',
-                          flexShrink: 0,
-                          borderRadius: '50%',
-                          objectFit: 'contain',
-                        }}
-                      />
-                      <div style={{ textAlign: 'left' }}>
-                        <div
-                          style={{
-                            fontSize: '9px',
-                            fontWeight: 800,
-                            color: '#013a52',
-                            lineHeight: 1.1,
-                          }}
-                        >
-                          FUNDACIÓN MARINA ORTH
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '7px',
-                            fontWeight: 600,
-                            color: '#6d6e71',
-                          }}
-                        >
-                          CONTROL DE ACTIVOS FIJOS
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* QR Compacto */}
-                    <div style={{ margin: '4px 0' }}>
-                      <QRCodeSVG size={96} value={item.qrUrl} level="M" includeMargin={false} />
-                    </div>
-
-                    {/* Datos del equipo */}
-                    <div style={{ width: '100%', marginTop: '6px' }}>
-                      <div
-                        style={{
-                          fontSize: '12px',
-                          fontWeight: 900,
-                          color: '#000000',
-                          letterSpacing: '0.05em',
-                        }}
-                      >
-                        {item.codigo}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          color: '#013a52',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          maxWidth: '100%',
-                          marginTop: '2px',
-                        }}
-                      >
-                        {item.nombre}
-                      </div>
-                      <div style={{ fontSize: '9px', color: '#6d6e71', marginTop: '2px' }}>
-                        S/N: {item.serial || 'N/A'} •{' '}
-                        <span style={{ color: '#659c1e', fontWeight: 700 }}>{item.sede}</span>
-                      </div>
-                    </div>
-                  </div>
+                  />
                 ))}
               </div>
             ))}
