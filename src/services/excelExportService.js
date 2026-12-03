@@ -257,28 +257,43 @@ function styleHeaderCell(
 }
 
 /**
- * Crea banner superior (altura 44 pt) con logo en col A y título/subtítulo alineados a la izquierda desde col B.
+ * Convierte índice de columna 1-based a letra de Excel (1 -> 'A', 8 -> 'H').
+ */
+function colIndexToLetter(colIdx) {
+  let letter = '';
+  let n = colIdx;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letter || 'A';
+}
+
+/**
+ * Crea banner superior (altura 44 pt) con logo en col A y título/subtítulo centrados en el área visible.
  */
 function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme, logoImageId = null) {
   const accentBorder = theme.accentBorder || COLORS.lime;
   const subTextColor = theme.subText || COLORS.white;
+  const titleEndCol = colIndexToLetter(Math.min(totalCols, 8));
 
   const bannerRow = ws.getRow(1);
   bannerRow.height = 44;
   for (let c = 1; c <= totalCols; c++) {
     bannerRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.banner } };
   }
-  ws.mergeCells(`B1:${lastColLetter}1`);
+  ws.mergeCells(`B1:${titleEndCol}1`);
   const t1 = ws.getCell('B1');
   t1.value = title;
   t1.font = { name: 'Poppins', size: 14, bold: true, color: { argb: theme.text } };
   t1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.banner } };
-  t1.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  t1.alignment = { horizontal: 'center', vertical: 'middle' };
 
   if (logoImageId !== null && logoImageId !== undefined) {
     try {
       ws.addImage(logoImageId, {
-        tl: { col: 0.12, row: 0.12 },
+        tl: { col: 0.28, row: 0.12 },
         ext: { width: 108, height: 44 },
       });
     } catch (_) {}
@@ -293,11 +308,11 @@ function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme,
       bottom: { style: 'medium', color: { argb: accentBorder } },
     };
   }
-  ws.mergeCells(`B2:${lastColLetter}2`);
+  ws.mergeCells(`B2:${titleEndCol}2`);
   const t2 = ws.getCell('B2');
   t2.value = subtitle;
   t2.font = { name: 'Poppins', size: 10, italic: true, color: { argb: subTextColor } };
-  t2.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  t2.alignment = { horizontal: 'center', vertical: 'middle' };
 
   ws.getRow(3).height = 6;
   ws.getRow(4).height = 6;
@@ -344,7 +359,7 @@ function autoFitColumns(worksheet, minCol = 1, startRow = 5, margin = 4) {
         });
       }
     });
-    col.width = Math.min(Math.max(maxLength + margin, idx === 0 ? 18 : 13), 50);
+    col.width = Math.min(Math.max(maxLength + margin, idx === 0 ? 21 : 13), 50);
   });
 }
 
@@ -571,7 +586,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   if (logoImageId !== null) {
     try {
       sheetResumen.addImage(logoImageId, {
-        tl: { col: 1.08, row: 1.12 },
+        tl: { col: 1.22, row: 1.12 },
         ext: { width: 128, height: 52 },
       });
     } catch (_) {}
@@ -611,7 +626,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
   const aplicarFilaSubheader = (rowNum, valores) => {
     const row = sheetResumen.getRow(rowNum);
-    row.height = 32;
+    row.height = 38;
     valores.forEach((val, i) => {
       const c = row.getCell(i + 2);
       c.value = val;
@@ -1387,18 +1402,18 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
   for (let c = 1; c <= 12; c++) {
     bannerRowCompras.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.banner } };
   }
-  ws.mergeCells('B1:L1');
+  ws.mergeCells('B1:H1');
   const titleCell = ws.getCell('B1');
   titleCell.value = 'FUNDACIÓN MARINA ORTH — SISTEMA DE GESTIÓN Y ADQUISICIONES STEAM (SIGA-FMO)';
   titleCell.font = { name: 'Poppins', size: 13, bold: true, color: { argb: COLORS.white } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.banner } };
-  titleCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
   if (logoBuffer) {
     try {
       const logoComprasId = workbook.addImage({ buffer: logoBuffer, extension: 'png' });
       ws.addImage(logoComprasId, {
-        tl: { col: 0.12, row: 0.12 },
+        tl: { col: 0.28, row: 0.12 },
         ext: { width: 102, height: 42 },
       });
     } catch (_) {}
@@ -1410,11 +1425,11 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
     subRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.sub } };
     subRow.getCell(c).border = { bottom: { style: 'medium', color: { argb: COLORS.lime } } };
   }
-  ws.mergeCells('B2:L2');
+  ws.mergeCells('B2:H2');
   const subtitleCell = ws.getCell('B2');
   subtitleCell.value = `REPORTE OFICIAL DE SUGERENCIAS DE COMPRA${filtroTexto} · Generado el ${fechaStr} a las ${horaStr}`;
   subtitleCell.font = { name: 'Poppins', size: 10, italic: true, color: { argb: COLORS.white } };
-  subtitleCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+  subtitleCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
   ws.getRow(3).height = 8;
 
@@ -1571,18 +1586,18 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
   for (let c = 1; c <= 11; c++) {
     bannerRowHist.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.banner } };
   }
-  ws.mergeCells('B1:K1');
+  ws.mergeCells('B1:H1');
   const bannerCell = ws.getCell('B1');
   bannerCell.value = 'FUNDACIÓN MARINA ORTH — BITÁCORA GENERAL DE AUDITORÍA Y MOVIMIENTOS HISTÓRICOS';
   bannerCell.font = { name: 'Poppins', size: 13, bold: true, color: { argb: COLORS.white } };
   bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.banner } };
-  bannerCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  bannerCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
   if (logoBuffer) {
     try {
       const logoHistId = workbook.addImage({ buffer: logoBuffer, extension: 'png' });
       ws.addImage(logoHistId, {
-        tl: { col: 0.12, row: 0.12 },
+        tl: { col: 0.28, row: 0.12 },
         ext: { width: 102, height: 42 },
       });
     } catch (_) {}
@@ -1594,12 +1609,12 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
     subRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.sub } };
     subRow.getCell(c).border = { bottom: { style: 'medium', color: { argb: COLORS.lime } } };
   }
-  ws.mergeCells('B2:K2');
+  ws.mergeCells('B2:H2');
   const subCell = ws.getCell('B2');
   const hoyStr = new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' });
   subCell.value = `Generado el ${hoyStr} | Sistema Integrado de Gestión y Auditoría (SIGA-FMO) | Total de registros: ${movimientos.length}`;
   subCell.font = { name: 'Poppins', size: 9.5, italic: true, color: { argb: COLORS.white } };
-  subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  subCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
   ws.getRow(3).height = 8;
 
