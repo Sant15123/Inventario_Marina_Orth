@@ -533,6 +533,13 @@ export default function ResumenView({
         kpis={heroKpis}
       />
 
+      {/* GRÁFICA INTERACTIVA: DISTRIBUCIÓN DEL INVENTARIO POR MÓDULO */}
+      <InventoryDistributionCard
+        counts={catalogCounts || {}}
+        loading={kpisLoading && !catalogCounts}
+        onNavigate={onNavigate}
+      />
+
       {/* TARJETAS MÉTRICAS EN CUADRÍCULA DE 2 COLUMNAS */}
       <div className="visorth-metric-grid">
         {metricCards.map((card) => (
@@ -938,13 +945,6 @@ export default function ResumenView({
           )}
         </div>
       </section>
-
-      {/* GRÁFICA INTERACTIVA: DISTRIBUCIÓN DEL INVENTARIO POR MÓDULO */}
-      <InventoryDistributionCard
-        counts={catalogCounts || {}}
-        loading={kpisLoading && !catalogCounts}
-        onNavigate={onNavigate}
-      />
     </div>
   );
 }
