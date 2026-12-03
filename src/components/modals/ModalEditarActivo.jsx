@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { X, Laptop, Loader2, CheckCircle } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { supabase } from '../../services/supabase';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
+import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 
 const CATEGORIAS_TECNOLOGICAS = [
   'Portátiles',
@@ -48,7 +49,6 @@ export default function ModalEditarActivo({
   const { showEditSuccess, showError } = useToast();
   const itemActivo = activo || equipo;
 
-  const [sedesList] = useState(() => (Array.isArray(propSedes) && propSedes.length > 0 ? propSedes : ['Medellín', 'El Carmen de Viboral', 'La Ceja', 'El Retiro', 'Santuario']));
   const [internalSubmitting, setInternalSubmitting] = useState(false);
   const [btnHover, setBtnHover] = useState(false);
   const [internalPasoActual, setInternalPasoActual] = useState(1);
@@ -79,6 +79,7 @@ export default function ModalEditarActivo({
   const formData = isControlledForm ? externalFormData : internalFormData;
   const setFormData = isControlledForm ? externalSetFormData : setInternalFormData;
   const isSubmitting = externalSubmitting !== undefined ? externalSubmitting : internalSubmitting;
+  const sedesOptions = useMemo(() => buildSedeOptions(propSedes, formData.sede), [propSedes, formData.sede]);
 
   useEffect(() => {
     if (!isOpen || !itemActivo) {
@@ -88,7 +89,7 @@ export default function ModalEditarActivo({
 
     setPasoActual(1);
 
-    const sedeReal = itemActivo.sede || itemActivo.ubicacion || 'Medellín';
+    const sedeReal = resolveNormalizedSede(itemActivo, propSedes, 'Medellín');
     const condicionReal = itemActivo.condicion || itemActivo.condicion_fisica || itemActivo.estado_fisico || 'Bueno';
     const estadoReal = itemActivo.estado_operativo || itemActivo.estado || (itemActivo.status === 'prestado' ? 'En campo / Prestado' : 'Disponible');
 
@@ -158,7 +159,7 @@ export default function ModalEditarActivo({
         showError('Validación', 'El serial del fabricante es obligatorio.');
         return false;
       }
-      if (!formData.sede) {
+      if (!(formData.sede || '').trim()) {
         showError('Validación', 'La sede institucional es obligatoria.');
         return false;
       }
@@ -782,14 +783,14 @@ export default function ModalEditarActivo({
                     </label>
                     <select
                       name="sede"
-                      value={formData.sede || 'Medellín'}
+                      value={formData.sede || ''}
                       onChange={handleChange}
                       style={{
                         width: '100%',
                         padding: '8px 10px',
                         borderRadius: '9px',
                         border: '1.5px solid var(--line, #cbd5e1)',
-                        backgroundColor: 'var(--surface, #ffffff)',
+                        backgroundColor: 'var(--bg-input, #ffffff)',
                         color: 'var(--text, #0f172a)',
                         fontSize: '13px',
                         fontFamily: "'Poppins', sans-serif",
@@ -797,7 +798,8 @@ export default function ModalEditarActivo({
                         outline: 'none',
                       }}
                     >
-                      {sedesList.map((s) => (
+                      <option value="">Seleccione una sede...</option>
+                      {sedesOptions.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>

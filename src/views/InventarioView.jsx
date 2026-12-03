@@ -2,6 +2,7 @@ import FmoCobrandingBadge from '../components/common/FmoCobrandingBadge';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../components/common/ProgramAreaBadge';
 import ProgramBadge, { PROGRAM_ASSETS } from '../components/ProgramBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../utils/programThemes';
+import { resolveNormalizedSede, buildSedeOptions } from '../utils/sedeUtils';
 import {
   FmoProgramBadge,
   RoboticaIcon,
@@ -1329,15 +1330,29 @@ export default function InventarioView({
 
   // Sincronizar datos del formulario cuando cambia el equipo a editar o abre el modal
   useEffect(() => {
-    if (equipoParaEditar) {
+    if (equipoParaEditar && modalEditarEquipoOpen) {
+      const sedeNorm = resolveNormalizedSede(equipoParaEditar, sedesList, 'Medellín');
+      const estadoNorm =
+        equipoParaEditar.estado_operativo ||
+        equipoParaEditar.estado ||
+        (equipoParaEditar.status === 'prestado' ? 'En campo / Prestado' : 'Disponible');
+      const areaNorm =
+        equipoParaEditar.area_asignada ||
+        equipoParaEditar.area_proceso ||
+        equipoParaEditar.area ||
+        'Nuevas Tecnologías';
       setFormDataEditarEquipo({
         placa: equipoParaEditar.placa || equipoParaEditar.codigo || (equipoParaEditar.units && equipoParaEditar.units[0]?.placa) || '',
         nombre: equipoParaEditar.nombre || equipoParaEditar.equipo || equipoParaEditar.material || equipoParaEditar.name || '',
         categoria: equipoParaEditar.categoria || equipoParaEditar.category || 'Portátiles',
-        condicion: equipoParaEditar.condicion || equipoParaEditar.estado_fisico || equipoParaEditar.estado || 'Bueno',
+        condicion: equipoParaEditar.condicion || equipoParaEditar.condicion_fisica || equipoParaEditar.estado_fisico || 'Bueno',
+        estado: estadoNorm,
+        estado_operativo: estadoNorm,
         cantidad: 1,
-        area: equipoParaEditar.area || 'Tecnología',
-        ubicacion: equipoParaEditar.ubicacion || equipoParaEditar.sede || equipoParaEditar.location || 'Oficina Medellín',
+        area: areaNorm,
+        area_asignada: areaNorm,
+        sede: sedeNorm,
+        ubicacion: equipoParaEditar.ubicacion || equipoParaEditar.location || sedeNorm,
         ubicacion_estante: equipoParaEditar.ubicacion_estante || (equipoParaEditar.units && equipoParaEditar.units[0]?.ubicacion_estante) || '',
         descripcion: (equipoParaEditar.descripcion && equipoParaEditar.descripcion !== 'Sin descripción general registrada.')
           ? equipoParaEditar.descripcion
@@ -1351,15 +1366,19 @@ export default function InventarioView({
         responsable: equipoParaEditar.responsable || equipoParaEditar.custodio || 'Bodega Central',
         proveedor: equipoParaEditar.proveedor || '',
         valor_compra: equipoParaEditar.valor_compra ?? equipoParaEditar.valor_unitario ?? '',
+        valor_estimado: equipoParaEditar.valor_compra ?? equipoParaEditar.valor_estimado ?? equipoParaEditar.valor_unitario ?? '',
         valor_total: equipoParaEditar.valor_total ?? '',
-        fecha_compra: equipoParaEditar.fecha_compra ? equipoParaEditar.fecha_compra.split('T')[0] : '',
-        fecha_vencimiento_garantia: equipoParaEditar.fecha_vencimiento_garantia || equipoParaEditar.garantia ? (equipoParaEditar.fecha_vencimiento_garantia || equipoParaEditar.garantia).split('T')[0] : '',
+        fecha_compra: equipoParaEditar.fecha_compra ? String(equipoParaEditar.fecha_compra).split('T')[0] : '',
+        fecha_adquisicion: equipoParaEditar.fecha_compra
+          ? String(equipoParaEditar.fecha_compra).split('T')[0]
+          : (equipoParaEditar.fecha_adquisicion ? String(equipoParaEditar.fecha_adquisicion).split('T')[0] : ''),
+        fecha_vencimiento_garantia: equipoParaEditar.fecha_vencimiento_garantia || equipoParaEditar.garantia ? String(equipoParaEditar.fecha_vencimiento_garantia || equipoParaEditar.garantia).split('T')[0] : '',
         claves_otros: equipoParaEditar.claves_otros || '',
         observaciones: equipoParaEditar.observaciones || equipoParaEditar.notas || equipoParaEditar.notes || '',
         en_contabilidad: Boolean(equipoParaEditar.en_contabilidad),
       });
     }
-  }, [equipoParaEditar, modalEditarEquipoOpen]);
+  }, [equipoParaEditar, modalEditarEquipoOpen, sedesList]);
 
   // Modal de QR para Consumible
   const [qrConsumibleItem, setQrConsumibleItem] = useState(null);
@@ -1836,8 +1855,9 @@ export default function InventarioView({
 
       // Priorizar datos de la fila de inventario si vino seleccionada
       const itemCombinado = { ...equipo, ...equipoFresco };
-      const sedeReal = itemCombinado.sede || itemCombinado.ubicacion || itemCombinado.ubicacion_fisica || 'Medellín';
+      const sedeReal = resolveNormalizedSede(itemCombinado, sedesList, 'Medellín');
       const condicionReal = itemCombinado.condicion_fisica || itemCombinado.condicion || itemCombinado.estado_fisico || itemCombinado.estado || 'Bueno';
+      const estadoReal = itemCombinado.estado_operativo || itemCombinado.estado || 'Disponible';
 
       // Sincronizar el estado del formulario con los datos en tiempo real
       setFormDataEditarEquipo({
@@ -1876,7 +1896,8 @@ export default function InventarioView({
         valor_comercial: itemCombinado.valor_comercial || itemCombinado.valor_compra || '',
         valor_compra: itemCombinado.valor_compra !== '' && itemCombinado.valor_compra != null ? itemCombinado.valor_compra : (itemCombinado.valor_comercial || ''),
         valor_total: itemCombinado.valor_total !== '' && itemCombinado.valor_total != null ? itemCombinado.valor_total : '',
-        estado_operativo: itemCombinado.estado_operativo || itemCombinado.estado || 'Disponible',
+        estado: estadoReal,
+        estado_operativo: estadoReal,
         fecha_vencimiento_garantia: itemCombinado.fecha_vencimiento_garantia ? itemCombinado.fecha_vencimiento_garantia.split('T')[0] : (itemCombinado.garantia ? itemCombinado.garantia.split('T')[0] : ''),
         claves_otros: itemCombinado.claves_otros || '',
         observaciones: itemCombinado.observaciones || itemCombinado.notas || itemCombinado.notes || '',
@@ -1886,8 +1907,9 @@ export default function InventarioView({
       setModalEditarEquipoOpen(true);
     } catch (error) {
       console.error('Error al consultar datos en tiempo real del equipo:', error);
-      const sedeReal = equipo.sede || equipo.ubicacion || equipo.ubicacion_fisica || 'Medellín';
+      const sedeReal = resolveNormalizedSede(equipo, sedesList, 'Medellín');
       const condicionReal = equipo.condicion_fisica || equipo.condicion || equipo.estado_fisico || equipo.estado || 'Bueno';
+      const estadoReal = equipo.estado_operativo || equipo.estado || 'Disponible';
 
       // Fallback al objeto actual si falla la red
       setFormDataEditarEquipo({
@@ -1926,7 +1948,8 @@ export default function InventarioView({
         valor_comercial: equipo.valor_comercial || equipo.valor_compra || '',
         valor_compra: equipo.valor_compra || equipo.valor_comercial || '',
         valor_total: equipo.valor_total || '',
-        estado_operativo: equipo.estado_operativo || equipo.estado || 'Disponible',
+        estado: estadoReal,
+        estado_operativo: estadoReal,
         fecha_vencimiento_garantia: equipo.fecha_vencimiento_garantia || '',
         claves_otros: equipo.claves_otros || '',
         observaciones: equipo.observaciones || '',
@@ -1980,9 +2003,9 @@ export default function InventarioView({
         condicion: formDataEditarEquipo.condicion || 'Nuevo',
         area: areaAsignada,
         area_asignada: areaAsignada,
-        ubicacion: formDataEditarEquipo.ubicacion?.trim() || 'Oficina Medellín',
+        ubicacion: formDataEditarEquipo.ubicacion?.trim() || formDataEditarEquipo.sede?.trim() || 'Oficina Medellín',
         ubicacion_estante: formDataEditarEquipo.ubicacion_estante?.trim() || '',
-        sede: formDataEditarEquipo.ubicacion || formDataEditarEquipo.sede || 'Medellín',
+        sede: (formDataEditarEquipo.sede || formDataEditarEquipo.ubicacion || 'Medellín').trim(),
         cantidad: 1,
         descripcion: formDataEditarEquipo.descripcion?.trim() || '',
         caracteristica_1: formDataEditarEquipo.caracteristica_1?.trim() || '',
@@ -1990,7 +2013,7 @@ export default function InventarioView({
         caracteristica_3: formDataEditarEquipo.caracteristica_3?.trim() || '',
         responsable: formDataEditarEquipo.responsable?.trim() || 'Bodega Central',
         custodio: formDataEditarEquipo.responsable !== 'Bodega Central' ? formDataEditarEquipo.responsable : null,
-        estado: formDataEditarEquipo.condicion || 'Disponible',
+        estado: formDataEditarEquipo.estado || formDataEditarEquipo.estado_operativo || 'Disponible',
         proveedor: formDataEditarEquipo.proveedor?.trim() || '',
         valor_compra: formDataEditarEquipo.valor_compra !== '' ? formDataEditarEquipo.valor_compra : null,
         valor_total: formDataEditarEquipo.valor_total !== '' ? formDataEditarEquipo.valor_total : null,
@@ -2181,6 +2204,7 @@ export default function InventarioView({
     const esPapeleria = activeTab === 'papeleria' || item.categoria === 'Papelería' || item.category === 'Papelería' || item.subtipo === 'papeleria' || String(itemId).toLowerCase().startsWith('pape');
     const savedArea = customAreas[itemId];
     const areaInicial = savedArea || item.area_asignada || item.area || (esPapeleria ? 'TeachLabs' : 'Robótica');
+    const sedeConsumible = resolveNormalizedSede(item, sedesList, 'Medellín');
     setFormDataEditar({
       id: item.codigo || item.id_referencia || item.placa || item.id || '',
       material: item.material || item.name || '',
@@ -2188,7 +2212,8 @@ export default function InventarioView({
       subtipo: esPapeleria ? 'papeleria' : (item.subtipo || 'robotica'),
       area: areaInicial,
       area_asignada: areaInicial,
-      ubicacion: item.ubicacion || item.location || 'Oficina FMO',
+      sede: sedeConsumible,
+      ubicacion: sedeConsumible,
       ubicacion_estante: item.ubicacion_estante || '',
       disponible: item.disponible ?? item.quantity ?? 0,
       minimo: item.minimo ?? item.minStock ?? (esPapeleria ? 3 : 5),
@@ -6942,19 +6967,17 @@ export default function InventarioView({
                         </label>
                         <select
                           name="ubicacion"
-                          value={formDataEditar.ubicacion || formDataEditar.sede || sedesList[0] || 'Medellín'}
+                          value={formDataEditar.ubicacion || formDataEditar.sede || ''}
                           onChange={(e) => setFormDataEditar({ ...formDataEditar, ubicacion: e.target.value, sede: e.target.value })}
                           className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
                           style={{
-                            backgroundColor: 'var(--bg, #0f172a)',
+                            backgroundColor: 'var(--bg-input, #ffffff)',
                             color: 'var(--text, #f8fafc)',
                             borderColor: 'var(--line, #334155)',
                           }}
                         >
-                          {formDataEditar.ubicacion && !sedesList.includes(formDataEditar.ubicacion) && (
-                            <option value={formDataEditar.ubicacion}>{formDataEditar.ubicacion}</option>
-                          )}
-                          {sedesList.map((s) => (
+                          <option value="">Seleccione una sede...</option>
+                          {buildSedeOptions(sedesList, formDataEditar.ubicacion || formDataEditar.sede).map((s) => (
                             <option key={s} value={s}>
                               {s}
                             </option>
@@ -7862,19 +7885,17 @@ export default function InventarioView({
                         </label>
                         <select
                           name="ubicacion"
-                          value={formDataNuevo.ubicacion || formDataNuevo.sede || sedesList[0] || 'Medellín'}
+                          value={formDataNuevo.ubicacion || formDataNuevo.sede || ''}
                           onChange={(e) => setFormDataNuevo({ ...formDataNuevo, ubicacion: e.target.value, sede: e.target.value })}
                           className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
                           style={{
-                            backgroundColor: 'var(--bg, #0f172a)',
+                            backgroundColor: 'var(--bg-input, #ffffff)',
                             color: 'var(--text, #f8fafc)',
                             borderColor: 'var(--line, #334155)',
                           }}
                         >
-                          {formDataNuevo.ubicacion && !sedesList.includes(formDataNuevo.ubicacion) && (
-                            <option value={formDataNuevo.ubicacion}>{formDataNuevo.ubicacion}</option>
-                          )}
-                          {sedesList.map((s) => (
+                          <option value="">Seleccione una sede...</option>
+                          {buildSedeOptions(sedesList, formDataNuevo.ubicacion || formDataNuevo.sede).map((s) => (
                             <option key={s} value={s}>
                               {s}
                             </option>

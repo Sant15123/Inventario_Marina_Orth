@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
   Laptop,
@@ -74,7 +75,7 @@ export default function ModalRegistroEquipoTecnologico({
     condicion: 'Bueno',
     estado: 'Disponible',
     area_asignada: 'Nuevas Tecnologías',
-    sede: sedes[0] || 'Medellín',
+    sede: resolveNormalizedSede(sedes[0] || 'Medellín', sedes, 'Medellín'),
     ubicacion: 'Sala de Sistemas / Oficina Medellín',
     responsable: 'Bodega Central',
     fecha_adquisicion: new Date().toISOString().split('T')[0],
@@ -83,6 +84,7 @@ export default function ModalRegistroEquipoTecnologico({
   };
 
   const [formData, setFormData] = useState(initialForm);
+  const sedesOptions = useMemo(() => buildSedeOptions(sedes, formData.sede), [sedes, formData.sede]);
 
   // Sincronizar formulario al abrir o cambiar de modo
   useEffect(() => {
@@ -108,7 +110,7 @@ export default function ModalRegistroEquipoTecnologico({
         condicion: equipoAEditar.condicion || equipoAEditar.condicion_fisica || equipoAEditar.estado_fisico || 'Bueno',
         estado: equipoAEditar.estado_operativo || equipoAEditar.estado || 'Disponible',
         area_asignada: equipoAEditar.area_asignada || equipoAEditar.area_proceso || equipoAEditar.area || 'Nuevas Tecnologías',
-        sede: equipoAEditar.sede || equipoAEditar.ubicacion || sedes[0] || 'Medellín',
+        sede: resolveNormalizedSede(equipoAEditar, sedes, sedes[0] || 'Medellín'),
         ubicacion: equipoAEditar.ubicacion || equipoAEditar.ubicacion_estante || 'Sala de Sistemas / Oficina Medellín',
         responsable: equipoAEditar.responsable || equipoAEditar.custodio || 'Bodega Central',
         fecha_adquisicion: equipoAEditar.fecha_compra
@@ -211,7 +213,7 @@ export default function ModalRegistroEquipoTecnologico({
         showError('Validación', 'El número de serial (S/N) del fabricante es obligatorio.');
         return false;
       }
-      if (!formData.sede) {
+      if (!(formData.sede || '').trim()) {
         showError('Validación', 'La sede institucional es obligatoria.');
         return false;
       }
@@ -876,14 +878,14 @@ export default function ModalRegistroEquipoTecnologico({
                     </label>
                     <select
                       name="sede"
-                      value={formData.sede}
+                      value={formData.sede || ''}
                       onChange={handleChange}
                       style={{
                         width: '100%',
                         padding: '8px 10px',
                         borderRadius: '9px',
                         border: '1.5px solid var(--line, #cbd5e1)',
-                        backgroundColor: 'var(--surface, #ffffff)',
+                        backgroundColor: 'var(--bg-input, #ffffff)',
                         color: 'var(--text, #0f172a)',
                         fontSize: '13px',
                         fontFamily: "'Poppins', sans-serif",
@@ -891,7 +893,8 @@ export default function ModalRegistroEquipoTecnologico({
                         outline: 'none',
                       }}
                     >
-                      {sedes.map((s) => (
+                      <option value="">Seleccione una sede...</option>
+                      {sedesOptions.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>

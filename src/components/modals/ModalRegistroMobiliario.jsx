@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
   Loader2,
@@ -67,7 +68,7 @@ export default function ModalRegistroMobiliario({
     nombre: '',
     categoria: 'Mesas y Escritorios',
     condicion_fisica: 'Bueno',
-    sede: sedes[0] || 'Medellín',
+    sede: resolveNormalizedSede(sedes[0] || 'Medellín', sedes, 'Medellín'),
     ubicacion: '',
     material: 'Madera / MDF',
     color: '',
@@ -84,6 +85,7 @@ export default function ModalRegistroMobiliario({
   };
 
   const [formData, setFormData] = useState(initialForm);
+  const sedesOptions = useMemo(() => buildSedeOptions(sedes, formData.sede), [sedes, formData.sede]);
 
   // Sincronizar estado del formulario con muebleAEditar o autocompletar placa si es nuevo
   useEffect(() => {
@@ -106,7 +108,7 @@ export default function ModalRegistroMobiliario({
         material: muebleAEditar.material || muebleAEditar.material_fabricacion || 'Madera / MDF',
         color: muebleAEditar.color || '',
         dimensiones: muebleAEditar.dimensiones || '',
-        sede: muebleAEditar.sede || muebleAEditar.ubicacion_fisica || muebleAEditar.ubicacion || sedes[0] || 'Medellín',
+        sede: resolveNormalizedSede(muebleAEditar, sedes, sedes[0] || 'Medellín'),
         ubicacion: muebleAEditar.ubicacion_especifica || muebleAEditar.ubicacion_estante || muebleAEditar.espacio || '',
         condicion_fisica: muebleAEditar.estado_conservacion || muebleAEditar.condicion_fisica || muebleAEditar.estado || muebleAEditar.condicion || 'Bueno',
         disponible: cantReal,
@@ -178,8 +180,8 @@ export default function ModalRegistroMobiliario({
       showError('Validación', 'La Categoría es obligatoria.');
       return false;
     }
-    if (!formData.sede) {
-      showError('Validación', 'La Sede institucional es obligatoria.');
+    if (!(formData.sede || '').trim()) {
+      showError('Validación', 'La sede institucional es obligatoria.');
       return false;
     }
     return true;
@@ -706,17 +708,18 @@ export default function ModalRegistroMobiliario({
                     </label>
                     <select
                       name="sede"
-                      value={formData.sede}
+                      value={formData.sede || ''}
                       onChange={handleChange}
                       required
                       className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#abd037]/50 focus:border-[#abd037] transition-colors"
                       style={{
-                        backgroundColor: 'var(--bg, #0f172a)',
+                        backgroundColor: 'var(--bg-input, #ffffff)',
                         color: 'var(--text, #f8fafc)',
                         borderColor: 'var(--line, #334155)',
                       }}
                     >
-                      {sedes.map((s) => (
+                      <option value="">Seleccione una sede...</option>
+                      {sedesOptions.map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>

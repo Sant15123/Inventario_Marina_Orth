@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
   Cpu,
@@ -71,7 +72,7 @@ export default function ModalRegistroElectronica({
     responsable: '',
     estado: 'Disponible',
     area_asignada: 'Robótica',
-    sede: sedes[0] || 'Medellín',
+    sede: resolveNormalizedSede(sedes[0] || 'Medellín', sedes, 'Medellín'),
     ubicacion: 'Laboratorio de Robótica',
     fecha_adquisicion: new Date().toISOString().split('T')[0],
     valor_estimado: '',
@@ -79,6 +80,7 @@ export default function ModalRegistroElectronica({
   };
 
   const [formData, setFormData] = useState(initialForm);
+  const sedesOptions = useMemo(() => buildSedeOptions(sedes, formData.sede), [sedes, formData.sede]);
 
   // Sincronizar formulario al abrir o cambiar de modo
   useEffect(() => {
@@ -105,7 +107,7 @@ export default function ModalRegistroElectronica({
         responsable: equipoAEditar.responsable || equipoAEditar.custodio || '',
         estado: equipoAEditar.estado || 'Disponible',
         area_asignada: equipoAEditar.area_asignada || equipoAEditar.area || 'Robótica',
-        sede: equipoAEditar.sede || equipoAEditar.ubicacion || sedes[0] || 'Medellín',
+        sede: resolveNormalizedSede(equipoAEditar, sedes, sedes[0] || 'Medellín'),
         ubicacion: equipoAEditar.ubicacion || 'Laboratorio de Robótica',
         fecha_adquisicion: equipoAEditar.fecha_adquisicion
           ? String(equipoAEditar.fecha_adquisicion).split('T')[0]
@@ -175,7 +177,7 @@ export default function ModalRegistroElectronica({
       return true;
     }
     if (paso === 2) {
-      if (!formData.sede) {
+      if (!(formData.sede || '').trim()) {
         showError('Validación', 'La sede institucional es obligatoria.');
         return false;
       }
@@ -800,14 +802,14 @@ export default function ModalRegistroElectronica({
                     </label>
                     <select
                       name="sede"
-                      value={formData.sede}
+                      value={formData.sede || ''}
                       onChange={handleChange}
                       style={{
                         width: '100%',
                         padding: '8px 10px',
                         borderRadius: '9px',
                         border: '1.5px solid var(--line, #cbd5e1)',
-                        backgroundColor: 'var(--surface, #ffffff)',
+                        backgroundColor: 'var(--bg-input, #ffffff)',
                         color: 'var(--text, #0f172a)',
                         fontSize: '13px',
                         fontFamily: "'Poppins', sans-serif",
@@ -815,7 +817,8 @@ export default function ModalRegistroElectronica({
                         outline: 'none',
                       }}
                     >
-                      {sedes.map((s) => (
+                      <option value="">Seleccione una sede...</option>
+                      {sedesOptions.map((s) => (
                         <option key={s} value={s}>{s}</option>
                       ))}
                     </select>
