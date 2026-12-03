@@ -520,7 +520,7 @@ export default function ModalNuevoProyectoSteam({
                 className="form-group full"
                 style={{
                   padding: '12px',
-                  backgroundColor: 'rgba(171, 208, 55, 0.08)',
+                  backgroundColor: 'transparent',
                   border: '1.5px solid rgba(171, 208, 55, 0.35)',
                   borderRadius: '10px',
                   marginBottom: '6px',
