@@ -83,14 +83,16 @@ const SHEET_THEMES = {
     text: COLORS.white,
   },
   mobiliario: {
-    tab: COLORS.lime, // #ABD037 (Verde Institucional)
-    banner: COLORS.lime,
-    sub: 'FF8EB122',
-    header: COLORS.lime,
-    total: 'FF8EB122',
-    text: COLORS.navy,
-    subText: COLORS.navy,
-    accentBorder: COLORS.navy,
+    tab: COLORS.lime,          // #ABD037 (Verde Institucional)
+    banner: COLORS.navy,       // #013A53 (Contraste óptimo para Logo_version_BLANCO.png)
+    sub: 'FF092436',
+    header: COLORS.lime,       // #ABD037
+    headerText: COLORS.navy,   // #013A53 sobre #ABD037
+    headerBorder: COLORS.navy,
+    total: COLORS.navy,
+    text: COLORS.white,
+    subText: COLORS.white,
+    accentBorder: COLORS.lime, // Borde inferior #ABD037
   },
   papeleria: {
     tab: hexToArgb(brandTokens.programs.TL.hex, 'FF73479C'), // #73479C (TeachLabs)
@@ -255,9 +257,9 @@ function styleHeaderCell(
 }
 
 /**
- * Crea banner superior + franja de subtítulo con borde inferior institucional para hojas de detalle.
+ * Crea banner superior (altura 44 pt) con logo blanco a la izquierda + subtítulo con borde inferior institucional.
  */
-function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme) {
+function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme, logoImageId = null) {
   const accentBorder = theme.accentBorder || COLORS.lime;
   const subTextColor = theme.subText || COLORS.white;
 
@@ -267,7 +269,16 @@ function applyDetailBanner(ws, lastColLetter, totalCols, title, subtitle, theme)
   t1.font = { name: 'Poppins', size: 14, bold: true, color: { argb: theme.text } };
   t1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.banner } };
   t1.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.getRow(1).height = 34;
+  ws.getRow(1).height = 44;
+
+  if (logoImageId !== null && logoImageId !== undefined) {
+    try {
+      ws.addImage(logoImageId, {
+        tl: { col: 0.12, row: 0.12 },
+        ext: { width: 108, height: 44 },
+      });
+    } catch (_) {}
+  }
 
   ws.mergeCells(`A2:${lastColLetter}2`);
   const subRow = ws.getRow(2);
@@ -511,6 +522,19 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     sedesMap[b].total++;
   });
 
+  // Registrar una sola vez Logo_version_BLANCO.png para reutilizarlo en todas las hojas
+  let logoImageId = null;
+  if (logoBuffer) {
+    try {
+      logoImageId = workbook.addImage({
+        buffer: logoBuffer,
+        extension: 'png',
+      });
+    } catch (_) {
+      logoImageId = null;
+    }
+  }
+
   // =========================================================================
   // HOJA 1: "Resumen Ejecutivo"
   // =========================================================================
@@ -528,7 +552,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   sheetResumen.getColumn(5).width = 22;  // Mínimo / Equipos
   sheetResumen.getColumn(6).width = 24;  // Estado / Mobiliario
 
-  // Banner principal (B2:F2) alargado para dar holgura limpia al logo
+  // Banner principal (B2:F2) con logo alineado al borde izquierdo de la columna B
   sheetResumen.mergeCells('B2:F2');
   const cellTitulo = sheetResumen.getCell('B2');
   cellTitulo.value = 'FUNDACIÓN MARINA ORTH — BALANCE CONSOLIDADO DE INVENTARIO';
@@ -540,15 +564,11 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   cellTitulo.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.purplePrimary } };
   sheetResumen.getRow(2).height = 52;
 
-  if (logoBuffer) {
+  if (logoImageId !== null) {
     try {
-      const logoImageId = workbook.addImage({
-        buffer: logoBuffer,
-        extension: 'png',
-      });
       sheetResumen.addImage(logoImageId, {
-        tl: { col: 1.04, row: 1.14 },
-        ext: { width: 122, height: 50 },
+        tl: { col: 1.08, row: 1.12 },
+        ext: { width: 128, height: 52 },
       });
     } catch (_) {}
   }
@@ -587,7 +607,7 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
 
   const aplicarFilaSubheader = (rowNum, valores) => {
     const row = sheetResumen.getRow(rowNum);
-    row.height = 28;
+    row.height = 32;
     valores.forEach((val, i) => {
       const c = row.getCell(i + 2);
       c.value = val;
@@ -752,10 +772,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   }
 
   // =========================================================================
-  // HOJA 2: "Equipos Tecnologicos" (Nuevas Tecnologías · #00ABCC)
+  // HOJA 2: "Equipos Tecnológicos" (Nuevas Tecnologías · #00ABCC)
   // =========================================================================
   const themeActivos = SHEET_THEMES.activos;
-  const wsActivos = workbook.addWorksheet('Equipos Tecnologicos', {
+  const wsActivos = workbook.addWorksheet('Equipos Tecnológicos', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
     views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
     properties: { tabColor: { argb: themeActivos.tab } },
@@ -767,7 +787,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     12,
     'FUNDACIÓN MARINA ORTH — EQUIPOS TECNOLÓGICOS',
     `Catálogo Maestro de Equipos y Cómputo (Nuevas Tecnologías) · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${activos.length} activos`,
-    themeActivos
+    themeActivos,
+    logoImageId
   );
 
   const colsActivosDef = [
@@ -843,10 +864,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsActivos, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 3: "Equipos de Electronica" (Robótica · #103B56)
+  // HOJA 3: "Equipos de Electrónica" (Robótica · #103B56)
   // =========================================================================
   const themeElectronica = SHEET_THEMES.electronica;
-  const wsElectronica = workbook.addWorksheet('Equipos de Electronica', {
+  const wsElectronica = workbook.addWorksheet('Equipos de Electrónica', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
     views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
     properties: { tabColor: { argb: themeElectronica.tab } },
@@ -858,7 +879,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     15,
     'FUNDACIÓN MARINA ORTH — EQUIPOS DE ELECTRÓNICA E INSTRUMENTACIÓN',
     `Instrumentación, Herramientas y Placas Reutilizables · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${electronica.length} equipos (${totalCantidadElectronica} uds.)`,
-    themeElectronica
+    themeElectronica,
+    logoImageId
   );
 
   const colsElectronicaDef = [
@@ -938,10 +960,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsElectronica, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 4: "Robotica y Consumibles" (Robótica · #103B56)
+  // HOJA 4: "Robótica y Consumibles" (Robótica · #103B56)
   // =========================================================================
   const themeConsumibles = SHEET_THEMES.consumibles;
-  const wsConsumibles = workbook.addWorksheet('Robotica y Consumibles', {
+  const wsConsumibles = workbook.addWorksheet('Robótica y Consumibles', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
     views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
     properties: { tabColor: { argb: themeConsumibles.tab } },
@@ -953,7 +975,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     9,
     'FUNDACIÓN MARINA ORTH — MATERIALES Y CONSUMIBLES DE ROBÓTICA',
     `Control de Insumos y Stock en Bodega · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${consumibles.length} ítems`,
-    themeConsumibles
+    themeConsumibles,
+    logoImageId
   );
 
   const colsConsumiblesDef = [
@@ -1044,7 +1067,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     14,
     'FUNDACIÓN MARINA ORTH — INVENTARIO DE MOBILIARIO',
     `Dotación, Mesas de Robótica y Sillería · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${mobiliario.length} muebles`,
-    themeMobiliario
+    themeMobiliario,
+    logoImageId
   );
 
   const colsMobiliarioDef = [
@@ -1071,9 +1095,9 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     styleHeaderCell(
       cell,
       themeMobiliario.header,
-      themeMobiliario.text,
+      themeMobiliario.headerText || themeMobiliario.text,
       colsMobiliarioDef[colNumber - 1]?.align || 'center',
-      themeMobiliario.accentBorder
+      themeMobiliario.headerBorder || themeMobiliario.accentBorder
     );
   });
 
@@ -1128,10 +1152,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsMobiliario, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 6: "Papeleria e Insumos" (TeachLabs · #73479C)
+  // HOJA 6: "Papelería e Insumos" (TeachLabs · #73479C)
   // =========================================================================
   const themePapeleria = SHEET_THEMES.papeleria;
-  const wsPapeleria = workbook.addWorksheet('Papeleria e Insumos', {
+  const wsPapeleria = workbook.addWorksheet('Papelería e Insumos', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
     views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
     properties: { tabColor: { argb: themePapeleria.tab } },
@@ -1143,7 +1167,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     8,
     'FUNDACIÓN MARINA ORTH — INVENTARIO DE PAPELERÍA E INSUMOS EDUCATIVOS',
     `Control de Insumos Pedagógicos y Oficina (TeachLabs) · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${papeleria.length} referencias`,
-    themePapeleria
+    themePapeleria,
+    logoImageId
   );
 
   const colsPapeleriaDef = [
@@ -1214,10 +1239,10 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
   autoFitColumns(wsPapeleria, 1, 5, 4);
 
   // =========================================================================
-  // HOJA 7: "Prestamos y Asignaciones" (Institucional · #5A189A)
+  // HOJA 7: "Préstamos y Asignaciones" (Institucional · #5A189A)
   // =========================================================================
   const themePrestamos = SHEET_THEMES.prestamos;
-  const wsPrestamos = workbook.addWorksheet('Prestamos y Asignaciones', {
+  const wsPrestamos = workbook.addWorksheet('Préstamos y Asignaciones', {
     pageSetup: { orientation: 'landscape', paperSize: 9 },
     views: [{ state: 'frozen', ySplit: 5, showGridLines: false }],
     properties: { tabColor: { argb: themePrestamos.tab } },
@@ -1229,7 +1254,8 @@ export async function exportarLibroMaestroExcelFMO(options = {}) {
     7,
     'FUNDACIÓN MARINA ORTH — CONTROL DE PRÉSTAMOS Y ASIGNACIONES',
     `Trazabilidad de Custodias y Equipos en Campo · Emisión: ${fechaEmisionDDMMAAAA} · Total: ${prestamos.length} registros`,
-    themePrestamos
+    themePrestamos,
+    logoImageId
   );
 
   const colsPrestamosDef = [
@@ -1333,6 +1359,7 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
     });
   }
 
+  const logoBuffer = await cargarLogoBlancoBuffer();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Fundación Marina Orth - SIGA-FMO';
   workbook.created = new Date();
@@ -1357,7 +1384,17 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
   titleCell.font = { name: 'Poppins', size: 13, bold: true, color: { argb: COLORS.white } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeCompras.banner } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-  ws.getRow(1).height = 32;
+  ws.getRow(1).height = 42;
+
+  if (logoBuffer) {
+    try {
+      const logoComprasId = workbook.addImage({ buffer: logoBuffer, extension: 'png' });
+      ws.addImage(logoComprasId, {
+        tl: { col: 0.12, row: 0.12 },
+        ext: { width: 102, height: 42 },
+      });
+    } catch (_) {}
+  }
 
   ws.mergeCells('A2:L2');
   const subRow = ws.getRow(2);
@@ -1509,6 +1546,7 @@ export async function exportarComprasExcelFMO(compras = [], usuarioFiltro = null
  * @param {Array} movimientos - Lista de movimientos / auditoría
  */
 export async function exportarHistorialExcelFMO(movimientos = []) {
+  const logoBuffer = await cargarLogoBlancoBuffer();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Fundación Marina Orth - SIGA-FMO';
   workbook.created = new Date();
@@ -1526,7 +1564,17 @@ export async function exportarHistorialExcelFMO(movimientos = []) {
   bannerCell.font = { name: 'Poppins', size: 13, bold: true, color: { argb: COLORS.white } };
   bannerCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: themeHistorial.banner } };
   bannerCell.alignment = { vertical: 'middle', horizontal: 'center' };
-  ws.getRow(1).height = 32;
+  ws.getRow(1).height = 42;
+
+  if (logoBuffer) {
+    try {
+      const logoHistId = workbook.addImage({ buffer: logoBuffer, extension: 'png' });
+      ws.addImage(logoHistId, {
+        tl: { col: 0.12, row: 0.12 },
+        ext: { width: 102, height: 42 },
+      });
+    } catch (_) {}
+  }
 
   ws.mergeCells('A2:K2');
   const subRow = ws.getRow(2);
