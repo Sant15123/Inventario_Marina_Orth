@@ -23,6 +23,13 @@ import {
   ShoppingCart,
   Zap,
   Store,
+  LayoutGrid,
+  RefreshCw,
+  RotateCcw,
+  ArrowDownToLine,
+  Pencil,
+  AlertTriangle,
+  Trash2,
 } from 'lucide-react';
 
 export { BarraFiltrosHistorial };
@@ -741,215 +748,68 @@ export default function HistorialView({
         </div>
 
         {/* BARRA DE FILTROS POR TIPO DE MOVIMIENTO CON PÍLDORAS */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '8px' }}>
-          <button
-            type="button"
-            className={`btn small ${(filterType === 'TODOS' || filterType === 'todos') ? 'btn-primary' : 'ghost'}`}
-            onClick={() => handleFilterChange('TODOS')}
-          >
-            Ver Todos ({userMovements.length})
-          </button>
-          {isCoordinador ? (
-            <>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'compras' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('compras')}
-                style={filterType.toLowerCase() === 'compras' ? { backgroundColor: '#7b2cbf', borderColor: '#7b2cbf', color: '#fff' } : {}}
-              >
-                🛒 Gestión de Compras ({countCompras})
-              </button>
-              {countElectronica > 0 && (
+        <div className="historial-filter-bar" role="group" aria-label="Filtros por tipo de movimiento">
+          {(isCoordinador
+            ? [
+                { key: 'TODOS', label: 'Ver Todos', count: userMovements.length, icon: LayoutGrid, accent: '#7B2CBF', show: true },
+                { key: 'compras', label: 'Gestión de Compras', count: countCompras, icon: ShoppingCart, accent: '#7B2CBF', show: true },
+                { key: 'electronica', label: 'Equipos de Electrónica', count: countElectronica, icon: Zap, accent: '#00ABCC', show: countElectronica > 0 },
+                { key: 'proveedores', label: 'Proveedores', count: countProveedores, icon: Store, accent: '#D97706', show: countProveedores > 0 },
+                { key: 'prestamo', label: 'Préstamos', count: countPrestamos, icon: RefreshCw, accent: '#00ABCC', show: countPrestamos > 0 },
+                { key: 'entrega', label: 'Entregas / Salidas', count: countEntregas, icon: Package, accent: '#73479C', show: countEntregas > 0 },
+                { key: 'devolucion', label: 'Devoluciones', count: countDevoluciones, icon: RotateCcw, accent: '#16A34A', show: countDevoluciones > 0 },
+                { key: 'ingreso', label: 'Ingresos', count: countIngresos, icon: ArrowDownToLine, accent: '#0D9488', show: countIngresos > 0, title: 'Altas, creaciones y nuevos ingresos' },
+                { key: 'actualizacion', label: 'Actualizaciones', count: countActualizaciones, icon: Pencil, accent: '#7B2CBF', show: countActualizaciones > 0, title: 'Modificaciones y actualizaciones técnicas' },
+                { key: 'baja', label: 'Bajas', count: countBajas, icon: AlertTriangle, accent: '#EF4625', show: countBajas > 0 },
+                { key: 'eliminacion', label: 'Eliminaciones', count: countEliminaciones, icon: Trash2, accent: '#DC2626', show: countEliminaciones > 0 },
+              ]
+            : isUsuario
+              ? [
+                  { key: 'TODOS', label: 'Ver Todos', count: userMovements.length, icon: LayoutGrid, accent: '#7B2CBF', show: true },
+                  { key: 'prestamo', label: 'Mis Préstamos', count: countPrestamos, icon: RefreshCw, accent: '#00ABCC', show: true },
+                  { key: 'entrega', label: 'Mis Entregas', count: countEntregas, icon: Package, accent: '#73479C', show: true },
+                  { key: 'devolucion', label: 'Mis Devoluciones', count: countDevoluciones, icon: RotateCcw, accent: '#16A34A', show: true },
+                ]
+              : [
+                  { key: 'TODOS', label: 'Ver Todos', count: userMovements.length, icon: LayoutGrid, accent: '#7B2CBF', show: true },
+                  { key: 'compras', label: 'Gestión de Compras', count: countCompras, icon: ShoppingCart, accent: '#7B2CBF', show: true },
+                  { key: 'electronica', label: 'Equipos de Electrónica', count: countElectronica, icon: Zap, accent: '#00ABCC', show: true },
+                  { key: 'proveedores', label: 'Proveedores', count: countProveedores, icon: Store, accent: '#D97706', show: true },
+                  { key: 'prestamo', label: 'Préstamos', count: countPrestamos, icon: RefreshCw, accent: '#00ABCC', show: true },
+                  { key: 'entrega', label: 'Entregas / Salidas', count: countEntregas, icon: Package, accent: '#73479C', show: true },
+                  { key: 'devolucion', label: 'Devoluciones', count: countDevoluciones, icon: RotateCcw, accent: '#16A34A', show: true },
+                  { key: 'ingreso', label: 'Ingresos', count: countIngresos, icon: ArrowDownToLine, accent: '#0D9488', show: true, title: 'Altas, creaciones y nuevos ingresos' },
+                  { key: 'actualizacion', label: 'Actualizaciones', count: countActualizaciones, icon: Pencil, accent: '#7B2CBF', show: true, title: 'Modificaciones y actualizaciones técnicas' },
+                  { key: 'baja', label: 'Bajas', count: countBajas, icon: AlertTriangle, accent: '#EF4625', show: true },
+                  { key: 'eliminacion', label: 'Eliminaciones', count: countEliminaciones, icon: Trash2, accent: '#DC2626', show: countEliminaciones > 0 },
+                ]
+          )
+            .filter((pill) => pill.show)
+            .map((pill) => {
+              const Icon = pill.icon;
+              const isActive =
+                pill.key === 'TODOS'
+                  ? filterType === 'TODOS' || filterType === 'todos'
+                  : filterType.toLowerCase() === pill.key;
+
+              return (
                 <button
+                  key={pill.key}
                   type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'electronica' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('electronica')}
-                  style={filterType.toLowerCase() === 'electronica' ? { backgroundColor: '#0284c7', borderColor: '#0284c7', color: '#fff' } : {}}
+                  className={`historial-filter-pill${isActive ? ' active' : ''}`}
+                  style={{ '--pill-accent': pill.accent }}
+                  aria-pressed={isActive}
+                  onClick={() => handleFilterChange(pill.key)}
+                  title={pill.title}
                 >
-                  ⚡ Equipos de Electrónica ({countElectronica})
+                  <span className="historial-filter-pill-icon" aria-hidden="true">
+                    <Icon size={14} strokeWidth={2.2} />
+                  </span>
+                  <span>{pill.label}</span>
+                  <span className="historial-filter-count">{pill.count}</span>
                 </button>
-              )}
-              {countProveedores > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'proveedores' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('proveedores')}
-                  style={filterType.toLowerCase() === 'proveedores' ? { backgroundColor: '#d97706', borderColor: '#d97706', color: '#fff' } : {}}
-                >
-                  🏪 Proveedores ({countProveedores})
-                </button>
-              )}
-              {countPrestamos > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'prestamo' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('prestamo')}
-                >
-                  🔄 Préstamos ({countPrestamos})
-                </button>
-              )}
-              {countEntregas > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'entrega' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('entrega')}
-                >
-                  📦 Entregas / Salidas ({countEntregas})
-                </button>
-              )}
-              {countDevoluciones > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'devolucion' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('devolucion')}
-                >
-                  ↩️ Devoluciones ({countDevoluciones})
-                </button>
-              )}
-              {countIngresos > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'ingreso' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('ingreso')}
-                  title="Altas, creaciones y nuevos ingresos"
-                >
-                  📥 Ingresos ({countIngresos})
-                </button>
-              )}
-              {countActualizaciones > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'actualizacion' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('actualizacion')}
-                  title="Modificaciones y actualizaciones técnicas"
-                >
-                  ✏️ Actualizaciones ({countActualizaciones})
-                </button>
-              )}
-              {countBajas > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'baja' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('baja')}
-                >
-                  ⚠️ Bajas ({countBajas})
-                </button>
-              )}
-              {countEliminaciones > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'eliminacion' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('eliminacion')}
-                >
-                  🗑️ Eliminaciones ({countEliminaciones})
-                </button>
-              )}
-            </>
-          ) : isUsuario ? (
-            <>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'prestamo' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('prestamo')}
-              >
-                🔄 Mis Préstamos ({countPrestamos})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'entrega' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('entrega')}
-              >
-                📦 Mis Entregas ({countEntregas})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'devolucion' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('devolucion')}
-              >
-                ↩️ Mis Devoluciones ({countDevoluciones})
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'compras' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('compras')}
-                style={filterType.toLowerCase() === 'compras' ? { backgroundColor: '#7b2cbf', borderColor: '#7b2cbf', color: '#fff' } : {}}
-              >
-                🛒 Gestión de Compras ({countCompras})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'electronica' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('electronica')}
-                style={filterType.toLowerCase() === 'electronica' ? { backgroundColor: '#0284c7', borderColor: '#0284c7', color: '#fff' } : {}}
-              >
-                ⚡ Equipos de Electrónica ({countElectronica})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'proveedores' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('proveedores')}
-                style={filterType.toLowerCase() === 'proveedores' ? { backgroundColor: '#d97706', borderColor: '#d97706', color: '#fff' } : {}}
-              >
-                🏪 Proveedores ({countProveedores})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'prestamo' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('prestamo')}
-              >
-                🔄 Préstamos ({countPrestamos})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'entrega' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('entrega')}
-              >
-                📦 Entregas / Salidas ({countEntregas})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'devolucion' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('devolucion')}
-              >
-                ↩️ Devoluciones ({countDevoluciones})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'ingreso' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('ingreso')}
-                title="Altas, creaciones y nuevos ingresos"
-              >
-                📥 Ingresos ({countIngresos})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'actualizacion' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('actualizacion')}
-                title="Modificaciones y actualizaciones técnicas"
-              >
-                ✏️ Actualizaciones ({countActualizaciones})
-              </button>
-              <button
-                type="button"
-                className={`btn small ${filterType.toLowerCase() === 'baja' ? 'btn-primary' : 'ghost'}`}
-                onClick={() => handleFilterChange('baja')}
-              >
-                ⚠️ Bajas ({countBajas})
-              </button>
-              {countEliminaciones > 0 && (
-                <button
-                  type="button"
-                  className={`btn small ${filterType.toLowerCase() === 'eliminacion' ? 'btn-primary' : 'ghost'}`}
-                  onClick={() => handleFilterChange('eliminacion')}
-                >
-                  🗑️ Eliminaciones ({countEliminaciones})
-                </button>
-              )}
-            </>
-          )}
+              );
+            })}
         </div>
 
         {/* BARRA DE FILTROS UNIFICADA: SELECTOR DE TIPO Y RANGO DE FECHAS */}
