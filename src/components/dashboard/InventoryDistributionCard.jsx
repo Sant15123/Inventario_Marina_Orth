@@ -66,9 +66,44 @@ const TAB_CONFIG = {
     label: 'Stock crítico',
     icon: AlertTriangle,
     title: 'Alertas de Stock Crítico (Top 8)',
-    subtitle: 'Consumibles de robótica y papelería con stock actual por debajo o igual al mínimo',
+    subtitle: 'Consumibles de robótica, papelería y equipos de electrónica bajo umbral mínimo',
   },
 };
+
+const STOCK_SECTIONS = [
+  {
+    id: 'todas',
+    label: 'Todas',
+    emptyTarget: 'el inventario monitoreado',
+    subtitle: 'Consumibles de robótica, papelería y equipos de electrónica bajo umbral mínimo',
+    accent: '#7B2CBF',
+    activeText: '#FFFFFF',
+  },
+  {
+    id: 'robotica',
+    label: 'Consumibles de Robótica',
+    emptyTarget: 'Consumibles de Robótica',
+    subtitle: 'Insumos de Robótica con stock disponible menor o igual al mínimo requerido',
+    accent: '#7B2CBF',
+    activeText: '#FFFFFF',
+  },
+  {
+    id: 'papeleria',
+    label: 'Papelería',
+    emptyTarget: 'Papelería',
+    subtitle: 'Materiales de Papelería con stock disponible menor o igual al mínimo requerido',
+    accent: '#F9B217',
+    activeText: '#013A53',
+  },
+  {
+    id: 'electronica',
+    label: 'Equipos de Electrónica',
+    emptyTarget: 'Equipos de Electrónica',
+    subtitle: 'Referencias de Electrónica bajo mínimo o con ≤ 2 unidades disponibles',
+    accent: '#103B56',
+    activeText: '#FFFFFF',
+  },
+];
 
 function stripAccentsLower(str) {
   return String(str || '')
@@ -420,14 +455,29 @@ function CustomStockTooltip({ active, payload, isDark, minBarColor }) {
 
   const dimColor = isDark ? '#CBD5E1' : '#6D6E71';
   const strongColor = isDark ? '#F8FAFC' : '#013A53';
+  const isYellowBadge = entry.moduloColor === '#F9B217';
 
   return (
-    <div style={{ ...getTooltipBoxStyle(isDark), minWidth: '215px' }}>
-      <div style={{ fontSize: '12.5px', fontWeight: 700, color: strongColor, marginBottom: '2px' }}>
+    <div style={{ ...getTooltipBoxStyle(isDark), minWidth: '225px' }}>
+      <div style={{ fontSize: '12.5px', fontWeight: 700, color: strongColor, marginBottom: '5px' }}>
         {entry.name}
       </div>
-      <div style={{ fontSize: '11px', color: dimColor, marginBottom: '6px' }}>
-        {entry.modulo} · {entry.sede}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '7px', flexWrap: 'wrap' }}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '2px 8px',
+            borderRadius: '9999px',
+            fontSize: '10.5px',
+            fontWeight: 700,
+            backgroundColor: entry.moduloColor || '#7B2CBF',
+            color: isYellowBadge ? '#013A53' : '#FFFFFF',
+          }}
+        >
+          {entry.modulo}
+        </span>
+        <span style={{ fontSize: '11px', color: dimColor }}>· {entry.sede}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '14px' }}>
@@ -437,6 +487,7 @@ function CustomStockTooltip({ active, payload, isDark, minBarColor }) {
           </span>
           <strong style={{ color: '#EF4625', fontVariantNumeric: 'tabular-nums' }}>
             {Number(entry.actual || 0).toLocaleString('es-CO')}
+            {entry.actual === 0 ? ' (Agotado)' : ''}
           </strong>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '14px' }}>
@@ -471,6 +522,7 @@ export default function InventoryDistributionCard({
   const [activeTab, setActiveTab] = useState('modulos'); // 'modulos' | 'programas' | 'sedes' | 'stock'
   const [metricMode, setMetricMode] = useState('referencias'); // 'referencias' | 'unidades'
   const [sedesScope, setSedesScope] = useState('todos'); // 'todos' | 'equipos'
+  const [stockSection, setStockSection] = useState('todas'); // 'todas' | 'robotica' | 'papeleria' | 'electronica'
   const [hoveredKey, setHoveredKey] = useState(null);
 
   const isDark = useIsDarkTheme();
@@ -657,25 +709,37 @@ export default function InventoryDistributionCard({
     return { sedesChartData: finalList, hasMantenimientoSedes: hasMaint };
   }, [datasets, sedes, sedesScope]);
 
-  // 4. Datos de Stock Crítico (Pestaña 4 - Barras Horizontales Agrupadas Top 8)
-  const { criticalTop8, criticalTotalCount } = useMemo(() => {
-    if (!datasets) return { criticalTop8: [], criticalTotalCount: 0 };
+  // 4. Datos de Stock Crítico (Pestaña 4 - Sub-filtro por sección + Top 8)
+  const { criticalTop8, activeCriticalCount, stockSectionCounts } = useMemo(() => {
+    const emptyCounts = { todas: 0, robotica: 0, papeleria: 0, electronica: 0 };
+    if (!datasets) {
+      return { criticalTop8: [], activeCriticalCount: 0, stockSectionCounts: emptyCounts };
+    }
 
-    const collectAlerts = (arr, moduloLabel, defaultMin) => {
+    const sortByUrgency = (list) =>
+      [...list].sort((a, b) => {
+        if (b.deficit !== a.deficit) return b.deficit - a.deficit;
+        if (a.actual === 0 && b.actual !== 0) return -1;
+        if (a.actual !== 0 && b.actual === 0) return 1;
+        return a.actual - b.actual;
+      });
+
+    const collectAlerts = (arr, moduloLabel, moduloColor, defaultActual, defaultMin) => {
       if (!Array.isArray(arr)) return [];
       const rows = [];
       arr.forEach((item, idx) => {
         if (!item) return;
-        const actual = parseSafeQty(item.disponible ?? item.quantity, 0);
-        const minimo = parseSafeQty(item.minimo ?? item.minStock, defaultMin);
+        const actual = parseSafeQty(item.disponible ?? item.cantidad ?? item.quantity, defaultActual);
+        const minimo = parseSafeQty(item.minimo ?? item.stock_minimo ?? item.minStock, defaultMin);
         if (actual <= minimo) {
           const rawName = String(item.material || item.name || item.nombre || `Insumo ${idx + 1}`).trim();
           const sedeNorm = resolveNormalizedSede(item, sedes, 'Medellín') || 'Medellín';
           rows.push({
             id: `${moduloLabel}-${item.id ?? idx}`,
             name: rawName,
-            shortName: truncateAxisLabel(rawName, 22),
+            shortName: truncateAxisLabel(rawName, 20),
             modulo: moduloLabel,
+            moduloColor,
             sede: sedeNorm,
             actual,
             minimo,
@@ -683,26 +747,44 @@ export default function InventoryDistributionCard({
           });
         }
       });
-      return rows;
+      return sortByUrgency(rows);
     };
 
-    const allCritical = [
-      ...collectAlerts(datasets.consumibles, 'Robótica', 5),
-      ...collectAlerts(datasets.papeleria, 'Papelería', 3),
-    ];
+    // Excluir explícitamente Equipos Tecnológicos (activos) y Mobiliario
+    const roboticaAlerts = collectAlerts(datasets.consumibles, 'Robótica', '#7B2CBF', 0, 3);
+    const papeleriaAlerts = collectAlerts(datasets.papeleria, 'Papelería', '#F9B217', 0, 3);
+    const electronicaAlerts = collectAlerts(datasets.electronica, 'Electrónica', '#103B56', 1, 2);
 
-    allCritical.sort((a, b) => {
-      if (a.actual === 0 && b.actual !== 0) return -1;
-      if (a.actual !== 0 && b.actual === 0) return 1;
-      if (b.deficit !== a.deficit) return b.deficit - a.deficit;
-      return a.actual - b.actual;
-    });
+    const todasAlerts = sortByUrgency([
+      ...roboticaAlerts,
+      ...papeleriaAlerts,
+      ...electronicaAlerts,
+    ]);
 
+    const bySection = {
+      todas: todasAlerts,
+      robotica: roboticaAlerts,
+      papeleria: papeleriaAlerts,
+      electronica: electronicaAlerts,
+    };
+
+    const activeList = bySection[stockSection] || todasAlerts;
     return {
-      criticalTop8: allCritical.slice(0, 8),
-      criticalTotalCount: allCritical.length,
+      criticalTop8: activeList.slice(0, 8),
+      activeCriticalCount: activeList.length,
+      stockSectionCounts: {
+        todas: todasAlerts.length,
+        robotica: roboticaAlerts.length,
+        papeleria: papeleriaAlerts.length,
+        electronica: electronicaAlerts.length,
+      },
     };
-  }, [datasets, sedes]);
+  }, [datasets, sedes, stockSection]);
+
+  const activeStockSectionMeta =
+    STOCK_SECTIONS.find((s) => s.id === stockSection) || STOCK_SECTIONS[0];
+  const dynamicSubtitle =
+    activeTab === 'stock' ? activeStockSectionMeta.subtitle : tabMeta.subtitle;
 
   const showMetricToggle = activeTab === 'modulos' || activeTab === 'programas';
 
@@ -713,7 +795,7 @@ export default function InventoryDistributionCard({
         <div className="analytics-header-row">
           <div>
             <h2 className="analytics-title">{tabMeta.title}</h2>
-            <p className="analytics-subtitle">{tabMeta.subtitle}</p>
+            <p className="analytics-subtitle">{dynamicSubtitle}</p>
           </div>
         </div>
 
@@ -778,8 +860,8 @@ export default function InventoryDistributionCard({
           )}
 
           {activeTab === 'stock' && (
-            <span className={`analytics-alert-pill${criticalTotalCount === 0 ? ' ok' : ''}`}>
-              {criticalTotalCount === 0 ? (
+            <span className={`analytics-alert-pill${activeCriticalCount === 0 ? ' ok' : ''}`}>
+              {activeCriticalCount === 0 ? (
                 <>
                   <CheckCircle2 size={14} strokeWidth={2.3} />
                   <span>0 ítems bajo mínimo</span>
@@ -788,7 +870,7 @@ export default function InventoryDistributionCard({
                 <>
                   <AlertTriangle size={14} strokeWidth={2.3} />
                   <span>
-                    {criticalTotalCount} {criticalTotalCount === 1 ? 'ítem bajo mínimo' : 'ítems bajo mínimo'}
+                    {activeCriticalCount} {activeCriticalCount === 1 ? 'ítem bajo mínimo' : 'ítems bajo mínimo'}
                   </span>
                 </>
               )}
@@ -1120,64 +1202,126 @@ export default function InventoryDistributionCard({
                 </div>
               )}
             </div>
-          ) : criticalTop8.length === 0 ? (
-            /* PESTAÑA 4: ESTADO VACÍO POSITIVO */
-            <div className="analytics-empty-positive">
-              <CheckCircle2 size={46} color="#ABD037" strokeWidth={2.2} />
-              <div style={{ fontSize: '14.5px', fontWeight: 700, color: labelColor }}>
-                Todo el inventario de consumibles se encuentra por encima del stock mínimo
-              </div>
-              <p style={{ margin: 0, fontSize: '12.5px', color: axisTickColor, maxWidth: '460px' }}>
-                No existen insumos de robótica ni papelería en nivel de alerta en este momento.
-              </p>
-            </div>
           ) : (
-            /* PESTAÑA 4: STOCK CRÍTICO (BARRAS HORIZONTALES AGRUPADAS TOP 8) */
-            <div style={{ display: 'flex', flexDirection: 'column', height: '320px' }}>
-              <div className="analytics-legend">
-                <span className="analytics-legend-item">
-                  <span className="analytics-legend-swatch" style={{ backgroundColor: '#EF4625' }} />
-                  <span>Stock actual</span>
-                </span>
-                <span className="analytics-legend-item">
-                  <span className="analytics-legend-swatch" style={{ backgroundColor: minBarColor }} />
-                  <span>Mínimo requerido</span>
-                </span>
+            /* PESTAÑA 4: STOCK CRÍTICO CON SUB-FILTRO POR SECCIÓN */
+            <div style={{ display: 'flex', flexDirection: 'column', minHeight: '320px' }}>
+              <div className="analytics-stock-topbar">
+                <div className="analytics-stock-chips" role="group" aria-label="Filtrar alertas por sección de inventario">
+                  {STOCK_SECTIONS.map((sec) => {
+                    const isActive = stockSection === sec.id;
+                    const secCount = stockSectionCounts[sec.id] ?? 0;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setStockSection(sec.id)}
+                        className={`analytics-stock-chip${isActive ? ' active' : ''}`}
+                        style={{
+                          '--chip-accent': sec.accent,
+                          '--chip-active-text': sec.activeText,
+                        }}
+                      >
+                        {sec.id !== 'todas' && <span className="analytics-stock-chip-dot" aria-hidden="true" />}
+                        <span>
+                          {sec.label} ({secCount})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {criticalTop8.length > 0 && (
+                  <div className="analytics-legend" style={{ marginBottom: 0 }}>
+                    <span className="analytics-legend-item">
+                      <span className="analytics-legend-swatch" style={{ backgroundColor: '#EF4625' }} />
+                      <span>Stock actual</span>
+                    </span>
+                    <span className="analytics-legend-item">
+                      <span className="analytics-legend-swatch" style={{ backgroundColor: minBarColor }} />
+                      <span>Mínimo requerido</span>
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div style={{ flex: 1, minHeight: 0, width: '100%' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={criticalTop8}
-                    layout="vertical"
-                    margin={{ top: 4, right: 24, left: 8, bottom: 4 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} strokeOpacity={0.7} horizontal={false} />
-                    <XAxis
-                      type="number"
-                      tick={{ fill: axisTickColor, fontSize: 11.5, fontWeight: 600 }}
-                      axisLine={{ stroke: gridStroke }}
-                      tickLine={false}
-                      allowDecimals={false}
-                      tickFormatter={(v) => Number(v).toLocaleString('es-CO')}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="shortName"
-                      width={155}
-                      tick={{ fill: labelColor, fontSize: 11.5, fontWeight: 600 }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      cursor={{ fill: isDark ? 'rgba(157, 78, 221, 0.12)' : 'rgba(123, 44, 191, 0.05)' }}
-                      content={<CustomStockTooltip isDark={isDark} minBarColor={minBarColor} />}
-                    />
-                    <Bar dataKey="actual" name="Stock actual" fill="#EF4625" barSize={10} radius={[0, 5, 5, 0]} />
-                    <Bar dataKey="minimo" name="Mínimo requerido" fill={minBarColor} barSize={10} radius={[0, 5, 5, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {criticalTop8.length === 0 ? (
+                <div className="analytics-empty-positive" style={{ minHeight: '268px' }}>
+                  <CheckCircle2 size={46} color="#ABD037" strokeWidth={2.2} />
+                  <div style={{ fontSize: '14.5px', fontWeight: 700, color: labelColor }}>
+                    {stockSection === 'todas'
+                      ? 'Todo el inventario de consumibles se encuentra por encima del stock mínimo'
+                      : `Sin alertas de stock crítico en ${activeStockSectionMeta.emptyTarget}`}
+                  </div>
+                  <p style={{ margin: 0, fontSize: '12.5px', color: axisTickColor, maxWidth: '460px' }}>
+                    {stockSection === 'todas'
+                      ? 'No existen insumos de robótica, papelería ni electrónica en nivel de alerta en este momento.'
+                      : 'Todas las referencias de esta sección superan el umbral mínimo establecido.'}
+                  </p>
+                </div>
+              ) : (
+                <div style={{ height: '274px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={criticalTop8}
+                      layout="vertical"
+                      margin={{ top: 4, right: 112, left: 4, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} strokeOpacity={0.7} horizontal={false} />
+                      <XAxis
+                        type="number"
+                        tick={{ fill: axisTickColor, fontSize: 11.5, fontWeight: 600 }}
+                        axisLine={{ stroke: gridStroke }}
+                        tickLine={false}
+                        allowDecimals={false}
+                        tickFormatter={(v) => Number(v).toLocaleString('es-CO')}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="shortName"
+                        width={142}
+                        tick={{ fill: labelColor, fontSize: 11.5, fontWeight: 600 }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        cursor={{ fill: isDark ? 'rgba(157, 78, 221, 0.12)' : 'rgba(123, 44, 191, 0.05)' }}
+                        content={<CustomStockTooltip isDark={isDark} minBarColor={minBarColor} />}
+                      />
+                      <Bar dataKey="actual" name="Stock actual" fill="#EF4625" barSize={9} radius={[0, 5, 5, 0]} />
+                      <Bar dataKey="minimo" name="Mínimo requerido" fill={minBarColor} barSize={9} radius={[0, 5, 5, 0]}>
+                        <LabelList
+                          dataKey="minimo"
+                          content={({ x = 0, y = 0, width = 0, height = 0, index }) => {
+                            const row = criticalTop8[index];
+                            if (!row) return null;
+                            const isDepleted = row.actual === 0;
+                            const text = isDepleted
+                              ? `0 / ${row.minimo} · Agotado`
+                              : `${row.actual} / ${row.minimo}`;
+                            const xNum = Number.isFinite(Number(x)) ? Number(x) : 0;
+                            const yNum = Number.isFinite(Number(y)) ? Number(y) : 0;
+                            const wNum = Number.isFinite(Number(width)) ? Number(width) : 0;
+                            const hNum = Number.isFinite(Number(height)) ? Number(height) : 0;
+                            return (
+                              <text
+                                x={xNum + wNum + 8}
+                                y={yNum + hNum / 2 + 4}
+                                fill={isDepleted ? '#EF4625' : labelColor}
+                                fontSize={11}
+                                fontWeight={700}
+                                fontFamily="Poppins, sans-serif"
+                              >
+                                {text}
+                              </text>
+                            );
+                          }}
+                        />
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
           )}
         </div>
