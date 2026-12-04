@@ -1,5 +1,10 @@
 // Configuración dinámica y tolerante a fallos para la URL base de la API
-import { registrarAuditoria } from './historyAuditService';
+import {
+  registrarAuditoria,
+  buildChangeSummary,
+  CAMPOS_CONFIG_ELECTRONICA,
+  CAMPOS_CONFIG_MOBILIARIO,
+} from './historyAuditService';
 import { validateActiveSession, forceLogout, recordActivity } from './sessionManager';
 
 export const getBaseUrl = () => {
@@ -723,6 +728,7 @@ export const inventoryApi = {
           id_referencia: placaRef,
           cantidad: Number(payload.cantidad) || 1,
           responsable: payload.solicitante || payload.responsable || 'Custodio FMO',
+          preserveResponsable: true,
           sede: payload.sede || 'Medellín',
           motivo: `Préstamo institucional de equipo de electrónica. Destino/Área: ${payload.sede || 'Medellín'}. Motivo: ${payload.motivo || 'Formación pedagógica STEAM'}. Devolución esperada: ${fechaNormalizada || 'Sin fecha pactada'}`,
         });
@@ -809,6 +815,7 @@ export const inventoryApi = {
             id_referencia: placaRef,
             cantidad: 1,
             responsable: prestamo?.solicitante || 'Custodio FMO',
+            preserveResponsable: true,
             sede: prestamo?.sede || 'Medellín',
             motivo: `Devolución y reincorporación a inventario de equipo de electrónica ${placaRef}. Estado: Disponible.`,
           });
@@ -907,13 +914,14 @@ export const inventoryApi = {
 
   createMobiliario: async (data) => {
     const payload = pickMobiliarioPayload(data, true);
+    let savedRow = null;
     try {
       const json = await request('/mobiliario', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
       const resData = json?.data !== undefined ? json.data : json;
-      if (resData) return resData;
+      if (resData) savedRow = resData;
     } catch (apiErr) {
       console.warn('Aviso createMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
@@ -924,24 +932,52 @@ export const inventoryApi = {
           .select()
           .single();
         if (error) throw new Error(error.message || apiErr.message);
-        if (supaData) return supaData;
+        if (supaData) savedRow = supaData;
+      } else {
+        throw apiErr;
       }
-      throw apiErr;
     }
-    return payload;
+
+    const finalRow = savedRow || payload;
+    try {
+      await registrarAuditoria({
+        tipo: 'Ingreso',
+        elemento: finalRow.nombre || payload.nombre || finalRow.placa || 'Mobiliario',
+        id_referencia: finalRow.placa || payload.placa,
+        cantidad: Number(finalRow.cantidad ?? payload.cantidad) || 1,
+        sede: finalRow.sede || payload.sede || 'Medellín',
+        motivo: `Alta de mobiliario (${finalRow.placa || payload.placa}) en ${finalRow.sede || payload.sede || 'Medellín'}${finalRow.ubicacion_especifica || payload.ubicacion_especifica ? ` — ${finalRow.ubicacion_especifica || payload.ubicacion_especifica}` : ''}`,
+      });
+    } catch (_) { }
+
+    return finalRow;
   },
 
-  updateMobiliario: async (idOrPlaca, data) => {
+  updateMobiliario: async (idOrPlaca, data, anterior = null) => {
     const target = String(idOrPlaca || data?.id || data?.placa || '').trim();
     const payload = pickMobiliarioPayload(data, false);
 
+    let prevRow = anterior;
+    if (!prevRow && target) {
+      try {
+        const { supabase } = await import('./supabase');
+        if (supabase) {
+          let qPrev = supabase.from('mobiliario').select('*');
+          qPrev = isUuidValue(target) ? qPrev.eq('id', target) : qPrev.ilike('placa', target);
+          const { data: foundPrev } = await qPrev.limit(1).maybeSingle();
+          if (foundPrev) prevRow = foundPrev;
+        }
+      } catch (_) { }
+    }
+
+    let savedRow = null;
     try {
       const json = await request(`/mobiliario/${encodeURIComponent(target)}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
       const resData = json?.data !== undefined ? json.data : json;
-      if (resData) return resData;
+      if (resData) savedRow = resData;
     } catch (apiErr) {
       console.warn('Aviso updateMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
@@ -950,12 +986,26 @@ export const inventoryApi = {
         query = isUuidValue(target) ? query.eq('id', target) : query.ilike('placa', target);
         const { data: supaData, error } = await query.select();
         if (error) throw new Error(error.message || apiErr.message);
-        if (Array.isArray(supaData) && supaData.length > 0) return supaData[0];
+        if (Array.isArray(supaData) && supaData.length > 0) savedRow = supaData[0];
+      } else {
+        throw apiErr;
       }
-      throw apiErr;
     }
 
-    return { ...payload, placa: payload.placa || target };
+    const placaFinal = savedRow?.placa || payload.placa || prevRow?.placa || target;
+    try {
+      const resumen = buildChangeSummary(prevRow || {}, payload, CAMPOS_CONFIG_MOBILIARIO);
+      await registrarAuditoria({
+        tipo: 'Actualización',
+        elemento: savedRow?.nombre || payload.nombre || prevRow?.nombre || placaFinal,
+        id_referencia: placaFinal,
+        cantidad: Number(savedRow?.cantidad ?? payload.cantidad ?? prevRow?.cantidad ?? 1) || 1,
+        sede: savedRow?.sede || payload.sede || prevRow?.sede || 'Medellín',
+        motivo: resumen || `Actualización de mobiliario (${placaFinal})`,
+      });
+    } catch (_) { }
+
+    return savedRow || { ...payload, placa: placaFinal };
   },
 
   // 2.3 Equipos de Electrónica & Instrumentación Reutilizables (SIGA-FMO)
@@ -1054,25 +1104,39 @@ export const inventoryApi = {
       }
     }
 
-    // Registrar en auditoría / movimientos
+    // Registrar en auditoría / movimientos (usuario real autenticado)
     try {
+      const custodioInfo = payload.responsable ? ` · Custodio: ${payload.responsable}` : '';
       await registrarAuditoria({
-        tipo: 'Ingresos',
-        elemento: `Equipo de Electrónica: ${payload.nombre}`,
+        tipo: 'Ingreso',
+        elemento: payload.nombre || `Equipo de Electrónica (${payload.placa})`,
         id_referencia: payload.placa,
         cantidad: Number(payload.cantidad) || 1,
-        responsable: payload.responsable || 'Administrador',
         sede: payload.sede || 'Medellín',
-        motivo: `Alta de equipo serializado ${payload.placa} (${payload.subcategoria}) en sede ${payload.sede} - Proyecto STEAM: ${payload.area_asignada || 'Robótica'}`,
+        motivo: `Alta de equipo de electrónica (${payload.placa}, ${payload.subcategoria || 'Instrumentación'}) en ${payload.sede || 'Medellín'} · Programa: ${payload.area_asignada || 'Robótica'}${custodioInfo}`,
       });
     } catch (_) { }
 
     return result || payload;
   },
 
-  updateEquipoElectronica: async (placa, updates) => {
+  updateEquipoElectronica: async (placa, updates, anterior = null) => {
     const targetPlaca = String(placa || updates?.placa || '').trim();
     const patch = pickElectronicaPayload(updates, false);
+
+    let prevRow = anterior;
+    if (!prevRow && targetPlaca) {
+      try {
+        const { supabase } = await import('./supabase');
+        if (supabase) {
+          let qPrev = supabase.from('equipos_electronica').select('*');
+          qPrev = isUuidValue(targetPlaca) ? qPrev.eq('id', targetPlaca) : qPrev.ilike('placa', targetPlaca);
+          const { data: foundPrev } = await qPrev.limit(1).maybeSingle();
+          if (foundPrev) prevRow = foundPrev;
+        }
+      } catch (_) { }
+    }
+
     let updatedRow = null;
     try {
       const json = await request(`/equipos-electronica/${encodeURIComponent(targetPlaca)}`, {
@@ -1096,34 +1160,24 @@ export const inventoryApi = {
       }
     }
 
-    // Registrar en auditoría / movimientos
+    // Registrar en auditoría / movimientos con resumen legible de cambios
     try {
-      const descCambios = [
-        patch.nombre ? `Nombre: ${patch.nombre}` : null,
-        patch.subcategoria ? `Subcategoría: ${patch.subcategoria}` : null,
-        patch.area_asignada ? `Programa FMO: ${patch.area_asignada}` : null,
-        patch.condicion ? `Condición: ${patch.condicion}` : null,
-        patch.estado ? `Estado: ${patch.estado}` : null,
-        patch.sede ? `Sede: ${patch.sede}` : null,
-        patch.ubicacion ? `Ubicación: ${patch.ubicacion}` : null,
-        patch.responsable !== undefined ? `Custodio: ${patch.responsable || 'Sin asignar'}` : null,
-      ].filter(Boolean).join(' | ');
-
+      const resumen = buildChangeSummary(prevRow || {}, patch, CAMPOS_CONFIG_ELECTRONICA);
+      const placaRef = updatedRow?.placa || prevRow?.placa || targetPlaca;
       await registrarAuditoria({
-        tipo: 'Actualizaciones',
-        elemento: `Equipo de Electrónica (${targetPlaca})`,
-        id_referencia: targetPlaca,
-        cantidad: Number(patch.cantidad) || 1,
-        responsable: patch.responsable || 'Administrador',
-        sede: patch.sede || 'Medellín',
-        motivo: `Actualización de ficha técnica ${targetPlaca}. ${descCambios || 'Modificación técnica de parámetros'}`,
+        tipo: 'Actualización',
+        elemento: updatedRow?.nombre || patch.nombre || prevRow?.nombre || `Equipo de Electrónica (${placaRef})`,
+        id_referencia: placaRef,
+        cantidad: Number(updatedRow?.cantidad ?? patch.cantidad ?? prevRow?.cantidad ?? 1) || 1,
+        sede: updatedRow?.sede || patch.sede || prevRow?.sede || 'Medellín',
+        motivo: resumen || `Actualización de ficha técnica (${placaRef})`,
       });
     } catch (_) { }
 
     return updatedRow || { placa: targetPlaca, ...patch };
   },
 
-  deleteEquipoElectronica: async (placa, motivo = 'Baja de equipo') => {
+  deleteEquipoElectronica: async (placa, motivo = 'Baja de equipo', itemMeta = null) => {
     try {
       await request(`/equipos-electronica/${encodeURIComponent(String(placa || '').trim())}`, {
         method: 'DELETE',
@@ -1144,16 +1198,15 @@ export const inventoryApi = {
       }
     }
 
-    // Registrar en auditoría / movimientos
+    // Registrar en auditoría / movimientos con usuario real
     try {
       await registrarAuditoria({
-        tipo: 'Bajas',
-        elemento: `Equipo de Electrónica (${placa})`,
+        tipo: 'Baja',
+        elemento: itemMeta?.nombre || `Equipo de Electrónica (${placa})`,
         id_referencia: placa,
-        cantidad: 1,
-        responsable: 'Administrador',
-        sede: 'Medellín',
-        motivo: `Baja técnica de equipo de electrónica ${placa}. Motivo: ${motivo}`,
+        cantidad: Number(itemMeta?.cantidad) || 1,
+        sede: itemMeta?.sede || 'Medellín',
+        motivo: `Baja técnica de equipo de electrónica (${placa}). Motivo: ${motivo}`,
       });
     } catch (_) { }
 

@@ -244,7 +244,7 @@ export default function ModalRegistroMobiliario({
 
       if (isEditing) {
         // === MODO EDICIÓN (UPDATE estrictamente whitelisted) ===
-        const updatedResult = await inventoryApi.updateMobiliario(muebleAEditar.id || placaFinal, payload);
+        const updatedResult = await inventoryApi.updateMobiliario(muebleAEditar.id || placaFinal, payload, muebleAEditar);
         const finalItem = updatedResult || { ...muebleAEditar, ...payload, id: muebleAEditar.id || placaFinal, placa: placaFinal };
 
         if (onMobiliarioSaved) {

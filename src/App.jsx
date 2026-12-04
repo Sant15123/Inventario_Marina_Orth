@@ -24,6 +24,7 @@ import { useSessionGuard } from './hooks/useSessionGuard';
 import { today, fmtDate, available, isOverdue } from './data/initialData';
 import { SEDES, toLocalDateKey } from './services/mockData';
 import inventoryApi from './services/inventoryApi';
+import { registrarAuditoria, resolveCurrentUserAuditoria } from './services/historyAuditService';
 import { exportarLibroMaestroExcelFMO } from './services/excelExportService';
 
 function App() {
@@ -1146,6 +1147,7 @@ function App() {
     );
 
     // 2. Registrar movimiento en el estado local de movimientos / historial
+    const { nombre: nombreEjecutor } = resolveCurrentUserAuditoria();
     const movId = 'mov-baja-' + Date.now().toString(36);
     const nuevoMovimiento = {
       id: movId,
@@ -1158,8 +1160,8 @@ function App() {
       elemento_nombre: itemName,
       qty: qty,
       cantidad: qty,
-      person: 'Administrador',
-      responsable: 'Administrador',
+      person: nombreEjecutor,
+      responsable: nombreEjecutor,
       sede: itemSede,
       motive: motivo,
       motivo: motivo,
@@ -1195,7 +1197,7 @@ function App() {
         console.warn('Aviso al actualizar stock en inventoryApi:', errApi.message);
       }
 
-      // B. Actualizar en Supabase si está disponible y registrar en historial_movimientos
+      // B. Actualizar stock en Supabase si está disponible y registrar auditoría única con usuario real
       try {
         const { supabase } = await import('./services/supabase');
         if (supabase) {
@@ -1203,24 +1205,22 @@ function App() {
             .from('consumibles')
             .update({ disponible: newStock })
             .eq('id', item?.id || materialId);
-
-          await supabase
-            .from('historial_movimientos')
-            .insert([
-              {
-                tipo: 'Baja',
-                placa_o_id: String(item?.id || materialId),
-                elemento_nombre: itemName,
-                cantidad: qty,
-                responsable: 'Administrador',
-                sede: itemSede,
-                detalles: motivo,
-                fecha: new Date().toISOString(),
-              },
-            ]);
         }
       } catch (errSb) {
-        console.warn('Aviso al registrar en Supabase:', errSb.message);
+        console.warn('Aviso al actualizar consumible en Supabase:', errSb.message);
+      }
+
+      try {
+        await registrarAuditoria({
+          tipo: 'Baja',
+          elemento: itemName,
+          id_referencia: String(item?.id || materialId),
+          cantidad: qty,
+          sede: itemSede,
+          motivo: `${motivo} (Disponible: ${currentStock} → ${newStock})`,
+        });
+      } catch (errAud) {
+        console.warn('Aviso al registrar auditoría de baja:', errAud.message);
       }
     } catch (errGeneral) {
       console.error('Error general al persistir baja de material:', errGeneral);

@@ -1127,7 +1127,7 @@ const decodeCallerFromRequest = async (req) => {
       id: payload.id || dbProfile?.id || null,
       dbId: dbProfile?.id || null,
       documento: payload.documento || dbProfile?.documento || null,
-      nombre: payload.nombre || payload.nombre_completo || dbProfile?.nombre_completo || '',
+      nombre: dbProfile?.nombre_completo || payload.nombre_completo || payload.nombre || dbProfile?.email || payload.email || '',
       email: payload.email || dbProfile?.email || '',
       rol: resolvedRole || 'usuario',
       proyectos_asignados: dbProfile?.proyectos_asignados ?? payload.proyectos_asignados ?? null,
@@ -2223,9 +2223,7 @@ app.post('/api/solicitudes-compra/:id/ingresar-inventario', async (req, res) => 
     const proveedorRef = reg.proveedor || solicitudRow.proveedor || '';
     const proyectoRef = reg.area_asignada || reg.area || solicitudRow.proyecto_steam || solicitudRow.proyecto_steam_id || 'Robótica';
     const sedeFinal = reg.sede || reg.ubicacion || body.sede || solicitudRow.sede_destino || solicitudRow.sede || 'Medellín';
-    const callerNombre = caller.nombre
-      ? `${caller.nombre} (${caller.rol || 'Administrador'})`
-      : 'Administrador FMO';
+    const callerNombre = (caller.nombre || caller.email || '').trim() || 'Bodega Central';
 
     let itemInsertado = null;
     let savedCodeRef = null;

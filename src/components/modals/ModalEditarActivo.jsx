@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Laptop, Loader2, CheckCircle } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { supabase } from '../../services/supabase';
+import {
+  registrarAuditoria,
+  buildChangeSummary,
+  CAMPOS_CONFIG_ACTIVOS,
+} from '../../services/historyAuditService';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
@@ -258,6 +263,18 @@ export default function ModalEditarActivo({
           console.warn('Aviso Supabase update activos:', sbE?.message);
         }
       }
+
+      try {
+        const resumen = buildChangeSummary(itemActivo, payload, CAMPOS_CONFIG_ACTIVOS);
+        await registrarAuditoria({
+          tipo: 'Actualización',
+          elemento: nombreLimpio || placaLimpia,
+          id_referencia: placaLimpia,
+          cantidad: 1,
+          sede: payload.sede || 'Medellín',
+          motivo: resumen || `Actualización de equipo tecnológico (${placaLimpia})`,
+        });
+      } catch (_) { }
 
       if (onSave) {
         await onSave({ ...itemActivo, ...payload });

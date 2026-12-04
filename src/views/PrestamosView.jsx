@@ -24,6 +24,11 @@ import TablePagination from '../components/common/TablePagination';
 import ModuleConnectionState from '../components/common/ModuleConnectionState';
 import { useToast } from '../context/ToastContext';
 import inventoryApi, { API_BASE_URL } from '../services/inventoryApi';
+import {
+  registrarAuditoria,
+  buildChangeSummary,
+  CAMPOS_CONFIG_ACTIVOS,
+} from '../services/historyAuditService';
 import { subscribeComprasRealtime } from '../services/comprasRealtimeService';
 import { formatItemOptionLabel } from '../services/prestamosCatalogService';
 
@@ -870,7 +875,7 @@ export default function PrestamosView({
     try {
       setEditEquipoSubmitting(true);
       const placaTarget = formDataEditarEquipo.placa || equipoParaEditar.placa;
-      await inventoryApi.updateActivo(placaTarget, {
+      const updatePayload = {
         nombre: formDataEditarEquipo.nombre?.trim(),
         marca: formDataEditarEquipo.marca?.trim(),
         modelo: formDataEditarEquipo.modelo?.trim(),
@@ -891,7 +896,20 @@ export default function PrestamosView({
         fecha_vencimiento_garantia: formDataEditarEquipo.fecha_vencimiento_garantia || null,
         claves_otros: formDataEditarEquipo.claves_otros || null,
         observaciones: formDataEditarEquipo.observaciones || null,
-      });
+      };
+      await inventoryApi.updateActivo(placaTarget, updatePayload);
+
+      try {
+        const resumen = buildChangeSummary(equipoParaEditar, updatePayload, CAMPOS_CONFIG_ACTIVOS);
+        await registrarAuditoria({
+          tipo: 'Actualización',
+          elemento: updatePayload.nombre || placaTarget,
+          id_referencia: placaTarget,
+          cantidad: 1,
+          sede: updatePayload.ubicacion || equipoParaEditar?.sede || 'Medellín',
+          motivo: resumen || `Actualización de activo tecnológico (${placaTarget})`,
+        });
+      } catch (_) {}
 
       if (onRetry) await onRetry();
       setModalEditarEquipoOpen(false);

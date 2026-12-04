@@ -27,6 +27,12 @@ import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { available, SEDES, EMPLOYEES, PROYECTOS, today } from '../services/mockData';
 import inventoryApi, { API_BASE_URL, pickConsumiblePayload } from '../services/inventoryApi';
+import {
+  registrarAuditoria,
+  buildChangeSummary,
+  CAMPOS_CONFIG_ACTIVOS,
+  CAMPOS_CONFIG_CONSUMIBLES,
+} from '../services/historyAuditService';
 import { exportarLibroMaestroExcelFMO } from '../services/excelExportService';
 import { supabase } from '../services/supabase';
 import { SUBCATEGORIAS_CONSUMIBLES_ROBOTICA } from '../constants/consumibles';
@@ -689,7 +695,15 @@ export default function InventarioView({
       nombre,
       onConfirm: async () => {
         try {
-          await inventoryApi.deleteEquipoElectronica(placa, 'Baja técnica registrada por el usuario');
+          await inventoryApi.deleteEquipoElectronica(
+            placa,
+            'Baja técnica registrada por el usuario',
+            {
+              nombre,
+              sede: item.sede || 'Medellín',
+              cantidad: Number(item.cantidad) || 1,
+            }
+          );
           setElectronica((prev) => prev.filter((e) => (e.placa || e.id) !== placa));
           showEditSuccess(nombre, `Equipo con placa ${placa} dado de baja exitosamente.`);
         } catch (err) {
@@ -974,9 +988,10 @@ export default function InventarioView({
 
   // Eliminación / Baja con confirmación para Papelería y Mobiliario
   const handleDeletePapeleria = (item) => {
+    const nombreItem = item.material || item.name || item.id;
     showConfirmBaja({
       codigo: item.id,
-      nombre: item.material || item.name,
+      nombre: nombreItem,
       onConfirm: async () => {
         setPapeleria((prev) => prev.filter((p) => p.id !== item.id));
         try {
@@ -990,50 +1005,28 @@ export default function InventarioView({
         } catch (e) {
           // OK si falla endpoint api secundario
         }
+        try {
+          await registrarAuditoria({
+            tipo: 'Baja',
+            elemento: nombreItem,
+            id_referencia: item.id,
+            cantidad: Number(item.disponible ?? item.quantity ?? 1) || 1,
+            sede: item.ubicacion || item.sede || 'Medellín',
+            motivo: `Baja / eliminación de insumo de papelería (${item.id})`,
+          });
+        } catch (_) {}
       },
     });
   };
 
   const handleEliminarMobiliario = async (item) => {
-    const user = currentUser;
     const toast = {
       success: (msg) => showSuccess('Baja Registrada', msg),
       error: (msg) => showError('Error al dar de baja', msg),
     };
 
     try {
-      // 1. Registrar el movimiento en el historial
-      if (supabase) {
-        const payloadHistorial = {
-          tipo: 'Baja',
-          elemento: item.nombre || item.descripcion || item.elemento || 'Mobiliario',
-          id_referencia: item.codigo || item.placa || item.id,
-          cantidad: Number(item.cantidad) || 1,
-          responsable: user?.nombre || 'Administrador',
-          sede: item.sede || item.espacio_asignado || 'Oficina Medellín',
-          motivo: 'Baja de mobiliario por descarte o eliminación de inventario',
-          fecha: new Date().toISOString()
-        };
-
-        let { error: errorHistorial } = await supabase
-          .from('historial_movimientos')
-          .insert([payloadHistorial]);
-
-        if (errorHistorial) {
-          console.error('Error registrando auditoría en historial:', errorHistorial);
-          // Si el esquema de historial utiliza 'codigo' en lugar de 'id_referencia' (PGRST204)
-          if (errorHistorial.code === 'PGRST204' && String(errorHistorial.message || '').includes('id_referencia')) {
-            const retryPayload = { ...payloadHistorial, codigo: payloadHistorial.id_referencia };
-            delete retryPayload.id_referencia;
-            const { error: retryError } = await supabase.from('historial_movimientos').insert([retryPayload]);
-            if (retryError) {
-              console.error('Error en reintento con columna codigo:', retryError);
-            }
-          }
-        }
-      }
-
-      // 2. Eliminar el registro en la tabla mobiliario
+      // 1. Eliminar el registro en la tabla mobiliario
       if (supabase) {
         let deleteQuery = supabase.from('mobiliario').delete();
         if (item.id) {
@@ -1047,6 +1040,18 @@ export default function InventarioView({
 
       try {
         await inventoryApi.remove(item.placa || item.id);
+      } catch (_) {}
+
+      // 2. Registrar movimiento único en historial con usuario autenticado real
+      try {
+        await registrarAuditoria({
+          tipo: 'Baja',
+          elemento: item.nombre || item.descripcion || item.elemento || 'Mobiliario',
+          id_referencia: item.codigo || item.placa || item.id,
+          cantidad: Number(item.cantidad) || 1,
+          sede: item.sede || item.espacio_asignado || 'Medellín',
+          motivo: 'Baja de mobiliario por descarte o eliminación de inventario',
+        });
       } catch (_) {}
 
       // 3. Actualizar estado local
@@ -1540,9 +1545,16 @@ export default function InventarioView({
           setLocalLoading(true);
           await inventoryApi.remove(placa);
 
-          if (onRetireItem) {
-            await onRetireItem(u.parentItemId, placa);
-          }
+          try {
+            await registrarAuditoria({
+              tipo: 'Baja',
+              elemento: nombre || `Activo (${placa})`,
+              id_referencia: placa,
+              cantidad: 1,
+              sede: u.sede || 'Medellín',
+              motivo: `Baja / eliminación de activo tecnológico (${placa})`,
+            });
+          } catch (_) {}
 
           if (onRetry) {
             await onRetry();
@@ -2219,6 +2231,37 @@ export default function InventarioView({
 
       // Refrescar inventario
       await cargarConsumibles();
+
+      try {
+        const sedeAnterior = resolveNormalizedSede(equipoParaEditar, sedesList, 'Medellín');
+        const anteriorEquipo = {
+          ...equipoParaEditar,
+          marca: equipoParaEditar.marca || equipoParaEditar.categoria || 'Estándar',
+          modelo: equipoParaEditar.modelo || equipoParaEditar.model || 'Estándar',
+          categoria: equipoParaEditar.categoria || equipoParaEditar.category || 'Portátiles',
+          condicion: equipoParaEditar.condicion_fisica || equipoParaEditar.condicion || equipoParaEditar.estado_fisico || equipoParaEditar.estado || 'Bueno',
+          estado: equipoParaEditar.estado_operativo || equipoParaEditar.estado || 'Disponible',
+          area_asignada: equipoParaEditar.area_asignada || equipoParaEditar.area_proceso || equipoParaEditar.area || 'Nuevas Tecnologías',
+          sede: sedeAnterior,
+          ubicacion: equipoParaEditar.ubicacion || sedeAnterior,
+          responsable: equipoParaEditar.responsable || equipoParaEditar.custodio || 'Bodega Central',
+          descripcion:
+            (equipoParaEditar.descripcion_general || equipoParaEditar.descripcion) &&
+            (equipoParaEditar.descripcion_general || equipoParaEditar.descripcion) !== 'Sin descripción general registrada.'
+              ? (equipoParaEditar.descripcion_general || equipoParaEditar.descripcion)
+              : '',
+        };
+        const resumen = buildChangeSummary(anteriorEquipo, payload, CAMPOS_CONFIG_ACTIVOS);
+        await registrarAuditoria({
+          tipo: 'Actualización',
+          elemento: nombre || placaNueva,
+          id_referencia: placaNueva,
+          cantidad: 1,
+          sede: payload.sede || 'Medellín',
+          motivo: resumen || `Actualización de activo tecnológico (${placaNueva})`,
+        });
+      } catch (_) {}
+
       setModalEditarEquipoOpen(false);
       setEquipoParaEditar(null);
 
@@ -2521,6 +2564,33 @@ export default function InventarioView({
           });
         } catch (_) {}
       }
+
+      // 7. Registrar auditoría una sola vez con resumen legible de cambios
+      try {
+        const sedeAnterior = resolveNormalizedSede(itemParaEditar, sedesList, 'Medellín');
+        const anteriorConsumible = {
+          ...itemParaEditar,
+          ubicacion: itemParaEditar.ubicacion || sedeAnterior,
+          ubicacion_estante: itemParaEditar.ubicacion_estante || itemParaEditar.caja || '',
+          area: itemParaEditar.area_asignada || itemParaEditar.area || (esPapeleria ? 'TeachLabs' : 'Robótica'),
+          minimo: itemParaEditar.minimo ?? itemParaEditar.minStock ?? (esPapeleria ? 3 : 5),
+          estado: itemParaEditar.estado || 'Bueno',
+          condicion: String(itemParaEditar.condicion || 'Nuevo').replace(/^Nuevos$/i, 'Nuevo'),
+        };
+        const resumen = buildChangeSummary(anteriorConsumible, payload, CAMPOS_CONFIG_CONSUMIBLES);
+        await registrarAuditoria({
+          tipo: 'Actualización',
+          elemento: payload.material || finalId,
+          id_referencia: finalId,
+          cantidad: Number(payload.disponible) || 1,
+          sede: payload.ubicacion || sedeAnterior || 'Medellín',
+          motivo:
+            resumen ||
+            (esPapeleria
+              ? `Actualización de insumo de papelería (${finalId})`
+              : `Actualización de consumible (${finalId})`),
+        });
+      } catch (_) {}
 
       setModalEditarOpen(false);
       setItemParaEditar(null);
@@ -2889,6 +2959,20 @@ export default function InventarioView({
         });
       }
 
+      // 2.1 Registrar ingreso en auditoría una sola vez con usuario real
+      try {
+        await registrarAuditoria({
+          tipo: 'Ingreso',
+          elemento: material,
+          id_referencia: id,
+          cantidad: Number(disponible) || 1,
+          sede: ubicacion || 'Medellín',
+          motivo: esPapeleria
+            ? `Alta de insumo de papelería (${id}) — Stock inicial: ${disponible} uds.`
+            : `Alta de consumible de robótica (${id}) — Stock inicial: ${disponible} uds.`,
+        });
+      } catch (_) {}
+
       // 3. Limpiar formulario y cerrar modal
       setFormDataNuevo({ ...initialFormNuevo });
       setPasoActualNuevo(1);
@@ -2958,6 +3042,21 @@ export default function InventarioView({
       } catch (_) {
         // En caso de que no exista tabla en backend o falle la red, ya se encuentra reflejado en localPapeleria
       }
+
+      try {
+        const detalleAjuste = movementReason.trim()
+          ? `${movementReason.trim()} (Disponible: ${currentStock} → ${newStock})`
+          : `Ajuste rápido de stock (Disponible: ${currentStock} → ${newStock})`;
+        await registrarAuditoria({
+          tipo: type === 'ingreso' ? 'Ingreso' : 'Salida / Ajuste',
+          elemento: item.material || item.name || item.id,
+          id_referencia: item.id,
+          cantidad: qty,
+          preserveResponsable: false,
+          sede: item.ubicacion || item.sede || 'Medellín',
+          motivo: detalleAjuste,
+        });
+      } catch (_) {}
 
       // Refrescar inventario si corresponde
       if (onRetry) {
@@ -3043,6 +3142,22 @@ export default function InventarioView({
         await onEditItem(editedPayload);
       }
 
+      try {
+        const camposCfg = modalItemType === 'equipo' ? CAMPOS_CONFIG_ACTIVOS : CAMPOS_CONFIG_CONSUMIBLES;
+        const nuevoObj = modalItemType === 'equipo'
+          ? { nombre: name, marca: category, sede }
+          : { material: name, categoria: category, ubicacion: location, disponible: quantity, minimo: minStock };
+        const resumen = buildChangeSummary(editingItem, nuevoObj, camposCfg);
+        await registrarAuditoria({
+          tipo: 'Actualización',
+          elemento: name,
+          id_referencia: editingItem.placa || editingItem.id,
+          cantidad: modalItemType === 'consumible' ? (Number(quantity) || 1) : 1,
+          sede: sede || 'Medellín',
+          motivo: resumen || `Actualización de ${modalItemType === 'equipo' ? 'equipo' : 'material'} (${editingItem.placa || editingItem.id})`,
+        });
+      } catch (_) {}
+
       // 2. Refrescar datos desde la base de datos para garantizar consistencia
       if (onRetry) {
         await onRetry();
@@ -3127,6 +3242,17 @@ export default function InventarioView({
           unitsText,
         });
       }
+
+      try {
+        await registrarAuditoria({
+          tipo: 'Ingreso',
+          elemento: name,
+          id_referencia: unidadesValidas[0]?.placa || null,
+          cantidad: modalItemType === 'consumible' ? (Number(quantity) || 1) : (unidadesValidas.length || 1),
+          sede: sede || 'Medellín',
+          motivo: `Alta de ${modalItemType === 'equipo' ? 'equipo tecnológico' : 'consumible'}: ${name}`,
+        });
+      } catch (_) {}
     }
 
     setShowItemModal(false);

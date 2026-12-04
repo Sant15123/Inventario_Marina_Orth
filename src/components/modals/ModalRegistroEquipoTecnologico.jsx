@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { inventoryApi } from '../../services/inventoryApi';
 import { supabase } from '../../services/supabase';
+import {
+  registrarAuditoria,
+  buildChangeSummary,
+  CAMPOS_CONFIG_ACTIVOS,
+} from '../../services/historyAuditService';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
@@ -334,13 +339,34 @@ export default function ModalRegistroEquipoTecnologico({
         }
       }
 
-      // 2. Invocar callbacks según el modo
+      // 2. Registrar auditoría una sola vez e invocar callbacks según el modo
       if (isEditing) {
+        try {
+          const resumen = buildChangeSummary(equipoAEditar, payload, CAMPOS_CONFIG_ACTIVOS);
+          await registrarAuditoria({
+            tipo: 'Actualización',
+            elemento: nombreLimpio || placaLimpia,
+            id_referencia: placaLimpia,
+            cantidad: Number(payload.cantidad) || 1,
+            sede: payload.sede || 'Medellín',
+            motivo: resumen || `Actualización de equipo tecnológico (${placaLimpia})`,
+          });
+        } catch (_) { }
         if (typeof onEquipoSaved === 'function') {
           await onEquipoSaved({ ...equipoAEditar, ...payload });
         }
         showEditSuccess(nombreLimpio || placaLimpia);
       } else {
+        try {
+          await registrarAuditoria({
+            tipo: 'Ingreso',
+            elemento: nombreLimpio || placaLimpia,
+            id_referencia: placaLimpia,
+            cantidad: Number(payload.cantidad) || 1,
+            sede: payload.sede || 'Medellín',
+            motivo: `Alta de equipo tecnológico (${placaLimpia}) — ${payload.marca || 'Estándar'} ${payload.modelo || ''}`.trim(),
+          });
+        } catch (_) { }
         if (typeof onEquipoCreated === 'function') {
           await onEquipoCreated(payload);
         }

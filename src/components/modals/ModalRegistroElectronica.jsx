@@ -259,7 +259,7 @@ export default function ModalRegistroElectronica({
 
       if (isEditing) {
         // Actualizar registro existente con columnas reales
-        const updated = await inventoryApi.updateEquipoElectronica(placaLimpia, payload);
+        const updated = await inventoryApi.updateEquipoElectronica(placaLimpia, payload, equipoAEditar);
         if (onEquipoSaved) {
           onEquipoSaved(updated || { ...equipoAEditar, ...payload });
         }
