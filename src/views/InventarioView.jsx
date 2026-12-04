@@ -3,6 +3,7 @@ import ProgramAreaBadge, { ProgramAreaSelect } from '../components/common/Progra
 import ProgramBadge, { PROGRAM_ASSETS } from '../components/ProgramBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../utils/programThemes';
 import { resolveNormalizedSede, buildSedeOptions } from '../utils/sedeUtils';
+import { resolveProgramaFMOLabel } from '../utils/programaFmoUtils';
 import {
   FmoProgramBadge,
   RoboticaIcon,
@@ -3620,7 +3621,7 @@ export default function InventarioView({
                                 {u.model || 'Estándar'}
                               </span>
                               <ProgramAreaBadge
-                                area={u.area_asignada || u.area || u.programa || 'Nuevas Tecnologías'}
+                                area={resolveProgramaFMOLabel(u, 'activos')}
                                 defaultProgram="tecnologia"
                                 iconSize={14}
                               />
@@ -4233,7 +4234,7 @@ export default function InventarioView({
                               {e.serial ? ` · S/N: ${e.serial}` : ''}
                             </span>
                             <div className="mt-1.5" style={{ marginTop: '6px' }}>
-                              <ProgramBadge program={e.area_asignada || 'Robótica'} variant="line" size={14} />
+                              <ProgramBadge program={resolveProgramaFMOLabel(e, 'equipos_electronica')} variant="line" size={14} />
                             </div>
                           </div>
                         </td>
@@ -4725,7 +4726,7 @@ export default function InventarioView({
                         {/* 2. CATEGORÍA: Tag redondeado */}
                         <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           <ProgramAreaBadge
-                            area={it.area_asignada || it.area || it.programa || it.categoria || it.category || 'Robótica'}
+                            area={resolveProgramaFMOLabel(it, 'consumibles')}
                             defaultProgram="robotica"
                             iconSize={15}
                           />
@@ -5203,7 +5204,7 @@ export default function InventarioView({
                             </strong>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
                               <ProgramAreaBadge
-                                area={it.area_asignada || it.area || it.programa || it.categoria || 'TeachLabs'}
+                                area={resolveProgramaFMOLabel(it, 'papeleria')}
                                 defaultProgram="teachlabs"
                                 iconSize={13}
                               />

@@ -20,6 +20,9 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { resolveNormalizedSede } from '../../utils/sedeUtils';
+import { resolveProgramaFMO, stripAccentsLower } from '../../utils/programaFmoUtils';
+
+export { resolveProgramaFMO };
 
 const MODULE_COLORS = {
   tecnologicos: '#00ABCC',
@@ -105,120 +108,10 @@ const STOCK_SECTIONS = [
   },
 ];
 
-function stripAccentsLower(str) {
-  return String(str || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
 function parseSafeQty(val, fallback = 1) {
   if (val === undefined || val === null || val === '') return fallback;
   const n = Number(val);
   return Number.isFinite(n) ? Math.max(0, n) : fallback;
-}
-
-const PROGRAM_MODULE_FALLBACK = {
-  activos: 'NT',
-  equipos_electronica: 'ROB',
-  consumibles: 'ROB',
-  papeleria: 'GENERAL',
-  mobiliario: 'GENERAL',
-};
-
-const NON_SPECIFIC_PROGRAM_VALUES = new Set([
-  '',
-  'general',
-  'institucional',
-  'sin asignar',
-  'na',
-  'n/a',
-  '-',
-  '—',
-]);
-
-function matchExplicitPrograma(raw) {
-  const t = stripAccentsLower(raw);
-  if (NON_SPECIFIC_PROGRAM_VALUES.has(t)) return null;
-
-  if (
-    t === 'rob' ||
-    t.includes('robot') ||
-    t.includes('electron') ||
-    t.includes('clubes de robotica')
-  ) {
-    return 'ROB';
-  }
-  if (
-    t === 'nt' ||
-    t.includes('nuevas tecnologias') ||
-    t.includes('nuevas tec') ||
-    t.includes('tecnologia') ||
-    t === 'ti' ||
-    t === 'tic' ||
-    /\bti\b/.test(t) ||
-    /\btic\b/.test(t)
-  ) {
-    return 'NT';
-  }
-  if (t === 'tl' || t.includes('teachlabs') || t.includes('teach labs')) {
-    return 'TL';
-  }
-  if (
-    t === 'hspv' ||
-    t === 'hse' ||
-    t.includes('habilidades para la vida') ||
-    t.includes('habilidades')
-  ) {
-    return 'HSPV';
-  }
-  if (
-    t === 'ingles' ||
-    t === 'english' ||
-    t.includes('ingles') ||
-    t.includes('english') ||
-    t.includes('bilinguismo')
-  ) {
-    return 'INGLES';
-  }
-  if (t === 'be' || t.includes('becas') || t === 'beca') {
-    return 'BE';
-  }
-  return null;
-}
-
-export function resolveProgramaFMO(item, modulo) {
-  const explicitCandidates = [
-    item?.programa,
-    item?.programa_fmo,
-    item?.area,
-    item?.area_asignada,
-    item?.linea_educativa,
-  ].filter((v) => v !== undefined && v !== null && String(v).trim() !== '');
-
-  let explicitMatched = null;
-  for (const candidate of explicitCandidates) {
-    const matched = matchExplicitPrograma(candidate);
-    if (matched) {
-      explicitMatched = matched;
-      break;
-    }
-  }
-
-  // Consumibles de Robótica clasifican en Robótica salvo asignación explícita a TL, HSPV, Inglés o Becas
-  if (modulo === 'consumibles') {
-    if (explicitMatched && ['TL', 'HSPV', 'INGLES', 'BE'].includes(explicitMatched)) {
-      return explicitMatched;
-    }
-    return 'ROB';
-  }
-
-  if (explicitMatched) {
-    return explicitMatched;
-  }
-
-  return PROGRAM_MODULE_FALLBACK[modulo] || 'GENERAL';
 }
 
 function classifySedeStatus(item) {
@@ -1088,48 +981,91 @@ export default function InventoryDistributionCard({
             </div>
           ) : activeTab === 'programas' ? (
             /* PESTAÑA 2: PROGRAMAS FMO (COLUMNAS VERTICALES) */
-            <div style={{ width: '100%', height: '320px' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={programsData} margin={{ top: 24, right: 16, left: 0, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} strokeOpacity={0.7} vertical={false} />
-                  <XAxis
-                    dataKey="shortName"
-                    tick={{ fill: axisTickColor, fontSize: 12, fontWeight: 600 }}
-                    axisLine={{ stroke: gridStroke }}
-                    tickLine={false}
-                    interval={0}
-                  />
-                  <YAxis
-                    tick={{ fill: axisTickColor, fontSize: 11.5, fontWeight: 600 }}
-                    axisLine={false}
-                    tickLine={false}
-                    allowDecimals={false}
-                    tickFormatter={(v) => Number(v).toLocaleString('es-CO')}
-                  />
-                  <Tooltip
-                    cursor={{ fill: isDark ? 'rgba(157, 78, 221, 0.12)' : 'rgba(123, 44, 191, 0.06)' }}
-                    content={
-                      <CustomProgramTooltip
-                        total={totalProgramsValue}
-                        metricMode={metricMode}
-                        isDark={isDark}
-                      />
-                    }
-                  />
-                  <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={52}>
-                    {programsData.map((entry) => (
-                      <Cell key={entry.key} fill={entry.color} />
-                    ))}
-                    <LabelList
-                      dataKey="value"
-                      position="top"
-                      formatter={(val) => Number(val || 0).toLocaleString('es-CO')}
-                      style={{ fill: labelColor, fontSize: '12px', fontWeight: 700 }}
-                    />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            (() => {
+              const zeroPrograms = programsData.filter((p) => p.value === 0);
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', height: '320px' }}>
+                  <div style={{ flex: 1, minHeight: 0, width: '100%' }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={programsData} margin={{ top: 26, right: 16, left: 0, bottom: 6 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} strokeOpacity={0.7} vertical={false} />
+                        <XAxis
+                          dataKey="shortName"
+                          tick={{ fill: axisTickColor, fontSize: 12, fontWeight: 600 }}
+                          axisLine={{ stroke: gridStroke }}
+                          tickLine={false}
+                          interval={0}
+                        />
+                        <YAxis
+                          tick={{ fill: axisTickColor, fontSize: 11.5, fontWeight: 600 }}
+                          axisLine={false}
+                          tickLine={false}
+                          allowDecimals={false}
+                          tickFormatter={(v) => Number(v).toLocaleString('es-CO')}
+                        />
+                        <Tooltip
+                          cursor={{ fill: isDark ? 'rgba(157, 78, 221, 0.12)' : 'rgba(123, 44, 191, 0.06)' }}
+                          content={
+                            <CustomProgramTooltip
+                              total={totalProgramsValue}
+                              metricMode={metricMode}
+                              isDark={isDark}
+                            />
+                          }
+                        />
+                        <Bar dataKey="value" radius={[8, 8, 0, 0]} maxBarSize={52}>
+                          {programsData.map((entry) => (
+                            <Cell key={entry.key} fill={entry.color} />
+                          ))}
+                          <LabelList
+                            dataKey="value"
+                            content={({ x = 0, y = 0, width = 0, value = 0 }) => {
+                              const xNum = Number.isFinite(Number(x)) ? Number(x) : 0;
+                              const yNum = Number.isFinite(Number(y)) ? Number(y) : 0;
+                              const wNum = Number.isFinite(Number(width)) ? Number(width) : 0;
+                              const valNum = Number(value || 0);
+                              const isZero = valNum === 0;
+                              return (
+                                <text
+                                  x={xNum + wNum / 2}
+                                  y={Math.max(12, yNum - 8)}
+                                  textAnchor="middle"
+                                  fill={isZero ? (isDark ? '#64748B' : '#9CA3AF') : labelColor}
+                                  fontSize={isZero ? 11 : 12}
+                                  fontWeight={isZero ? 600 : 700}
+                                  fontFamily="Poppins, sans-serif"
+                                >
+                                  {valNum.toLocaleString('es-CO')}
+                                </text>
+                              );
+                            }}
+                          />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  {zeroPrograms.length > 0 && (
+                    <div
+                      style={{
+                        textAlign: 'center',
+                        fontSize: '11.5px',
+                        color: axisTickColor,
+                        paddingTop: '4px',
+                        fontWeight: 500,
+                      }}
+                    >
+                      {zeroPrograms.length}{' '}
+                      {zeroPrograms.length === 1
+                        ? 'programa sin recursos asignados aún:'
+                        : 'programas sin recursos asignados aún:'}{' '}
+                      <strong style={{ color: labelColor, fontWeight: 600 }}>
+                        {zeroPrograms.map((p) => p.shortName).join(', ')}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+              );
+            })()
           ) : activeTab === 'sedes' ? (
             /* PESTAÑA 3: SEDES (BARRAS HORIZONTALES APILADAS) */
             <div style={{ display: 'flex', flexDirection: 'column', height: '320px' }}>
