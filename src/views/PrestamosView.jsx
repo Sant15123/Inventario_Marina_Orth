@@ -17,7 +17,7 @@ import ModalActaPrestamo from '../components/modals/ModalActaPrestamo';
 import ModalGestionSolicitud from '../components/modals/ModalGestionSolicitud';
 import EditarPrestamoModal from '../components/modals/EditarPrestamoModal';
 import SearchableUserSelect from '../components/common/SearchableUserSelect';
-import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar } from 'lucide-react';
+import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import TableLoader from '../components/common/TableLoader';
 import TablePagination from '../components/common/TablePagination';
@@ -408,6 +408,35 @@ export default function PrestamosView({
     return solicitudesEstandar.filter((s) => String(s.estado || 'PENDIENTE').toUpperCase() === 'PENDIENTE').length;
   }, [solicitudesEstandar]);
 
+  const [filtroEstadoSolicitud, setFiltroEstadoSolicitud] = useState('TODOS');
+
+  const getEstadoCategoriaEstandar = (sol) => {
+    const est = String(sol?.estado || 'PENDIENTE').toUpperCase().trim();
+    if (est === 'APROBADO' || est === 'APROBADA') return 'aprobado';
+    if (est === 'RECHAZADO' || est === 'RECHAZADA') return 'rechazado';
+    return 'pendiente';
+  };
+
+  const solicitudesEstandarCounts = useMemo(() => {
+    const counts = { pendiente: 0, aprobado: 0, rechazado: 0 };
+    solicitudesEstandar.forEach((s) => {
+      const cat = getEstadoCategoriaEstandar(s);
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    return counts;
+  }, [solicitudesEstandar]);
+
+  const filteredSolicitudesEstandar = useMemo(() => {
+    if (filtroEstadoSolicitud === 'TODOS') return solicitudesEstandar;
+    return solicitudesEstandar.filter((s) => getEstadoCategoriaEstandar(s) === filtroEstadoSolicitud);
+  }, [solicitudesEstandar, filtroEstadoSolicitud]);
+
+  const totalSolicitudesEstandarPages = Math.max(
+    1,
+    Math.ceil(filteredSolicitudesEstandar.length / SOLICITUDES_PER_PAGE)
+  );
+  const currentSolicitudesPage = Math.min(solicitudesPage, totalSolicitudesEstandarPages);
+
   // Modales
   const [showLoanModal, setShowLoanModal] = useState(false);
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
@@ -744,7 +773,7 @@ export default function PrestamosView({
     setCurrentLoanPage(1);
     setDeliveriesPage(1);
     setSolicitudesPage(1);
-  }, [filterEstadoPrestamo, activeSection]);
+  }, [filterEstadoPrestamo, filtroEstadoSolicitud, activeSection]);
 
   // Modales de acciones para préstamos
   const [detailLoan, setDetailLoan] = useState(null);
@@ -1973,6 +2002,40 @@ export default function PrestamosView({
             </div>
           </div>
 
+          {solicitudesEstandar.length > 0 && (
+            <div className="historial-filter-bar" role="group" aria-label="Filtrar solicitudes entrantes por estado">
+              <span className="solicitud-filter-label">Estado:</span>
+              {[
+                { key: 'TODOS', label: 'Todas', count: solicitudesEstandar.length, icon: LayoutGrid, accent: '#7B2CBF' },
+                { key: 'pendiente', label: 'Pendiente', count: solicitudesEstandarCounts.pendiente, icon: Clock, accent: '#D97706' },
+                { key: 'aprobado', label: 'Aprobado', count: solicitudesEstandarCounts.aprobado, icon: CheckCircle2, accent: '#16A34A' },
+                { key: 'rechazado', label: 'Rechazado', count: solicitudesEstandarCounts.rechazado, icon: XCircle, accent: '#EF4625' },
+              ].map((pill) => {
+                const Icon = pill.icon;
+                const isActive = filtroEstadoSolicitud === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    className={`historial-filter-pill${isActive ? ' active' : ''}`}
+                    style={{ '--pill-accent': pill.accent }}
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setFiltroEstadoSolicitud(pill.key);
+                      setSolicitudesPage(1);
+                    }}
+                  >
+                    <span className="historial-filter-pill-icon" aria-hidden="true">
+                      <Icon size={14} strokeWidth={2.2} />
+                    </span>
+                    <span>{pill.label}</span>
+                    <span className="historial-filter-count">{pill.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div
             className="panel table-responsive"
             style={{ minHeight: '340px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
@@ -1986,6 +2049,20 @@ export default function PrestamosView({
             ) : solicitudesEstandar.length === 0 ? (
               <div className="empty" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                 <span>✨</span> ¡Todo al día! En este momento no hay solicitudes pendientes por revisar.
+              </div>
+            ) : filteredSolicitudesEstandar.length === 0 ? (
+              <div className="solicitud-filter-empty">
+                <p style={{ margin: 0 }}>No hay solicitudes en el estado seleccionado.</p>
+                <button
+                  type="button"
+                  className="historial-filter-pill active"
+                  onClick={() => {
+                    setFiltroEstadoSolicitud('TODOS');
+                    setSolicitudesPage(1);
+                  }}
+                >
+                  Ver todas ({solicitudesEstandar.length})
+                </button>
               </div>
             ) : (
               <table style={{ width: '100%', tableLayout: 'auto' }}>
@@ -2001,8 +2078,8 @@ export default function PrestamosView({
                   </tr>
                 </thead>
                 <tbody>
-                  {solicitudesEstandar
-                    .slice((solicitudesPage - 1) * SOLICITUDES_PER_PAGE, solicitudesPage * SOLICITUDES_PER_PAGE)
+                  {filteredSolicitudesEstandar
+                    .slice((currentSolicitudesPage - 1) * SOLICITUDES_PER_PAGE, currentSolicitudesPage * SOLICITUDES_PER_PAGE)
                     .map((sol) => {
                       const estadoUpper = String(sol.estado || 'PENDIENTE').toUpperCase();
                       const rawTipo = (sol.tipo_solicitud || sol.tipo || '').toUpperCase();
@@ -2207,7 +2284,7 @@ export default function PrestamosView({
             )}
 
             {/* Paginación de 5 en 5 para la bandeja de solicitudes estándar */}
-            {solicitudesEstandar.length > 0 && (
+            {filteredSolicitudesEstandar.length > 0 && (
               <div
                 style={{
                   display: 'flex',
@@ -2224,13 +2301,13 @@ export default function PrestamosView({
                 <div>
                   Mostrando{' '}
                   <strong style={{ color: 'var(--text-h)' }}>
-                    {solicitudesEstandar.length === 0 ? 0 : (solicitudesPage - 1) * SOLICITUDES_PER_PAGE + 1}
+                    {filteredSolicitudesEstandar.length === 0 ? 0 : (currentSolicitudesPage - 1) * SOLICITUDES_PER_PAGE + 1}
                   </strong>{' '}
                   -{' '}
                   <strong style={{ color: 'var(--text-h)' }}>
-                    {Math.min(solicitudesPage * SOLICITUDES_PER_PAGE, solicitudesEstandar.length)}
+                    {Math.min(currentSolicitudesPage * SOLICITUDES_PER_PAGE, filteredSolicitudesEstandar.length)}
                   </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{solicitudesEstandar.length}</strong> solicitudes
+                  de <strong style={{ color: 'var(--text-h)' }}>{filteredSolicitudesEstandar.length}</strong> solicitudes
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -2266,31 +2343,31 @@ export default function PrestamosView({
                     <button
                       type="button"
                       className="btn small ghost"
-                      disabled={solicitudesPage <= 1}
+                      disabled={currentSolicitudesPage <= 1}
                       onClick={() => setSolicitudesPage((p) => Math.max(1, p - 1))}
-                      style={{ padding: '3px 10px', fontSize: '12px', cursor: solicitudesPage <= 1 ? 'not-allowed' : 'pointer' }}
+                      style={{ padding: '3px 10px', fontSize: '12px', cursor: currentSolicitudesPage <= 1 ? 'not-allowed' : 'pointer' }}
                     >
                       ← Anterior
                     </button>
 
                     <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
-                      Página {solicitudesPage} de {Math.max(1, Math.ceil(solicitudesEstandar.length / SOLICITUDES_PER_PAGE))}
+                      Página {currentSolicitudesPage} de {totalSolicitudesEstandarPages}
                     </span>
 
                     <button
                       type="button"
                       className="btn small ghost"
-                      disabled={solicitudesPage >= Math.ceil(solicitudesEstandar.length / SOLICITUDES_PER_PAGE)}
+                      disabled={currentSolicitudesPage >= totalSolicitudesEstandarPages}
                       onClick={() =>
                         setSolicitudesPage((p) =>
-                          Math.min(Math.ceil(solicitudesEstandar.length / SOLICITUDES_PER_PAGE), p + 1)
+                          Math.min(totalSolicitudesEstandarPages, p + 1)
                         )
                       }
                       style={{
                         padding: '3px 10px',
                         fontSize: '12px',
                         cursor:
-                          solicitudesPage >= Math.ceil(solicitudesEstandar.length / SOLICITUDES_PER_PAGE)
+                          currentSolicitudesPage >= totalSolicitudesEstandarPages
                             ? 'not-allowed'
                             : 'pointer',
                       }}

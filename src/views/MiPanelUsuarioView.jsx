@@ -23,6 +23,7 @@ import {
   XCircle,
   Info,
   Cpu,
+  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -308,7 +309,60 @@ export default function MiPanelUsuarioView({
   const [consumiblesPerPage, setConsumiblesPerPage] = useState(5);
   const [solicitudesPage, setSolicitudesPage] = useState(1);
   const [solicitudesPerPage, setSolicitudesPerPage] = useState(5);
+  const [filtroEstadoSolicitud, setFiltroEstadoSolicitud] = useState('TODOS');
   const SOLICITUDES_PER_PAGE = solicitudesPerPage;
+
+  const getEstadoCategoriaSolicitud = useCallback((sol) => {
+    const est = String(sol?.estado || 'PENDIENTE').toUpperCase().trim();
+    const esCompra = esCompraSolicitud(sol);
+    if (est === 'COMPRADA' || est === 'COMPRADO' || est === 'ENTREGADA' || est === 'ENTREGADO_DIRECTO') {
+      return 'comprada';
+    }
+    if (
+      est === 'APROBADA' ||
+      est === 'APROBADO' ||
+      est === 'APROBADA PARA COMPRA' ||
+      est === 'APROBADO_COMPRA' ||
+      est === 'DESPACHADA'
+    ) {
+      return 'aprobada';
+    }
+    if (
+      est === 'EN EVALUACION' ||
+      est === 'EN EVALUACIÓN' ||
+      est === 'EN_EVALUACION' ||
+      (esCompra && (est === 'PENDIENTE' || est === 'PENDIENTES'))
+    ) {
+      return 'en_evaluacion';
+    }
+    if (est === 'RECHAZADO' || est === 'RECHAZADA') {
+      return 'rechazada';
+    }
+    return 'solicitada';
+  }, []);
+
+  const solicitudesEstadoCounts = useMemo(() => {
+    const counts = {
+      solicitada: 0,
+      en_evaluacion: 0,
+      aprobada: 0,
+      comprada: 0,
+      rechazada: 0,
+    };
+    solicitudes.forEach((s) => {
+      const cat = getEstadoCategoriaSolicitud(s);
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    return counts;
+  }, [solicitudes, getEstadoCategoriaSolicitud]);
+
+  const filteredSolicitudes = useMemo(() => {
+    if (filtroEstadoSolicitud === 'TODOS') return solicitudes;
+    return solicitudes.filter((s) => getEstadoCategoriaSolicitud(s) === filtroEstadoSolicitud);
+  }, [solicitudes, filtroEstadoSolicitud, getEstadoCategoriaSolicitud]);
+
+  const totalSolicitudesPages = Math.max(1, Math.ceil(filteredSolicitudes.length / SOLICITUDES_PER_PAGE));
+  const currentSolicitudesPage = Math.min(solicitudesPage, totalSolicitudesPages);
 
   useEffect(() => {
     setEquiposPage(1);
@@ -1334,6 +1388,42 @@ export default function MiPanelUsuarioView({
             </button>
           </div>
 
+          {solicitudes.length > 0 && (
+            <div className="historial-filter-bar" role="group" aria-label="Filtrar solicitudes por estado">
+              <span className="solicitud-filter-label">Estado:</span>
+              {[
+                { key: 'TODOS', label: 'Todas', count: solicitudes.length, icon: LayoutGrid, accent: '#7B2CBF' },
+                { key: 'solicitada', label: 'Solicitada', count: solicitudesEstadoCounts.solicitada, icon: Hourglass, accent: '#D97706' },
+                { key: 'en_evaluacion', label: 'En Evaluación', count: solicitudesEstadoCounts.en_evaluacion, icon: Clock, accent: '#7B2CBF' },
+                { key: 'aprobada', label: 'Aprobada', count: solicitudesEstadoCounts.aprobada, icon: CheckCircle2, accent: '#16A34A' },
+                { key: 'comprada', label: 'Comprada', count: solicitudesEstadoCounts.comprada, icon: ShoppingCart, accent: '#00ABCC' },
+                { key: 'rechazada', label: 'Rechazada', count: solicitudesEstadoCounts.rechazada, icon: XCircle, accent: '#EF4625' },
+              ].map((pill) => {
+                const Icon = pill.icon;
+                const isActive = filtroEstadoSolicitud === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    className={`historial-filter-pill${isActive ? ' active' : ''}`}
+                    style={{ '--pill-accent': pill.accent }}
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setFiltroEstadoSolicitud(pill.key);
+                      setSolicitudesPage(1);
+                    }}
+                  >
+                    <span className="historial-filter-pill-icon" aria-hidden="true">
+                      <Icon size={14} strokeWidth={2.2} />
+                    </span>
+                    <span>{pill.label}</span>
+                    <span className="historial-filter-count">{pill.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div
             className="panel"
             style={{ minHeight: '340px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', overflow: 'hidden', paddingBottom: 0 }}
@@ -1380,6 +1470,20 @@ export default function MiPanelUsuarioView({
                   <span>+ Nueva Solicitud</span>
                 </button>
               </div>
+            ) : filteredSolicitudes.length === 0 ? (
+              <div className="solicitud-filter-empty">
+                <p style={{ margin: 0 }}>No hay solicitudes con el estado seleccionado.</p>
+                <button
+                  type="button"
+                  className="historial-filter-pill active"
+                  onClick={() => {
+                    setFiltroEstadoSolicitud('TODOS');
+                    setSolicitudesPage(1);
+                  }}
+                >
+                  Ver todas ({solicitudes.length})
+                </button>
+              </div>
             ) : (
               <div className="table-responsive w-full overflow-x-auto" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 <table style={{ width: '100%', minWidth: '860px', tableLayout: 'auto' }}>
@@ -1394,8 +1498,8 @@ export default function MiPanelUsuarioView({
                     </tr>
                   </thead>
                   <tbody>
-                    {solicitudes
-                      .slice((solicitudesPage - 1) * SOLICITUDES_PER_PAGE, solicitudesPage * SOLICITUDES_PER_PAGE)
+                    {filteredSolicitudes
+                      .slice((currentSolicitudesPage - 1) * SOLICITUDES_PER_PAGE, currentSolicitudesPage * SOLICITUDES_PER_PAGE)
                       .map((sol) => {
                         const estadoUpper = String(sol.estado || 'PENDIENTE').toUpperCase().trim();
                         const rawTipo = (sol.tipo_solicitud || sol.tipo || '').toUpperCase();
@@ -1685,7 +1789,7 @@ export default function MiPanelUsuarioView({
             )}
 
             {/* Paginación de 5 en 5 */}
-            {solicitudes.length > 0 && (
+            {filteredSolicitudes.length > 0 && (
               <div
                 style={{
                   display: 'flex',
@@ -1702,13 +1806,13 @@ export default function MiPanelUsuarioView({
                 <div>
                   Mostrando{' '}
                   <strong style={{ color: 'var(--text-h)' }}>
-                    {solicitudes.length === 0 ? 0 : (solicitudesPage - 1) * SOLICITUDES_PER_PAGE + 1}
+                    {filteredSolicitudes.length === 0 ? 0 : (currentSolicitudesPage - 1) * SOLICITUDES_PER_PAGE + 1}
                   </strong>{' '}
                   -{' '}
                   <strong style={{ color: 'var(--text-h)' }}>
-                    {Math.min(solicitudesPage * SOLICITUDES_PER_PAGE, solicitudes.length)}
+                    {Math.min(currentSolicitudesPage * SOLICITUDES_PER_PAGE, filteredSolicitudes.length)}
                   </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{solicitudes.length}</strong> solicitudes
+                  de <strong style={{ color: 'var(--text-h)' }}>{filteredSolicitudes.length}</strong> solicitudes
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1744,32 +1848,32 @@ export default function MiPanelUsuarioView({
                     <button
                       type="button"
                       className="btn small ghost"
-                      disabled={solicitudesPage <= 1}
+                      disabled={currentSolicitudesPage <= 1}
                       onClick={() => setSolicitudesPage((p) => Math.max(1, p - 1))}
-                      style={{ padding: '3px 10px', fontSize: '12px', cursor: solicitudesPage <= 1 ? 'not-allowed' : 'pointer' }}
+                      style={{ padding: '3px 10px', fontSize: '12px', cursor: currentSolicitudesPage <= 1 ? 'not-allowed' : 'pointer' }}
                     >
                       ← Anterior
                     </button>
 
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
-                    <span className="pagination-active-pill">{solicitudesPage}</span>
-                    <span style={{ color: 'var(--text-dim)' }}>de {Math.max(1, Math.ceil(solicitudes.length / SOLICITUDES_PER_PAGE))}</span>
+                    <span className="pagination-active-pill">{currentSolicitudesPage}</span>
+                    <span style={{ color: 'var(--text-dim)' }}>de {totalSolicitudesPages}</span>
                   </span>
 
                   <button
                     type="button"
                     className="btn small ghost"
-                    disabled={solicitudesPage >= Math.ceil(solicitudes.length / SOLICITUDES_PER_PAGE)}
+                    disabled={currentSolicitudesPage >= totalSolicitudesPages}
                     onClick={() =>
                       setSolicitudesPage((p) =>
-                        Math.min(Math.ceil(solicitudes.length / SOLICITUDES_PER_PAGE), p + 1)
+                        Math.min(totalSolicitudesPages, p + 1)
                       )
                     }
                     style={{
                       padding: '3px 10px',
                       fontSize: '12px',
                       cursor:
-                        solicitudesPage >= Math.ceil(solicitudes.length / SOLICITUDES_PER_PAGE)
+                        currentSolicitudesPage >= totalSolicitudesPages
                           ? 'not-allowed'
                           : 'pointer',
                     }}

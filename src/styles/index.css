@@ -8425,4 +8425,38 @@ html.dark .solicitud-item-chip-qty {
   color: #E9D5FF;
 }
 
+/* Etiqueta y estado vacío del filtro por estado en tablas de solicitudes */
+.solicitud-filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748B;
+  margin-right: 2px;
+}
+
+[data-theme="dark"] .solicitud-filter-label,
+html.dark .solicitud-filter-label {
+  color: #94A3B8;
+}
+
+.solicitud-filter-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--text-dim, #64748B);
+  font-family: 'Poppins', sans-serif;
+  font-size: 13px;
+}
+
+
 

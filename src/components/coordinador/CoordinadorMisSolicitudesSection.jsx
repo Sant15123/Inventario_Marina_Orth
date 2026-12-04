@@ -10,6 +10,9 @@ import {
   Eye,
   QrCode,
   Info,
+  LayoutGrid,
+  Clock,
+  ShoppingCart,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -403,9 +406,49 @@ export default function CoordinadorMisSolicitudesSection({
     setModalQROpen(true);
   };
 
-  const totalPages = Math.max(1, Math.ceil(solicitudes.length / solicitudesPerPage));
+  const [filtroEstadoSolicitud, setFiltroEstadoSolicitud] = useState('TODOS');
+
+  const getEstadoCategoriaCoord = useCallback(
+    (sol) => {
+      if (isSolicitudDevuelta(sol)) return 'devuelta';
+      const est = String(sol?.estado || 'PENDIENTE').toUpperCase().trim();
+      if (est === 'COMPRADA' || est === 'COMPRADO') return 'comprada';
+      if (est === 'APROBADA' || est === 'APROBADO' || est === 'DESPACHADA' || est === 'ENTREGADA') {
+        return 'aprobada';
+      }
+      if (est === 'EN EVALUACION' || est === 'EN EVALUACIÓN' || est === 'EN_EVALUACION') {
+        return 'en_evaluacion';
+      }
+      if (est === 'RECHAZADA' || est === 'RECHAZADO') return 'rechazada';
+      return 'pendiente';
+    },
+    [isSolicitudDevuelta]
+  );
+
+  const estadoCounts = useMemo(() => {
+    const counts = {
+      pendiente: 0,
+      en_evaluacion: 0,
+      aprobada: 0,
+      comprada: 0,
+      devuelta: 0,
+      rechazada: 0,
+    };
+    solicitudes.forEach((s) => {
+      const cat = getEstadoCategoriaCoord(s);
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    return counts;
+  }, [solicitudes, getEstadoCategoriaCoord]);
+
+  const filteredSolicitudes = useMemo(() => {
+    if (filtroEstadoSolicitud === 'TODOS') return solicitudes;
+    return solicitudes.filter((s) => getEstadoCategoriaCoord(s) === filtroEstadoSolicitud);
+  }, [solicitudes, filtroEstadoSolicitud, getEstadoCategoriaCoord]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredSolicitudes.length / solicitudesPerPage));
   const currentPage = Math.min(solicitudesPage, totalPages);
-  const paginatedSolicitudes = solicitudes.slice(
+  const paginatedSolicitudes = filteredSolicitudes.slice(
     (currentPage - 1) * solicitudesPerPage,
     currentPage * solicitudesPerPage
   );
@@ -520,19 +563,71 @@ export default function CoordinadorMisSolicitudesSection({
 
       {/* Contenido Pestaña 1: Mis Solicitudes Radicadas */}
       {activeTab === 'solicitudes' && (
-        <div className="panel table-responsive">
-          {loadingSolicitudes && solicitudes.length === 0 ? (
-            <div className="empty" style={{ padding: '32px' }}>
-              <span>⏳</span> Cargando tus solicitudes radicadas...
+        <>
+          {solicitudes.length > 0 && (
+            <div className="historial-filter-bar" role="group" aria-label="Filtrar mis solicitudes por estado">
+              <span className="solicitud-filter-label">Estado:</span>
+              {[
+                { key: 'TODOS', label: 'Todas', count: solicitudes.length, icon: LayoutGrid, accent: '#7B2CBF' },
+                { key: 'pendiente', label: 'Pendiente', count: estadoCounts.pendiente, icon: Hourglass, accent: '#D97706' },
+                { key: 'en_evaluacion', label: 'En Evaluación', count: estadoCounts.en_evaluacion, icon: Clock, accent: '#7B2CBF' },
+                { key: 'aprobada', label: 'Aprobada', count: estadoCounts.aprobada, icon: CheckCircle2, accent: '#16A34A' },
+                { key: 'comprada', label: 'Comprada', count: estadoCounts.comprada, icon: ShoppingCart, accent: '#00ABCC' },
+                { key: 'devuelta', label: 'Devuelta', count: estadoCounts.devuelta, icon: RotateCcw, accent: '#0284C7' },
+                { key: 'rechazada', label: 'Rechazada', count: estadoCounts.rechazada, icon: XCircle, accent: '#EF4625' },
+              ].map((pill) => {
+                const Icon = pill.icon;
+                const isActive = filtroEstadoSolicitud === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    className={`historial-filter-pill${isActive ? ' active' : ''}`}
+                    style={{ '--pill-accent': pill.accent }}
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setFiltroEstadoSolicitud(pill.key);
+                      setSolicitudesPage(1);
+                    }}
+                  >
+                    <span className="historial-filter-pill-icon" aria-hidden="true">
+                      <Icon size={14} strokeWidth={2.2} />
+                    </span>
+                    <span>{pill.label}</span>
+                    <span className="historial-filter-count">{pill.count}</span>
+                  </button>
+                );
+              })}
             </div>
-          ) : solicitudes.length === 0 ? (
-            <div className="empty" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-              <span>📋</span>
-              <p style={{ margin: 0 }}>
-                Aún no has radicado solicitudes personales de préstamo o insumos.
-              </p>
-            </div>
-          ) : (
+          )}
+
+          <div className="panel table-responsive">
+            {loadingSolicitudes && solicitudes.length === 0 ? (
+              <div className="empty" style={{ padding: '32px' }}>
+                <span>⏳</span> Cargando tus solicitudes radicadas...
+              </div>
+            ) : solicitudes.length === 0 ? (
+              <div className="empty" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                <span>📋</span>
+                <p style={{ margin: 0 }}>
+                  Aún no has radicado solicitudes personales de préstamo o insumos.
+                </p>
+              </div>
+            ) : filteredSolicitudes.length === 0 ? (
+              <div className="solicitud-filter-empty">
+                <p style={{ margin: 0 }}>No hay solicitudes con el estado seleccionado.</p>
+                <button
+                  type="button"
+                  className="historial-filter-pill active"
+                  onClick={() => {
+                    setFiltroEstadoSolicitud('TODOS');
+                    setSolicitudesPage(1);
+                  }}
+                >
+                  Ver todas ({solicitudes.length})
+                </button>
+              </div>
+            ) : (
             <>
               <table style={{ width: '100%' }}>
                 <thead>
@@ -632,8 +727,8 @@ export default function CoordinadorMisSolicitudesSection({
                 <div>
                   Mostrando{' '}
                   <strong>{(currentPage - 1) * solicitudesPerPage + 1}</strong> -{' '}
-                  <strong>{Math.min(currentPage * solicitudesPerPage, solicitudes.length)}</strong>{' '}
-                  de <strong>{solicitudes.length}</strong> solicitudes
+                  <strong>{Math.min(currentPage * solicitudesPerPage, filteredSolicitudes.length)}</strong>{' '}
+                  de <strong>{filteredSolicitudes.length}</strong> solicitudes
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -683,7 +778,8 @@ export default function CoordinadorMisSolicitudesSection({
               </div>
             </>
           )}
-        </div>
+          </div>
+        </>
       )}
 
       {/* Contenido Pestaña 2: Mis Activos Asignados */}
