@@ -630,6 +630,7 @@ export default function InventarioView({
   const [electronicaSeleccionada, setElectronicaSeleccionada] = useState(null);
   const [filterSedeElectronica, setFilterSedeElectronica] = useState('todas');
   const [filterStatusElectronica, setFilterStatusElectronica] = useState('todos');
+  const [filterStockElectronica, setFilterStockElectronica] = useState('todos');
   const [electronicaPage, setElectronicaPage] = useState(1);
 
   const cargarElectronica = async () => {
@@ -832,6 +833,32 @@ export default function InventarioView({
   // Lista unificada y filtrado para EQUIPOS DE ELECTRÓNICA & INSTRUMENTACIÓN
   const rawElectronica = electronica;
 
+  const isElectronicaStockBajo = (e) => {
+    const rawCant = e?.cantidad;
+    const parsedCant = Number(rawCant);
+    const cant =
+      rawCant !== undefined && rawCant !== null && rawCant !== '' && Number.isFinite(parsedCant)
+        ? Math.max(0, parsedCant)
+        : 1;
+    const rawMin = e?.minimo ?? e?.stock_minimo ?? e?.minStock;
+    const parsedMin = Number(rawMin);
+    const min =
+      rawMin !== undefined && rawMin !== null && rawMin !== '' && Number.isFinite(parsedMin)
+        ? Math.max(0, parsedMin)
+        : 3;
+    return cant <= min;
+  };
+
+  const countElectronicaTodos = rawElectronica.length;
+  const countElectronicaMinimo = useMemo(
+    () => rawElectronica.filter((e) => isElectronicaStockBajo(e)).length,
+    [rawElectronica]
+  );
+  const countElectronicaOptimo = useMemo(
+    () => rawElectronica.filter((e) => !isElectronicaStockBajo(e)).length,
+    [rawElectronica]
+  );
+
   const electronicaFiltrada = useMemo(() => {
     const term = normalizeText(searchTerm);
     return rawElectronica.filter((e) => {
@@ -875,9 +902,17 @@ export default function InventarioView({
         }
       }
 
+      // 4. Filtro Estado de Stock
+      if (filterStockElectronica === 'minimo' && !isElectronicaStockBajo(e)) {
+        return false;
+      }
+      if (filterStockElectronica === 'optimo' && isElectronicaStockBajo(e)) {
+        return false;
+      }
+
       return true;
     });
-  }, [rawElectronica, filterSedeElectronica, filterStatusElectronica, searchTerm]);
+  }, [rawElectronica, filterSedeElectronica, filterStatusElectronica, filterStockElectronica, searchTerm]);
 
   // Paginación de Equipos de Electrónica
   const totalElectronicaPages = Math.max(1, Math.ceil(electronicaFiltrada.length / ITEMS_PER_PAGE));
@@ -1104,6 +1139,7 @@ export default function InventarioView({
     filterStatus,
     filterSedeElectronica,
     filterStatusElectronica,
+    filterStockElectronica,
     filterStockConsumibles,
     filterSubcategoriaConsumibles,
     filterStockPapeleria,
@@ -3948,9 +3984,35 @@ export default function InventarioView({
           <div className="section-header" style={{ marginBottom: '6px', paddingBottom: '2px' }}>
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.25rem', color: '#013a52' }}>
               <span>Control de Equipos de Electrónica e Instrumentación</span>
-              <span className="pill default" style={{ fontSize: '11px', padding: '2px 8px', fontWeight: 700, backgroundColor: 'rgba(1, 58, 82, 0.08)', color: '#013a52', border: '1px solid rgba(1, 58, 82, 0.15)' }}>
-                {rawElectronica.length} equipos en catálogo
-              </span>
+              {filterStockElectronica === 'minimo' ? (
+                <span
+                  className="pill low"
+                  style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
+                  onClick={() => {
+                    setFilterStockElectronica('todos');
+                    setElectronicaPage(1);
+                  }}
+                  title="Clic para mostrar todos los equipos de electrónica"
+                >
+                  ⚠️ Filtro: Stock bajo ({electronicaFiltrada.length}) ✕
+                </span>
+              ) : filterStockElectronica === 'optimo' ? (
+                <span
+                  className="pill ok"
+                  style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
+                  onClick={() => {
+                    setFilterStockElectronica('todos');
+                    setElectronicaPage(1);
+                  }}
+                  title="Clic para mostrar todos los equipos de electrónica"
+                >
+                  ✓ Filtro: Stock óptimo ({electronicaFiltrada.length}) ✕
+                </span>
+              ) : (
+                <span className="pill default" style={{ fontSize: '11px', padding: '2px 8px', fontWeight: 700, backgroundColor: 'rgba(1, 58, 82, 0.08)', color: '#013a52', border: '1px solid rgba(1, 58, 82, 0.15)' }}>
+                  {rawElectronica.length} equipos en catálogo
+                </span>
+              )}
             </h2>
             <span className="section-subtitle" style={{ fontSize: '12.5px', marginTop: '2px', color: '#6d6e71' }}>
               Multímetros, osciloscopios, fuentes regulables, estaciones de soldadura, tarjetas programables y kits reutilizables
@@ -4000,6 +4062,26 @@ export default function InventarioView({
                   <option value="en préstamo">En Préstamo</option>
                   <option value="en mantenimiento">En Mantenimiento</option>
                   <option value="baja">Baja</option>
+                </select>
+              </div>
+
+              {/* Filtro Estado de Stock */}
+              <div className="filter-group flex items-center gap-2">
+                <label className="text-[#6d6e71] font-semibold text-xs" style={{ fontFamily: "'Poppins', sans-serif" }}>
+                  Estado de Stock:
+                </label>
+                <select
+                  value={filterStockElectronica}
+                  onChange={(e) => {
+                    setFilterStockElectronica(e.target.value);
+                    setElectronicaPage(1);
+                  }}
+                  className="rounded-lg text-xs font-semibold px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#013a52] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#abd037]"
+                  style={{ fontFamily: "'Poppins', sans-serif" }}
+                >
+                  <option value="todos">Todos los equipos ({countElectronicaTodos})</option>
+                  <option value="minimo">⚠️ Solo Stock Bajo ({countElectronicaMinimo})</option>
+                  <option value="optimo">✓ Stock Óptimo ({countElectronicaOptimo})</option>
                 </select>
               </div>
             </div>
