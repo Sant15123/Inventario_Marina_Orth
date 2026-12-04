@@ -25,6 +25,7 @@ import { today, fmtDate, available, isOverdue } from './data/initialData';
 import { SEDES, toLocalDateKey } from './services/mockData';
 import inventoryApi from './services/inventoryApi';
 import { registrarAuditoria, resolveCurrentUserAuditoria } from './services/historyAuditService';
+import { sortItemsByCodigoNatural } from './utils/inventorySortUtils';
 import { exportarLibroMaestroExcelFMO } from './services/excelExportService';
 
 function App() {
@@ -495,7 +496,14 @@ function App() {
         });
       }
 
-      setItems(newItems);
+      const sortedItems = sortItemsByCodigoNatural(
+        newItems.map((it) =>
+          it.units && it.units.length > 1
+            ? { ...it, units: sortItemsByCodigoNatural(it.units) }
+            : it
+        )
+      );
+      setItems(sortedItems);
 
       const newMovs = [];
       const historialKeys = new Set();

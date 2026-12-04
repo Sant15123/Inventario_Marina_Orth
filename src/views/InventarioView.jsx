@@ -14,6 +14,10 @@ import {
   computeTabCounts,
 } from '../utils/inventorySearchUtils';
 import {
+  sortByCodigoNatural,
+  sortItemsByCodigoNatural,
+} from '../utils/inventorySortUtils';
+import {
   FmoProgramBadge,
   RoboticaIcon,
   NuevasTecnologiasIcon,
@@ -320,7 +324,7 @@ export default function InventarioView({
             loaded.push(mapEquipoItem(a));
           });
         }
-        setLocalItems(loaded);
+        setLocalItems(sortItemsByCodigoNatural(loaded));
       }
     } catch (err) {
       setLocalError(err.message || 'Error al conectar con la base de datos');
@@ -590,9 +594,25 @@ export default function InventarioView({
     setUnidades((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Separación de listas principales
-  const rawConsumibles = useMemo(() => (Array.isArray(effectiveItems) ? effectiveItems : []).filter((it) => it && it.itemType === 'consumible' && it.categoria !== 'Papelería' && it.categoria !== 'Mobiliario'), [effectiveItems]);
-  const equipos = useMemo(() => (Array.isArray(effectiveItems) ? effectiveItems : []).filter((it) => it && it.itemType === 'equipo' && it.categoria !== 'Mobiliario'), [effectiveItems]);
+  // Separación de listas principales (siempre ordenadas naturalmente por código/placa)
+  const rawConsumibles = useMemo(
+    () =>
+      sortItemsByCodigoNatural(
+        (Array.isArray(effectiveItems) ? effectiveItems : []).filter(
+          (it) => it && it.itemType === 'consumible' && it.categoria !== 'Papelería' && it.categoria !== 'Mobiliario'
+        )
+      ),
+    [effectiveItems]
+  );
+  const equipos = useMemo(
+    () =>
+      sortItemsByCodigoNatural(
+        (Array.isArray(effectiveItems) ? effectiveItems : []).filter(
+          (it) => it && it.itemType === 'equipo' && it.categoria !== 'Mobiliario'
+        )
+      ),
+    [effectiveItems]
+  );
 
   // Estados y consulta directa a Supabase/API para PAPELERÍA (Sin datos de prueba o residuales de localStorage)
   const [papeleria, setPapeleria] = useState([]);
@@ -606,7 +626,7 @@ export default function InventarioView({
 
       if (Array.isArray(data) && data.length > 0) {
         const cleanData = data.filter((p) => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016') && !String(p.material || '').toLowerCase().includes('prueba'));
-        setPapeleria(cleanData);
+        setPapeleria(sortItemsByCodigoNatural(cleanData));
       } else {
         setPapeleria([]);
       }
@@ -635,7 +655,7 @@ export default function InventarioView({
       } catch (_) {}
 
       const data = await inventoryApi.getMobiliario();
-      setMobiliario(Array.isArray(data) ? data : []);
+      setMobiliario(sortItemsByCodigoNatural(Array.isArray(data) ? data : []));
     } catch (err) {
       console.warn('Excepción al cargar mobiliario:', err.message);
       setMobiliario([]);
@@ -662,7 +682,7 @@ export default function InventarioView({
     try {
       setLoadingElectronica(true);
       const data = await inventoryApi.getEquiposElectronica();
-      setElectronica(Array.isArray(data) ? data : []);
+      setElectronica(sortItemsByCodigoNatural(Array.isArray(data) ? data : []));
     } catch (err) {
       console.warn('Excepción al cargar equipos de electrónica:', err.message);
       setElectronica([]);
@@ -750,7 +770,7 @@ export default function InventarioView({
       : effectiveItems.filter((it) => it.categoria === 'Papelería' || it.category === 'Papelería' || String(it.id).toUpperCase().startsWith('PAP') || it.subtipo === 'papeleria');
     
     // Filtrado estricto: excluir cualquier elemento de prueba que no guarde relación con el inventario institucional
-    return baseList.filter((p) => {
+    const normalized = baseList.filter((p) => {
       const idStr = String(p.id || '').toLowerCase();
       const matStr = String(p.material || p.name || '').toLowerCase();
       return !idStr.includes('prueba') && !idStr.includes('pape5016') && !matStr.includes('prueba');
@@ -761,11 +781,12 @@ export default function InventarioView({
       }
       return p;
     });
+    return sortItemsByCodigoNatural(normalized);
   }, [papeleria, effectiveItems]);
 
   // Lista unificada de Mobiliario exclusivamente desde Supabase y registros en sesión
   const rawMobiliario = useMemo(() => {
-    return Array.isArray(mobiliario) ? mobiliario : [];
+    return sortItemsByCodigoNatural(mobiliario);
   }, [mobiliario]);
 
   // Función auxiliar compartida para normalizar texto sin tildes y en minúsculas
@@ -801,9 +822,8 @@ export default function InventarioView({
     }
 
     const term = normalizeText(searchTerm);
-    if (!term) return list;
-
-    return list.filter((p) => matchesPapeleriaSearch(p, term));
+    const filtered = term ? list.filter((p) => matchesPapeleriaSearch(p, term)) : list;
+    return [...filtered].sort(sortByCodigoNatural);
   }, [rawPapeleria, filterStockPapeleria, filterCajaPapeleria, searchTerm]);
 
   // Filtrado reactivo de Mobiliario
@@ -818,9 +838,8 @@ export default function InventarioView({
     }
 
     const term = normalizeText(searchTerm);
-    if (!term) return list;
-
-    return list.filter((m) => matchesMobiliarioSearch(m, term));
+    const filtered = term ? list.filter((m) => matchesMobiliarioSearch(m, term)) : list;
+    return [...filtered].sort(sortByCodigoNatural);
   }, [rawMobiliario, filterSedeMobiliario, searchTerm]);
 
   // Paginación de Papelería (5 filas por página)
@@ -840,7 +859,7 @@ export default function InventarioView({
   }, [mobiliarioFiltrado, currentMobiliarioPage, ITEMS_PER_PAGE]);
 
   // Lista unificada y filtrado para EQUIPOS DE ELECTRÓNICA & INSTRUMENTACIÓN
-  const rawElectronica = electronica;
+  const rawElectronica = useMemo(() => sortItemsByCodigoNatural(electronica), [electronica]);
 
   const isElectronicaStockBajo = (e) => {
     const rawCant = e?.cantidad;
@@ -870,7 +889,7 @@ export default function InventarioView({
 
   const electronicaFiltrada = useMemo(() => {
     const term = normalizeText(searchTerm);
-    return rawElectronica.filter((e) => {
+    const filtered = rawElectronica.filter((e) => {
       // 1. Buscador global reactivo
       if (term && !matchesElectronicaSearch(e, term)) {
         return false;
@@ -902,6 +921,7 @@ export default function InventarioView({
 
       return true;
     });
+    return [...filtered].sort(sortByCodigoNatural);
   }, [rawElectronica, filterSedeElectronica, filterStatusElectronica, filterStockElectronica, searchTerm]);
 
   // Paginación de Equipos de Electrónica
@@ -1093,9 +1113,8 @@ export default function InventarioView({
     }
 
     const term = normalizeText(searchTerm);
-    if (!term) return list;
-
-    return list.filter((c) => matchesConsumibleSearch(c, term));
+    const filtered = term ? list.filter((c) => matchesConsumibleSearch(c, term)) : list;
+    return [...filtered].sort(sortByCodigoNatural);
   }, [rawConsumibles, filterStockConsumibles, filterSubcategoriaConsumibles, searchTerm]);
 
   // Reset de paginación consistente al cambiar pestaña, búsqueda global o filtros
@@ -1178,7 +1197,7 @@ export default function InventarioView({
         });
       }
     });
-    return list;
+    return sortItemsByCodigoNatural(list);
   }, [equipos]);
 
   // Total de equipos registrados sin filtrar
@@ -1188,7 +1207,7 @@ export default function InventarioView({
   const allEquiposUnits = useMemo(() => {
     const term = normalizeText(searchTerm);
 
-    return rawEquiposUnits.filter((u) => {
+    const filtered = rawEquiposUnits.filter((u) => {
       // 1. Buscador global reactivo (coincidencias ignorando mayúsculas/minúsculas y acentos)
       const matchSearch = matchesEquipoSearch(u, term);
 
@@ -1224,6 +1243,7 @@ export default function InventarioView({
 
       return matchSearch && matchSede && matchStatus;
     });
+    return [...filtered].sort(sortByCodigoNatural);
   }, [rawEquiposUnits, searchTerm, filterSede, filterStatus]);
 
   // Contadores consistentes para las 5 pestañas según el catálogo maestro y búsqueda global
@@ -1434,7 +1454,7 @@ export default function InventarioView({
               loaded.push(mapEquipoItem(a));
             });
           }
-          setLocalItems(loaded);
+          setLocalItems(sortItemsByCodigoNatural(loaded));
         }
       } catch (refreshErr) {
         console.warn('Advertencia secundaria al refrescar vista:', refreshErr);
@@ -1536,7 +1556,7 @@ export default function InventarioView({
                 loaded.push(mapEquipoItem(a));
               });
             }
-            setLocalItems(loaded);
+            setLocalItems(sortItemsByCodigoNatural(loaded));
           }
         } catch (err) {
           showError('Error al dar de baja activo', err.message || 'Error del servidor');
@@ -1795,7 +1815,7 @@ export default function InventarioView({
             loaded.push(mapEquipoItem(a));
           });
         }
-        setLocalItems(loaded);
+        setLocalItems(sortItemsByCodigoNatural(loaded));
       }
 
       // 4. Limpiar formulario y cerrar modal
@@ -2868,11 +2888,11 @@ export default function InventarioView({
     try {
       setNewConsumibleSubmitting(true);
 
-      // Si es de papelería, registrar en localPapeleria
+      // Si es de papelería, registrar en localPapeleria manteniendo orden natural
       if (categoria === 'Papelería') {
         setPapeleria((prev) => {
           const sinEste = prev.filter((p) => p.id !== id);
-          return [payload, ...sinEste];
+          return sortItemsByCodigoNatural([payload, ...sinEste]);
         });
       }
 
@@ -3181,7 +3201,7 @@ export default function InventarioView({
             });
           });
         }
-        setLocalItems(loaded);
+        setLocalItems(sortItemsByCodigoNatural(loaded));
       }
       setLocalLoading(false);
     } else {
@@ -8684,10 +8704,10 @@ export default function InventarioView({
           if (muebleActualizado) {
             setMobiliario((prev) => {
               const existe = prev.some((m) => m.id === muebleActualizado.id || m.placa === muebleActualizado.placa);
-              if (existe) {
-                return prev.map((m) => (m.id === muebleActualizado.id || m.placa === muebleActualizado.placa ? { ...m, ...muebleActualizado } : m));
-              }
-              return [muebleActualizado, ...prev];
+              const next = existe
+                ? prev.map((m) => (m.id === muebleActualizado.id || m.placa === muebleActualizado.placa ? { ...m, ...muebleActualizado } : m))
+                : [muebleActualizado, ...prev];
+              return sortItemsByCodigoNatural(next);
             });
           }
           if (typeof cargarMobiliario === 'function') {
@@ -8704,7 +8724,12 @@ export default function InventarioView({
         }}
         onMobiliarioCreated={(nuevoMobiliario) => {
           if (nuevoMobiliario) {
-            setMobiliario((prev) => [nuevoMobiliario, ...prev.filter((m) => m.placa !== nuevoMobiliario.placa && m.id !== nuevoMobiliario.id)]);
+            setMobiliario((prev) =>
+              sortItemsByCodigoNatural([
+                nuevoMobiliario,
+                ...prev.filter((m) => m.placa !== nuevoMobiliario.placa && m.id !== nuevoMobiliario.id),
+              ])
+            );
           }
           if (typeof cargarMobiliario === 'function') {
             cargarMobiliario();
@@ -8734,10 +8759,10 @@ export default function InventarioView({
           if (equipoActualizado) {
             setElectronica((prev) => {
               const existe = prev.some((e) => e.placa === equipoActualizado.placa || e.id === equipoActualizado.id);
-              if (existe) {
-                return prev.map((e) => (e.placa === equipoActualizado.placa || e.id === equipoActualizado.id ? { ...e, ...equipoActualizado } : e));
-              }
-              return [equipoActualizado, ...prev];
+              const next = existe
+                ? prev.map((e) => (e.placa === equipoActualizado.placa || e.id === equipoActualizado.id ? { ...e, ...equipoActualizado } : e))
+                : [equipoActualizado, ...prev];
+              return sortItemsByCodigoNatural(next);
             });
           }
           if (typeof cargarElectronica === 'function') {
@@ -8749,7 +8774,12 @@ export default function InventarioView({
         }}
         onEquipoCreated={(nuevoEquipo) => {
           if (nuevoEquipo) {
-            setElectronica((prev) => [nuevoEquipo, ...prev.filter((e) => e.placa !== nuevoEquipo.placa && e.id !== nuevoEquipo.id)]);
+            setElectronica((prev) =>
+              sortItemsByCodigoNatural([
+                nuevoEquipo,
+                ...prev.filter((e) => e.placa !== nuevoEquipo.placa && e.id !== nuevoEquipo.id),
+              ])
+            );
           }
           if (typeof cargarElectronica === 'function') {
             cargarElectronica();
