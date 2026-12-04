@@ -84,48 +84,106 @@ function parseSafeQty(val, fallback = 1) {
   return Number.isFinite(n) ? Math.max(0, n) : fallback;
 }
 
-function resolveProgramKey(item) {
-  const candidates = [
-    item?.area,
+const PROGRAM_MODULE_FALLBACK = {
+  activos: 'NT',
+  equipos_electronica: 'ROB',
+  consumibles: 'ROB',
+  papeleria: 'GENERAL',
+  mobiliario: 'GENERAL',
+};
+
+const NON_SPECIFIC_PROGRAM_VALUES = new Set([
+  '',
+  'general',
+  'institucional',
+  'sin asignar',
+  'na',
+  'n/a',
+  '-',
+  '—',
+]);
+
+function matchExplicitPrograma(raw) {
+  const t = stripAccentsLower(raw);
+  if (NON_SPECIFIC_PROGRAM_VALUES.has(t)) return null;
+
+  if (
+    t === 'rob' ||
+    t.includes('robot') ||
+    t.includes('electron') ||
+    t.includes('clubes de robotica')
+  ) {
+    return 'ROB';
+  }
+  if (
+    t === 'nt' ||
+    t.includes('nuevas tecnologias') ||
+    t.includes('nuevas tec') ||
+    t.includes('tecnologia') ||
+    t === 'ti' ||
+    t === 'tic' ||
+    /\bti\b/.test(t) ||
+    /\btic\b/.test(t)
+  ) {
+    return 'NT';
+  }
+  if (t === 'tl' || t.includes('teachlabs') || t.includes('teach labs')) {
+    return 'TL';
+  }
+  if (
+    t === 'hspv' ||
+    t === 'hse' ||
+    t.includes('habilidades para la vida') ||
+    t.includes('habilidades')
+  ) {
+    return 'HSPV';
+  }
+  if (
+    t === 'ingles' ||
+    t === 'english' ||
+    t.includes('ingles') ||
+    t.includes('english') ||
+    t.includes('bilinguismo')
+  ) {
+    return 'INGLES';
+  }
+  if (t === 'be' || t.includes('becas') || t === 'beca') {
+    return 'BE';
+  }
+  return null;
+}
+
+export function resolveProgramaFMO(item, modulo) {
+  const explicitCandidates = [
     item?.programa,
-    item?.proyecto_steam,
-    item?.proyecto,
+    item?.programa_fmo,
+    item?.area,
+    item?.area_asignada,
+    item?.linea_educativa,
   ].filter((v) => v !== undefined && v !== null && String(v).trim() !== '');
 
-  const matchText = (raw) => {
-    const t = stripAccentsLower(raw);
-    if (!t) return null;
-    if (t === 'nt' || t.includes('nuevas tec') || t.includes('tecnolog') || t.includes('semillero') || t.includes('tic')) {
-      return 'NT';
+  let explicitMatched = null;
+  for (const candidate of explicitCandidates) {
+    const matched = matchExplicitPrograma(candidate);
+    if (matched) {
+      explicitMatched = matched;
+      break;
     }
-    if (t === 'rob' || t.includes('robot') || t.includes('maker') || t.includes('mecatron') || t.includes('clubes de innovacion')) {
-      return 'ROB';
-    }
-    if (t === 'tl' || t.includes('teach') || t.includes('aulas conectadas') || t.includes('laboratorio')) {
-      return 'TL';
-    }
-    if (t === 'hspv' || t === 'hse' || t.includes('habilidad') || t.includes('socioemocion') || t.includes('siembra') || t.includes('vida')) {
-      return 'HSPV';
-    }
-    if (t === 'ingles' || t === 'ing' || t.includes('ingles') || t.includes('biling') || t.includes('english')) {
-      return 'INGLES';
-    }
-    if (t === 'be' || t.includes('beca')) {
-      return 'BE';
-    }
-    return null;
-  };
-
-  for (const c of candidates) {
-    const matched = matchText(c);
-    if (matched) return matched;
   }
 
-  // Respaldo secundario si el ítem no tiene área explícita pero su categoría nombra un programa
-  const catMatched = matchText(item?.categoria || item?.category);
-  if (catMatched) return catMatched;
+  // Consumibles de Robótica clasifican en Robótica salvo asignación explícita a TL, HSPV, Inglés o Becas
+  if (modulo === 'consumibles') {
+    if (explicitMatched && ['TL', 'HSPV', 'INGLES', 'BE'].includes(explicitMatched)) {
+      return explicitMatched;
+    }
+    return 'ROB';
+  }
 
-  return 'GENERAL';
+  if (explicitMatched) {
+    return explicitMatched;
+  }
+
+  return PROGRAM_MODULE_FALLBACK[modulo] || 'GENERAL';
 }
 
 function classifySedeStatus(item) {
@@ -220,6 +278,23 @@ function CustomDonutTooltip({ active, payload, total, isDark }) {
   );
 }
 
+const BREAKDOWN_LABELS = {
+  referencias: {
+    activos: ['equipo tec.', 'equipos tec.'],
+    equipos_electronica: ['equipo de electrónica', 'equipos de electrónica'],
+    consumibles: ['consumible', 'consumibles'],
+    papeleria: ['papelería', 'papelería'],
+    mobiliario: ['mobiliario', 'mobiliario'],
+  },
+  unidades: {
+    activos: ['ud. tec.', 'uds. tec.'],
+    equipos_electronica: ['ud. electrónica', 'uds. electrónica'],
+    consumibles: ['ud. consumibles', 'uds. consumibles'],
+    papeleria: ['ud. papelería', 'uds. papelería'],
+    mobiliario: ['ud. mobiliario', 'uds. mobiliario'],
+  },
+};
+
 function CustomProgramTooltip({ active, payload, total, metricMode, isDark }) {
   if (!active || !payload || !payload.length) return null;
   const entry = payload[0]?.payload;
@@ -228,9 +303,16 @@ function CustomProgramTooltip({ active, payload, total, metricMode, isDark }) {
   const pct = total > 0 ? ((entry.value / total) * 100).toFixed(1) : '0.0';
   const dimColor = isDark ? '#CBD5E1' : '#6D6E71';
   const strongColor = isDark ? '#F8FAFC' : '#013A53';
+  const modeLabels = metricMode === 'unidades' ? BREAKDOWN_LABELS.unidades : BREAKDOWN_LABELS.referencias;
+  const breakdownParts = Object.entries(entry.breakdown || {})
+    .filter(([, count]) => count > 0)
+    .map(([modKey, count]) => {
+      const [singular, plural] = modeLabels[modKey] || ['ítem', 'ítems'];
+      return `${Number(count).toLocaleString('es-CO')} ${count === 1 ? singular : plural}`;
+    });
 
   return (
-    <div style={getTooltipBoxStyle(isDark)}>
+    <div style={{ ...getTooltipBoxStyle(isDark), maxWidth: '280px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '5px' }}>
         <span
           style={{
@@ -248,6 +330,21 @@ function CustomProgramTooltip({ active, payload, total, metricMode, isDark }) {
         {metricMode === 'unidades' ? 'unidades' : 'referencias'}{' '}
         <span style={{ color: strongColor, fontWeight: 700 }}>({pct}%)</span>
       </div>
+      {breakdownParts.length > 0 && (
+        <div
+          style={{
+            marginTop: '6px',
+            paddingTop: '6px',
+            borderTop: `1px dashed ${isDark ? '#352654' : '#E5E7EB'}`,
+            fontSize: '11px',
+            lineHeight: 1.4,
+            color: dimColor,
+            fontWeight: 500,
+          }}
+        >
+          {breakdownParts.join(' + ')}
+        </div>
+      )}
     </div>
   );
 }
@@ -439,28 +536,42 @@ export default function InventoryDistributionCard({
 
   // 2. Datos de Programas FMO (Pestaña 2 - Barras Verticales)
   const programsData = useMemo(() => {
-    const buckets = new Map(PROGRAM_SPECS.map((spec) => [spec.key, { ...spec, value: 0 }]));
+    const emptyBreakdown = () => ({
+      activos: 0,
+      equipos_electronica: 0,
+      consumibles: 0,
+      papeleria: 0,
+      mobiliario: 0,
+    });
+    const buckets = new Map(
+      PROGRAM_SPECS.map((spec) => [spec.key, { ...spec, value: 0, breakdown: emptyBreakdown() }])
+    );
     if (!datasets) {
-      return PROGRAM_SPECS.filter((s) => s.key !== 'GENERAL').map((s) => ({ ...s, value: 0 }));
+      return PROGRAM_SPECS.filter((s) => s.key !== 'GENERAL').map((s) => ({
+        ...s,
+        value: 0,
+        breakdown: emptyBreakdown(),
+      }));
     }
 
     const isUnits = metricMode === 'unidades';
-    const accumulateList = (arr, qtyGetter) => {
+    const accumulateList = (arr, modulo, qtyGetter) => {
       if (!Array.isArray(arr)) return;
       arr.forEach((item) => {
         if (!item) return;
-        const pKey = resolveProgramKey(item);
+        const pKey = resolveProgramaFMO(item, modulo);
         const bucket = buckets.get(pKey) || buckets.get('GENERAL');
         const qty = isUnits ? qtyGetter(item) : 1;
         bucket.value += qty;
+        bucket.breakdown[modulo] += qty;
       });
     };
 
-    accumulateList(datasets.activos, () => 1);
-    accumulateList(datasets.electronica, (r) => parseSafeQty(r?.cantidad, 1));
-    accumulateList(datasets.consumibles, (r) => parseSafeQty(r?.disponible ?? r?.quantity, 0));
-    accumulateList(datasets.papeleria, (r) => parseSafeQty(r?.disponible ?? r?.quantity, 0));
-    accumulateList(datasets.mobiliario, (r) => parseSafeQty(r?.cantidad, 1));
+    accumulateList(datasets.activos, 'activos', () => 1);
+    accumulateList(datasets.electronica, 'equipos_electronica', (r) => parseSafeQty(r?.cantidad, 1));
+    accumulateList(datasets.consumibles, 'consumibles', (r) => parseSafeQty(r?.disponible ?? r?.quantity, 0));
+    accumulateList(datasets.papeleria, 'papeleria', (r) => parseSafeQty(r?.disponible ?? r?.quantity, 0));
+    accumulateList(datasets.mobiliario, 'mobiliario', (r) => parseSafeQty(r?.cantidad, 1));
 
     const result = Array.from(buckets.values());
     return result.filter((entry) => entry.key !== 'GENERAL' || entry.value > 0);
