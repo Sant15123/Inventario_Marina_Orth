@@ -533,7 +533,7 @@ h4 {
   height: 44px;
   object-fit: contain;
   border-radius: 50%;
-  filter: drop-shadow(0 3px 8px var(--copper-glow));
+  box-shadow: 0 3px 8px var(--copper-glow);
   flex-shrink: 0;
   background: #ffffff;
   padding: 2px;
@@ -7630,7 +7630,15 @@ html.dark .btn-excel-header:hover:not(:disabled) {
   box-shadow: var(--shadow-md);
 }
 
-/* 5. ProgramBadge Pill Dark Mode Legibility */
+/* 5. ProgramBadge Pill Dark Mode Legibility & Estabilidad de Textura */
+.fmo-program-pill img,
+.fmo-program-circle-wrap img {
+  image-rendering: auto;
+  will-change: auto;
+  filter: none;
+  transform: none;
+}
+
 [data-theme="dark"] .fmo-program-pill,
 html.dark .fmo-program-pill {
   background-color: var(--prog-dark-bg, rgba(157, 78, 221, 0.2)) !important;
@@ -7943,18 +7951,17 @@ html.dark .btn.ghost {
   justify-content: center;
   background: rgba(255, 255, 255, 0.1);
   box-shadow: 0 0 0 4px #FFFFFF, 0 18px 28px -6px rgba(10, 2, 24, 0.55);
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition: box-shadow 0.25s ease;
 }
 
 .login-floating-badge-wrap:hover .login-floating-badge-inner {
-  transform: scale(1.1);
-  box-shadow: 0 0 0 4px #FFFFFF, 0 22px 34px -6px rgba(10, 2, 24, 0.65);
+  box-shadow: 0 0 0 4px #FFFFFF, 0 22px 34px -6px rgba(10, 2, 24, 0.72);
 }
 
 .login-floating-badge-inner img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -8045,7 +8052,7 @@ footer.login-bottom-chrome,
   .login-mobile-badge img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
   }
 

@@ -115,12 +115,18 @@ export default function QRStickerLabel({
               src={circleSrc}
               alt={programName}
               title={programName}
+              width={isCompact ? 26 : 30}
+              height={isCompact ? 26 : 30}
+              loading="eager"
+              decoding="sync"
+              className="object-contain"
               style={{
                 width: isCompact ? '26px' : '30px',
                 height: isCompact ? '26px' : '30px',
                 borderRadius: '9999px',
                 objectFit: 'contain',
                 flexShrink: 0,
+                display: 'block',
               }}
             />
           ) : (

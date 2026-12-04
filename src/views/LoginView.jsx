@@ -277,7 +277,15 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
         <div className="login-mobile-badges-row" aria-label="Programas oficiales Fundación Marina Orth">
           {FLOATING_PROGRAM_BADGES.map((badge) => (
             <div key={`mobile-${badge.key}`} className="login-mobile-badge" title={badge.title}>
-              <img src={badge.src} alt={badge.title} />
+              <img
+                src={badge.src}
+                alt={badge.title}
+                width={40}
+                height={40}
+                loading="eager"
+                decoding="sync"
+                className="object-contain"
+              />
             </div>
           ))}
         </div>
@@ -287,20 +295,31 @@ export default function LoginView({ theme = 'light', onToggleTheme }) {
           onAnimationEnd={() => setShakeCard(false)}
         >
           {/* Los 6 íconos oficiales circulares flotando sobre los bordes (escritorio) */}
-          {FLOATING_PROGRAM_BADGES.map((badge) => (
-            <div
-              key={badge.key}
-              className="login-floating-badge-wrap"
-              style={badge.style}
-              title={badge.title}
-            >
-              <div className="login-floating-badge-float" style={{ animationDelay: badge.delay }}>
-                <div className="login-floating-badge-inner">
-                  <img src={badge.src} alt={badge.title} />
+          {FLOATING_PROGRAM_BADGES.map((badge) => {
+            const badgeSize = parseInt(badge.style?.width, 10) || 56;
+            return (
+              <div
+                key={badge.key}
+                className="login-floating-badge-wrap"
+                style={badge.style}
+                title={badge.title}
+              >
+                <div className="login-floating-badge-float" style={{ animationDelay: badge.delay }}>
+                  <div className="login-floating-badge-inner">
+                    <img
+                      src={badge.src}
+                      alt={badge.title}
+                      width={badgeSize}
+                      height={badgeSize}
+                      loading="eager"
+                      decoding="sync"
+                      className="object-contain"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {/* Tarjeta Principal Dividida estilo Visorth */}
           <div className="visorth-login-grid">

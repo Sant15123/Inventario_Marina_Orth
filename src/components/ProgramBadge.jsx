@@ -1,18 +1,18 @@
 import React from 'react';
 import brandTokens from '../assets/SIGA_FMO_Brand_Assets_PNG/brandTokens.json';
 import LogoBlanco from '../assets/SIGA_FMO_Brand_Assets_PNG/Logo_version_BLANCO.png';
-import HSPVLinea from '../assets/SIGA_FMO_Brand_Assets_PNG/HSPV_Linea_Color.png';
-import HSPVCircle from '../assets/SIGA_FMO_Brand_Assets_PNG/HSPV_Logo_Contenedor_Color.png';
-import INGLESLinea from '../assets/SIGA_FMO_Brand_Assets_PNG/INGLES_Linea_Color.png';
-import INGLESCircle from '../assets/SIGA_FMO_Brand_Assets_PNG/INGLES_Logo_Contenedor_Color.png';
-import NTLinea from '../assets/SIGA_FMO_Brand_Assets_PNG/NT_Linea_Color.png';
-import NTCircle from '../assets/SIGA_FMO_Brand_Assets_PNG/NT_Logo_Contenedor_Color.png';
-import TLLinea from '../assets/SIGA_FMO_Brand_Assets_PNG/TL_Linea_Color.png';
-import TLCircle from '../assets/SIGA_FMO_Brand_Assets_PNG/TL_Logo_Contenedor_Color.png';
-import ROBLinea from '../assets/SIGA_FMO_Brand_Assets_PNG/ROB_Linea_Color.png';
-import ROBCircle from '../assets/SIGA_FMO_Brand_Assets_PNG/ROB_Logo_Contenedor_Color.png';
-import BELinea from '../assets/SIGA_FMO_Brand_Assets_PNG/BE_Linea_Color.png';
-import BECircle from '../assets/SIGA_FMO_Brand_Assets_PNG/BE_Logo_Contenedor_Color.png';
+import HSPVLinea from '../assets/badges/HSPV_Linea_Color.png';
+import HSPVCircle from '../assets/badges/HSPV_Logo_Contenedor_Color.png';
+import INGLESLinea from '../assets/badges/INGLES_Linea_Color.png';
+import INGLESCircle from '../assets/badges/INGLES_Logo_Contenedor_Color.png';
+import NTLinea from '../assets/badges/NT_Linea_Color.png';
+import NTCircle from '../assets/badges/NT_Logo_Contenedor_Color.png';
+import TLLinea from '../assets/badges/TL_Linea_Color.png';
+import TLCircle from '../assets/badges/TL_Logo_Contenedor_Color.png';
+import ROBLinea from '../assets/badges/ROB_Linea_Color.png';
+import ROBCircle from '../assets/badges/ROB_Logo_Contenedor_Color.png';
+import BELinea from '../assets/badges/BE_Linea_Color.png';
+import BECircle from '../assets/badges/BE_Logo_Contenedor_Color.png';
 
 export { brandTokens, LogoBlanco };
 
@@ -256,6 +256,9 @@ export default function ProgramBadge({
           alt={displayLabel}
           width={iconSize}
           height={iconSize}
+          loading="eager"
+          decoding="sync"
+          className="object-contain"
           style={{
             width: `${iconSize}px`,
             height: `${iconSize}px`,
@@ -314,6 +317,9 @@ export default function ProgramBadge({
         aria-hidden="true"
         width={iconSize}
         height={iconSize}
+        loading="eager"
+        decoding="sync"
+        className="object-contain"
         style={{
           width: `${iconSize}px`,
           height: `${iconSize}px`,
