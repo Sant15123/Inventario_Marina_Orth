@@ -5,6 +5,7 @@ import {
   Laptop,
   Package,
   Plus,
+  Minus,
   Trash2,
   Calendar,
   MapPin,
@@ -1793,42 +1794,40 @@ export default function ModalSolicitudMaterial({
                             </span>
                           </div>
                           <div className="flex items-center gap-2.5 shrink-0">
-                            <div
-                              className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 border"
-                              style={{
-                                backgroundColor: 'var(--bg-alt, rgba(30, 41, 59, 0.6))',
-                                borderColor: 'var(--line, #334155)',
-                              }}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateItemQty(idx, it.cantidad - 1)}
-                                disabled={it.cantidad <= 1}
-                                className="w-5 h-5 rounded flex items-center justify-center text-xs font-bold transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
-                                style={{ color: 'var(--text, #f8fafc)' }}
-                                title="Disminuir cantidad"
+                            <div className="solicitud-qty-group">
+                              <div
+                                className="solicitud-qty-stepper"
+                                role="group"
+                                aria-label={`Cantidad de ${it.nombre_item}`}
                               >
-                                -
-                              </button>
-                              <span
-                                className="px-1.5 py-0.5 rounded text-xs font-bold min-w-[24px] text-center"
-                                style={{
-                                  backgroundColor: 'rgba(132, 204, 22, 0.18)',
-                                  color: '#bef264',
-                                }}
-                              >
-                                {it.cantidad}
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateItemQty(idx, it.cantidad - 1)}
+                                  disabled={it.cantidad <= 1}
+                                  className="solicitud-qty-btn"
+                                  title="Disminuir cantidad"
+                                  aria-label="Disminuir cantidad"
+                                >
+                                  <Minus size={14} strokeWidth={2.6} />
+                                </button>
+                                <span className="solicitud-qty-value" aria-live="polite">
+                                  {it.cantidad}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateItemQty(idx, it.cantidad + 1)}
+                                  className="solicitud-qty-btn"
+                                  title="Aumentar cantidad"
+                                  aria-label="Aumentar cantidad"
+                                >
+                                  <Plus size={14} strokeWidth={2.6} />
+                                </button>
+                              </div>
+                              <span className="solicitud-qty-unit">
+                                {it.unidad && it.unidad !== 'und'
+                                  ? it.unidad
+                                  : (Number(it.cantidad) === 1 ? 'ud.' : 'uds.')}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateItemQty(idx, it.cantidad + 1)}
-                                className="w-5 h-5 rounded flex items-center justify-center text-xs font-bold transition-colors cursor-pointer hover:bg-slate-700/50"
-                                style={{ color: 'var(--text, #f8fafc)' }}
-                                title="Aumentar cantidad"
-                              >
-                                +
-                              </button>
-                              <span className="text-[11px] text-slate-400 pl-0.5 pr-1">{it.unidad && it.unidad !== 'und' ? it.unidad : (Number(it.cantidad) === 1 ? 'ud.' : 'uds.')}</span>
                             </div>
                             <button
                               type="button"
