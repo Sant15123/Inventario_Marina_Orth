@@ -1,6 +1,6 @@
 
 import { useState, useMemo, useEffect } from 'react';
-import { fmtDate, isOverdue } from '../data/initialData';
+import { fmtDate, isOverdue, toLocalDateKey } from '../data/initialData';
 import { useAuth } from '../context/AuthContext';
 import BarraFiltrosHistorial from '../components/historial/BarraFiltrosHistorial';
 import DetalleMovimientoModal from '../components/modals/DetalleMovimientoModal';
@@ -146,8 +146,8 @@ function formatHistorialItem(h) {
   const finalId = String(h.id_referencia || h.itemId || h.codigo || h.placa || h.placa_o_id || '').trim();
   const finalName = h.elemento || h.itemName || h.elemento_nombre || (finalId ? `Activo (${finalId})` : 'Material / Registro');
   const finalMotivo = h.motivo || h.motive || h.detalles || 'Movimiento registrado';
-  const rawFecha = h.fecha || h.fullDate || h.date || h.created_at || new Date().toISOString();
-  const dateStr = typeof rawFecha === 'string' && rawFecha.includes('T') ? rawFecha.split('T')[0] : (h.date || new Date().toISOString().split('T')[0]);
+  const rawFecha = h.fecha || h.fullDate || h.created_at || h.date || new Date().toISOString();
+  const dateStr = toLocalDateKey(rawFecha) || toLocalDateKey(new Date());
 
   return {
     id: h.id ? (String(h.id).startsWith('mov-hist-') ? h.id : `mov-hist-${h.id}`) : `mov-hist-${Date.now()}`,
@@ -613,16 +613,19 @@ export default function HistorialView({
         }
       }
 
-      // 2. Filtro por rango de fechas puntual o intervalo
+      // 2. Filtro por rango de fechas en hora local Colombia (YYYY-MM-DD, incluye todo el día hasta 23:59:59)
       if (fechaDesde || fechaHasta) {
-        const rawDate = m.date || m.fecha || m.fullDate || m.created_at;
-        if (!rawDate) return false;
-        const movDateStr = String(rawDate).split('T')[0];
+        const [desdeKey, hastaKey] =
+          fechaDesde && fechaHasta && fechaDesde > fechaHasta
+            ? [fechaHasta, fechaDesde]
+            : [fechaDesde, fechaHasta];
+        const itemLocalKey = toLocalDateKey(m.fecha || m.fullDate || m.created_at || m.date);
+        if (!itemLocalKey) return false;
 
-        if (fechaDesde && movDateStr < fechaDesde) {
+        if (desdeKey && itemLocalKey < desdeKey) {
           return false;
         }
-        if (fechaHasta && movDateStr > fechaHasta) {
+        if (hastaKey && itemLocalKey > hastaKey) {
           return false;
         }
       }
@@ -913,7 +916,7 @@ export default function HistorialView({
                       onClick={() => setMovimientoSeleccionado(m)}
                     >
                       <td className="mono-num" style={{ whiteSpace: 'nowrap', padding: '8px 12px' }}>
-                        {fmtDate(m.date)}
+                        {fmtDate(m.fecha || m.fullDate || m.created_at || m.date)}
                       </td>
                       <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                         <span

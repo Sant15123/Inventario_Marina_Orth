@@ -22,7 +22,7 @@ import DarkModeExperimentalToast from './components/common/DarkModeExperimentalT
 import { useAuth } from './context/AuthContext';
 import { useSessionGuard } from './hooks/useSessionGuard';
 import { today, fmtDate, available, isOverdue } from './data/initialData';
-import { SEDES } from './services/mockData';
+import { SEDES, toLocalDateKey } from './services/mockData';
 import inventoryApi from './services/inventoryApi';
 import { exportarLibroMaestroExcelFMO } from './services/excelExportService';
 
@@ -542,7 +542,7 @@ function App() {
           else if (rawTipo.includes('ingres') || rawCleaned.includes('ingres') || rawTipo.includes('alta') || rawTipo.includes('creac')) mappedType = 'ingreso';
           else if (rawTipo.includes('elimin') || rawCleaned.includes('elimin') || rawTipo.includes('borr')) mappedType = 'eliminacion';
 
-          const dateStr = h.fecha ? h.fecha.split('T')[0] : (h.created_at ? h.created_at.split('T')[0] : today());
+          const dateStr = toLocalDateKey(h.fecha || h.created_at) || today();
           const dedupeKey = `${mappedType}-${finalId.toLowerCase()}-${dateStr}`;
 
           // Prevenir duplicados directos en el historial (ej. inserciones gemelas de devolución)
@@ -581,8 +581,8 @@ function App() {
         prestamosData.forEach((p) => {
           const isConsumible = p.tipo_item === 'consumible' || (p.placa_activo && (p.placa_activo.toUpperCase().startsWith('ROB') || p.placa_activo.toUpperCase().startsWith('MAT')));
           const cant = p.cantidad ? Number(p.cantidad) : 1;
-          const fechaSalida = p.fecha_salida ? p.fecha_salida.split('T')[0] : today();
-          const fechaDev = p.fecha_devolucion_real ? p.fecha_devolucion_real.split('T')[0] : null;
+          const fechaSalida = toLocalDateKey(p.fecha_salida) || today();
+          const fechaDev = p.fecha_devolucion_real ? toLocalDateKey(p.fecha_devolucion_real) : null;
           const isActivo = p.estado === 'Activo';
           const loanKey = `prestamo-${String(p.placa_activo || '').toLowerCase()}-${fechaSalida}`;
 
@@ -676,7 +676,7 @@ function App() {
         remisionesData.forEach((rem) => {
           remisionIdsConocidos.add(rem.remision_id);
           const rawItems = Array.isArray(rem.items) ? rem.items : [];
-          const remDate = rem.fecha_entrega ? rem.fecha_entrega.split('T')[0] : (rem.created_at ? rem.created_at.split('T')[0] : today());
+          const remDate = toLocalDateKey(rem.fecha_entrega || rem.created_at) || today();
           const remKey = `entrega-${String(rem.remision_id || '').toLowerCase()}-${remDate}`;
 
           if (!historialKeys.has(remKey)) {
@@ -714,7 +714,7 @@ function App() {
           if (ent.remision_id && remisionIdsConocidos.has(ent.remision_id)) {
             return;
           }
-          const entDate = ent.created_at ? ent.created_at.split('T')[0] : today();
+          const entDate = toLocalDateKey(ent.created_at) || today();
           const entKey = `entrega-${String(ent.material_id || '').toLowerCase()}-${entDate}`;
 
           if (!historialKeys.has(entKey)) {
@@ -836,7 +836,7 @@ function App() {
                 const finalId = String(h.id_referencia || h.codigo || h.placa || h.placa_o_id || '').trim();
                 const finalName = h.elemento || h.elemento_nombre || (finalId ? `Activo (${finalId})` : 'Material / Equipo');
                 const finalMotivo = h.motivo || h.detalles || 'Movimiento registrado';
-                const dateStr = h.fecha ? h.fecha.split('T')[0] : (h.created_at ? h.created_at.split('T')[0] : today());
+                const dateStr = toLocalDateKey(h.fecha || h.created_at) || today();
 
                 const rawTipo = String(h.tipo || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
                 let mappedType = rawTipo;

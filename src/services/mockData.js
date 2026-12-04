@@ -730,11 +730,64 @@ export const PROYECTOS = [
   'Siembra de colores'
 ];
 
+const COLOMBIA_TIMEZONE = 'America/Bogota';
+
+function parseDateForColombiaDisplay(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  const str = String(value).trim();
+  if (!str) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const dt = new Date(`${str}T12:00:00-05:00`);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+  const dt = new Date(str);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
 /**
- * Retorna la fecha de hoy en formato YYYY-MM-DD
+ * Convierte cualquier fecha o timestamp ISO (UTC o con offset) a llave calendario
+ * en hora local de Colombia (America/Bogota, YYYY-MM-DD).
+ */
+export function toLocalDateKey(value, timeZone = COLOMBIA_TIMEZONE) {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  const dt = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(dt.getTime())) return '';
+
+  try {
+    const formatted = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(dt);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
+      return formatted;
+    }
+  } catch (_) {
+    // Fallback al reloj local del navegador si Intl falla
+  }
+
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Retorna la fecha de hoy en formato YYYY-MM-DD (hora local Colombia)
  */
 export function today() {
-  return new Date().toISOString().slice(0, 10);
+  return toLocalDateKey(new Date());
 }
 
 /**
@@ -742,13 +795,10 @@ export function today() {
  */
 export const formatearFechaSegura = (fechaString) => {
   if (!fechaString) return 'No especificada';
-  // Si viene en formato YYYY-MM-DD, asegurar parseo sin desajuste de zona horaria
-  let fecha = new Date(fechaString);
-  if (isNaN(fecha.getTime()) && typeof fechaString === 'string') {
-    fecha = new Date(fechaString.includes('T') ? fechaString : `${fechaString}T00:00:00`);
-  }
-  if (isNaN(fecha.getTime())) return 'Fecha pendiente';
+  const fecha = parseDateForColombiaDisplay(fechaString);
+  if (!fecha) return 'Fecha pendiente';
   return fecha.toLocaleDateString('es-CO', {
+    timeZone: COLOMBIA_TIMEZONE,
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -756,16 +806,18 @@ export const formatearFechaSegura = (fechaString) => {
 };
 
 /**
- * Formatea una fecha ISO a español legible (ej. 14 feb 2026) con tolerancia
+ * Formatea una fecha ISO a español legible (ej. 14 feb 2026) con tolerancia en hora Colombia
  */
 export function fmtDate(d) {
   if (!d) return '—';
-  let dt = new Date(d);
-  if (isNaN(dt.getTime()) && typeof d === 'string') {
-    dt = new Date(d.includes('T') ? d : `${d}T00:00:00`);
-  }
-  if (isNaN(dt.getTime())) return '—';
-  return dt.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' });
+  const dt = parseDateForColombiaDisplay(d);
+  if (!dt) return '—';
+  return dt.toLocaleDateString('es-CO', {
+    timeZone: COLOMBIA_TIMEZONE,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 /**

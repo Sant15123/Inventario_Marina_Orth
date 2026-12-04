@@ -100,6 +100,7 @@ export const BarraFiltrosHistorial = ({
           <input
             type="date"
             value={fechaDesde}
+            max={fechaHasta || undefined}
             onChange={(e) => setFechaDesde(e.target.value)}
             className="text-xs text-slate-700 dark:text-slate-200 bg-transparent focus:outline-none cursor-pointer"
           />
@@ -108,6 +109,7 @@ export const BarraFiltrosHistorial = ({
           <input
             type="date"
             value={fechaHasta}
+            min={fechaDesde || undefined}
             onChange={(e) => setFechaHasta(e.target.value)}
             className="text-xs text-slate-700 dark:text-slate-200 bg-transparent focus:outline-none cursor-pointer"
           />
