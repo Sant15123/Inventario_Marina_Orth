@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createClient } from '@supabase/supabase-js';
 import { pool, initDb } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,8 +15,25 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+const SUPABASE_ADMIN_URL = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim().replace(/\/+$/, '');
+const SUPABASE_SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const supabaseAdmin = (SUPABASE_ADMIN_URL && SUPABASE_SERVICE_KEY)
+  ? createClient(SUPABASE_ADMIN_URL, SUPABASE_SERVICE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+  : null;
+
+app.set('etag', false);
 app.use(cors());
 app.use(express.json());
+app.use('/api', (req, res, next) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    Pragma: 'no-cache',
+    Expires: '0',
+  });
+  next();
+});
 
 // =============================================================================
 // CANAL EN TIEMPO REAL PARA GESTIÓN DE COMPRAS (SSE AUTENTICADO + BROADCAST OPCIONAL)
@@ -472,29 +490,98 @@ const assertAdminDeleteCaller = async (req, res) => {
   return true;
 };
 
-app.delete('/api/consumibles/:id', async (req, res) => {
+const isUuidParam = (val) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || '').trim());
+
+const executePhysicalDelete = async ({ table, targetValue, matchMode = 'id', entidadLabel = 'registro', res }) => {
+  const cleanTarget = String(targetValue || '').trim();
+  if (!cleanTarget) {
+    return res.status(400).json({ success: false, message: `Identificador de ${entidadLabel} requerido.` });
+  }
+
   try {
-    if (!(await assertAdminDeleteCaller(req, res))) return;
-    const targetId = String(req.params.id || '').trim();
-    const deleted = await pool.query(
-      'DELETE FROM consumibles WHERE LOWER(id) = LOWER($1) RETURNING *',
-      [targetId]
-    );
-    if (deleted.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Consumible no encontrado' });
+    if (supabaseAdmin) {
+      const applyMatch = (query) => {
+        if (matchMode === 'placaOrId') {
+          return isUuidParam(cleanTarget) ? query.eq('id', cleanTarget) : query.ilike('placa', cleanTarget);
+        }
+        return query.ilike('id', cleanTarget);
+      };
+
+      const { data, error } = await applyMatch(supabaseAdmin.from(table).delete()).select();
+      if (error) {
+        const errText = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+        if (error.code === '23503' || errText.includes('foreign key')) {
+          return res.status(409).json({
+            success: false,
+            code: '23503',
+            message: formatForeignKeyDeleteError(error, entidadLabel),
+          });
+        }
+        if (error.code === '42501' || errText.includes('row-level security') || errText.includes('permission denied')) {
+          return res.status(403).json({
+            success: false,
+            code: error.code || '42501',
+            message: `Permisos insuficientes para eliminar el ${entidadLabel} (${cleanTarget}) en Supabase.`,
+          });
+        }
+        throw error;
+      }
+
+      if (!Array.isArray(data) || data.length === 0) {
+        const check = await applyMatch(supabaseAdmin.from(table).select('*', { head: true, count: 'exact' }));
+        if (!check.error && (check.count || 0) > 0) {
+          return res.status(403).json({
+            success: false,
+            code: 'RLS_BLOCKED',
+            message: `No se pudo eliminar el ${entidadLabel} (${cleanTarget}): ninguna fila afectada (posible bloqueo RLS).`,
+          });
+        }
+        return res.status(404).json({
+          success: false,
+          message: `No se encontró el ${entidadLabel} (${cleanTarget}) para eliminar.`,
+        });
+      }
+
+      return res.json({ success: true, deletedCount: data.length, data: data[0] });
     }
-    res.json({ success: true, data: deleted.rows[0] });
+
+    const sql = matchMode === 'placaOrId'
+      ? `DELETE FROM ${table} WHERE LOWER(placa) = LOWER($1) OR id::text = $1 RETURNING *`
+      : `DELETE FROM ${table} WHERE LOWER(id) = LOWER($1) RETURNING *`;
+    const deleted = await pool.query(sql, [cleanTarget]);
+    if (deleted.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: `No se encontró el ${entidadLabel} (${cleanTarget}) para eliminar.`,
+      });
+    }
+    return res.json({ success: true, deletedCount: deleted.rows.length, data: deleted.rows[0] });
   } catch (err) {
-    console.error('Error al eliminar consumible:', err);
+    console.error(`Error al eliminar en ${table}:`, err);
     if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
       return res.status(409).json({
         success: false,
         code: '23503',
-        message: formatForeignKeyDeleteError(err, 'consumible'),
+        message: formatForeignKeyDeleteError(err, entidadLabel),
       });
     }
-    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el consumible' });
+    return res.status(500).json({
+      success: false,
+      message: err.message || `Error al eliminar el ${entidadLabel}`,
+    });
   }
+};
+
+app.delete('/api/consumibles/:id', async (req, res) => {
+  if (!(await assertAdminDeleteCaller(req, res))) return;
+  return executePhysicalDelete({
+    table: 'consumibles',
+    targetValue: req.params.id,
+    matchMode: 'id',
+    entidadLabel: 'consumible',
+    res,
+  });
 });
 
 // Helpers dinámicos de introspección de columnas reales en PostgreSQL (evita errores por columnas opcionales)
@@ -682,28 +769,14 @@ app.put('/api/equipos-electronica/:placa', async (req, res) => {
 });
 
 app.delete('/api/equipos-electronica/:placa', async (req, res) => {
-  try {
-    if (!(await assertAdminDeleteCaller(req, res))) return;
-    const target = String(req.params.placa || '').trim();
-    const deleted = await pool.query(
-      'DELETE FROM equipos_electronica WHERE LOWER(placa) = LOWER($1) OR id::text = $1 RETURNING *',
-      [target]
-    );
-    if (deleted.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Equipo de electrónica no encontrado' });
-    }
-    res.json({ success: true, data: deleted.rows[0] });
-  } catch (err) {
-    console.error('Error al eliminar equipo de electrónica:', err);
-    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
-      return res.status(409).json({
-        success: false,
-        code: '23503',
-        message: formatForeignKeyDeleteError(err, 'equipo de electrónica'),
-      });
-    }
-    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el equipo de electrónica' });
-  }
+  if (!(await assertAdminDeleteCaller(req, res))) return;
+  return executePhysicalDelete({
+    table: 'equipos_electronica',
+    targetValue: req.params.placa,
+    matchMode: 'placaOrId',
+    entidadLabel: 'equipo de electrónica',
+    res,
+  });
 });
 
 app.get('/api/papeleria', async (req, res) => {
@@ -789,28 +862,14 @@ app.put('/api/papeleria/:id', async (req, res) => {
 });
 
 app.delete('/api/papeleria/:id', async (req, res) => {
-  try {
-    if (!(await assertAdminDeleteCaller(req, res))) return;
-    const targetId = String(req.params.id || '').trim();
-    const deleted = await pool.query(
-      'DELETE FROM papeleria WHERE LOWER(id) = LOWER($1) RETURNING *',
-      [targetId]
-    );
-    if (deleted.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Insumo de papelería no encontrado' });
-    }
-    res.json({ success: true, data: deleted.rows[0] });
-  } catch (err) {
-    console.error('Error al eliminar papeleria:', err);
-    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
-      return res.status(409).json({
-        success: false,
-        code: '23503',
-        message: formatForeignKeyDeleteError(err, 'insumo de papelería'),
-      });
-    }
-    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el insumo de papelería' });
-  }
+  if (!(await assertAdminDeleteCaller(req, res))) return;
+  return executePhysicalDelete({
+    table: 'papeleria',
+    targetValue: req.params.id,
+    matchMode: 'id',
+    entidadLabel: 'insumo de papelería',
+    res,
+  });
 });
 
 app.get('/api/mobiliario', async (req, res) => {
@@ -888,28 +947,14 @@ app.put('/api/mobiliario/:placa', async (req, res) => {
 });
 
 app.delete('/api/mobiliario/:placa', async (req, res) => {
-  try {
-    if (!(await assertAdminDeleteCaller(req, res))) return;
-    const target = String(req.params.placa || '').trim();
-    const deleted = await pool.query(
-      'DELETE FROM mobiliario WHERE LOWER(placa) = LOWER($1) OR id::text = $1 RETURNING *',
-      [target]
-    );
-    if (deleted.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Registro de mobiliario no encontrado' });
-    }
-    res.json({ success: true, data: deleted.rows[0] });
-  } catch (err) {
-    console.error('Error al eliminar mobiliario:', err);
-    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
-      return res.status(409).json({
-        success: false,
-        code: '23503',
-        message: formatForeignKeyDeleteError(err, 'registro de mobiliario'),
-      });
-    }
-    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el registro de mobiliario' });
-  }
+  if (!(await assertAdminDeleteCaller(req, res))) return;
+  return executePhysicalDelete({
+    table: 'mobiliario',
+    targetValue: req.params.placa,
+    matchMode: 'placaOrId',
+    entidadLabel: 'registro de mobiliario',
+    res,
+  });
 });
 
 app.get('/api/mobiliario/siguiente-placa', async (req, res) => {

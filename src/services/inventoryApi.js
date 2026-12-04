@@ -174,6 +174,35 @@ export function buildDeleteErrorMessage(error, entityLabel = 'ítem') {
   return rawMsg || `No se pudo eliminar este ${entityLabel}.`;
 }
 
+export function assertDeletedRows(data, error, refLabel = '', entityLabel = 'ítem') {
+  if (error) {
+    throw new Error(buildDeleteErrorMessage(error, entityLabel));
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    const refTxt = refLabel ? ` (${refLabel})` : '';
+    throw new Error(
+      `No se eliminó el ${entityLabel}${refTxt} en Supabase (0 filas afectadas; verifica que exista o que la política RLS permita DELETE).`
+    );
+  }
+  return data[0];
+}
+
+export function assertApiDeleteConfirmed(json, refLabel = '', entityLabel = 'ítem') {
+  if (json && json.success === false) {
+    const refTxt = refLabel ? ` (${refLabel})` : '';
+    const err = new Error(json.message || `No se pudo confirmar la eliminación del ${entityLabel}${refTxt}.`);
+    err.isDeleteUnconfirmed = true;
+    throw err;
+  }
+  if (json && Object.prototype.hasOwnProperty.call(json, 'deletedCount') && Number(json.deletedCount) <= 0) {
+    const refTxt = refLabel ? ` (${refLabel})` : '';
+    const err = new Error(`El servidor reportó 0 registros eliminados para el ${entityLabel}${refTxt}.`);
+    err.isDeleteUnconfirmed = true;
+    throw err;
+  }
+  return json?.data ?? json;
+}
+
 export async function supabaseWriteSafe(supabaseClient, table, mode, payload, applyMatch = null) {
   if (!supabaseClient || !payload || typeof payload !== 'object') {
     return { data: null, error: null };
@@ -392,6 +421,7 @@ async function request(path, options = {}) {
   };
 
   const res = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers,
   });
@@ -1198,12 +1228,13 @@ export const inventoryApi = {
 
     let deletedOnApi = false;
     try {
-      await request(`/consumibles/${encodeURIComponent(targetId)}`, {
+      const json = await request(`/consumibles/${encodeURIComponent(targetId)}`, {
         method: 'DELETE',
       });
+      assertApiDeleteConfirmed(json, targetId, 'consumible');
       deletedOnApi = true;
     } catch (apiErr) {
-      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+      if (isForeignKeyError(apiErr) || apiErr?.isDeleteUnconfirmed || apiErr?.status === 401 || apiErr?.status === 403) {
         throw new Error(buildDeleteErrorMessage(apiErr, 'consumible'));
       }
       console.warn('Aviso DELETE /consumibles Express, intentando Supabase:', apiErr?.message);
@@ -1214,14 +1245,12 @@ export const inventoryApi = {
       if (!supabase) {
         throw new Error('No fue posible conectar con la base de datos para eliminar el consumible.');
       }
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('consumibles')
         .delete()
-        .eq('id', targetId)
+        .ilike('id', targetId)
         .select();
-      if (error) {
-        throw new Error(buildDeleteErrorMessage(error, 'consumible'));
-      }
+      assertDeletedRows(data, error, targetId, 'consumible');
     }
 
     const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 0) || 0;
@@ -1245,12 +1274,13 @@ export const inventoryApi = {
 
     let deletedOnApi = false;
     try {
-      await request(`/papeleria/${encodeURIComponent(targetId)}`, {
+      const json = await request(`/papeleria/${encodeURIComponent(targetId)}`, {
         method: 'DELETE',
       });
+      assertApiDeleteConfirmed(json, targetId, 'insumo de papelería');
       deletedOnApi = true;
     } catch (apiErr) {
-      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+      if (isForeignKeyError(apiErr) || apiErr?.isDeleteUnconfirmed || apiErr?.status === 401 || apiErr?.status === 403) {
         throw new Error(buildDeleteErrorMessage(apiErr, 'insumo de papelería'));
       }
       console.warn('Aviso DELETE /papeleria Express, intentando Supabase:', apiErr?.message);
@@ -1261,14 +1291,12 @@ export const inventoryApi = {
       if (!supabase) {
         throw new Error('No fue posible conectar con la base de datos para eliminar el insumo.');
       }
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('papeleria')
         .delete()
-        .eq('id', targetId)
+        .ilike('id', targetId)
         .select();
-      if (error) {
-        throw new Error(buildDeleteErrorMessage(error, 'insumo de papelería'));
-      }
+      assertDeletedRows(data, error, targetId, 'insumo de papelería');
     }
 
     const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 0) || 0;
@@ -1400,12 +1428,13 @@ export const inventoryApi = {
 
     let deletedOnApi = false;
     try {
-      await request(`/mobiliario/${encodeURIComponent(target)}`, {
+      const json = await request(`/mobiliario/${encodeURIComponent(target)}`, {
         method: 'DELETE',
       });
+      assertApiDeleteConfirmed(json, placaRef, 'registro de mobiliario');
       deletedOnApi = true;
     } catch (apiErr) {
-      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+      if (isForeignKeyError(apiErr) || apiErr?.isDeleteUnconfirmed || apiErr?.status === 401 || apiErr?.status === 403) {
         throw new Error(buildDeleteErrorMessage(apiErr, 'registro de mobiliario'));
       }
       console.warn('Aviso DELETE /mobiliario Express, intentando Supabase:', apiErr?.message);
@@ -1418,10 +1447,8 @@ export const inventoryApi = {
       }
       let delQuery = supabase.from('mobiliario').delete();
       delQuery = isUuidValue(target) ? delQuery.eq('id', target) : delQuery.ilike('placa', target);
-      const { error } = await delQuery.select();
-      if (error) {
-        throw new Error(buildDeleteErrorMessage(error, 'registro de mobiliario'));
-      }
+      const { data, error } = await delQuery.select();
+      assertDeletedRows(data, error, placaRef, 'registro de mobiliario');
     }
 
     const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 1) || 1;
@@ -1615,13 +1642,14 @@ export const inventoryApi = {
 
     let deletedOnApi = false;
     try {
-      await request(`/equipos-electronica/${encodeURIComponent(placaRef)}`, {
+      const json = await request(`/equipos-electronica/${encodeURIComponent(placaRef)}`, {
         method: 'DELETE',
         body: JSON.stringify({ motivo }),
       });
+      assertApiDeleteConfirmed(json, placaRef, 'equipo de electrónica');
       deletedOnApi = true;
     } catch (apiErr) {
-      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+      if (isForeignKeyError(apiErr) || apiErr?.isDeleteUnconfirmed || apiErr?.status === 401 || apiErr?.status === 403) {
         throw new Error(buildDeleteErrorMessage(apiErr, 'equipo de electrónica'));
       }
       console.warn('Aviso API DELETE equipos_electronica, intentando Supabase:', apiErr.message);
@@ -1634,10 +1662,8 @@ export const inventoryApi = {
       }
       let delQuery = supabase.from('equipos_electronica').delete();
       delQuery = isUuidValue(target) ? delQuery.eq('id', target) : delQuery.ilike('placa', placaRef);
-      const { error } = await delQuery.select();
-      if (error) {
-        throw new Error(buildDeleteErrorMessage(error, 'equipo de electrónica'));
-      }
+      const { data, error } = await delQuery.select();
+      assertDeletedRows(data, error, placaRef, 'equipo de electrónica');
     }
 
     const unidades = Number(itemMeta?.cantidad ?? 1) || 0;
