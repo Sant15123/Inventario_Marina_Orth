@@ -118,7 +118,7 @@ export default function ModalRegistroMobiliario({
         estado_operativo: muebleAEditar.estado_operativo || (muebleAEditar.estado === 'En Uso' || muebleAEditar.estado === 'Mantenimiento' ? muebleAEditar.estado : 'Disponible'),
         fecha_adquisicion: muebleAEditar.fecha_adquisicion ? String(muebleAEditar.fecha_adquisicion).split('T')[0] : new Date().toISOString().split('T')[0],
         proveedor: muebleAEditar.proveedor_origen || muebleAEditar.proveedor || muebleAEditar.origen || '',
-        observaciones: muebleAEditar.observaciones || muebleAEditar.notas || '',
+        observaciones: muebleAEditar.observaciones || muebleAEditar.descripcion || muebleAEditar.notas || '',
         en_contabilidad: Boolean(muebleAEditar.en_contabilidad),
       });
       return;
@@ -239,6 +239,7 @@ export default function ModalRegistroMobiliario({
         fecha_adquisicion: formData.fecha_adquisicion || null,
         proveedor_origen: formData.proveedor.trim(),
         observaciones: formData.observaciones.trim(),
+        descripcion: formData.observaciones.trim(),
         en_contabilidad: Boolean(formData.en_contabilidad),
       }, !isEditing);
 

@@ -41,6 +41,7 @@ export const MOBILIARIO_COLUMNS = [
   'cantidad',
   'fecha_adquisicion',
   'proveedor_origen',
+  'descripcion',
   'observaciones',
   'en_contabilidad',
 ];
@@ -61,6 +62,7 @@ export const ELECTRONICA_COLUMNS = [
   'responsable',
   'fecha_adquisicion',
   'valor_estimado',
+  'descripcion',
   'observaciones',
 ];
 
@@ -84,6 +86,114 @@ export const CONSUMIBLES_COLUMNS = [
   'tipo_inventario',
 ];
 
+export const PAPELERIA_COLUMNS = [
+  'id',
+  'material',
+  'categoria',
+  'descripcion',
+  'caracteristicas',
+  'disponible',
+  'minimo',
+  'sede',
+  'ubicacion',
+  'ubicacion_estante',
+  'estado',
+  'condicion',
+  'observaciones',
+  'valor_compra',
+  'fecha_compra',
+  'fecha_vencimiento_garantia',
+  'area',
+  'area_asignada',
+  'responsable',
+  'subtipo',
+  'tipo_inventario',
+];
+
+export const ACTIVOS_COLUMNS = [
+  'placa',
+  'nombre',
+  'marca',
+  'modelo',
+  'serial',
+  'categoria',
+  'condicion',
+  'estado',
+  'area',
+  'area_asignada',
+  'sede',
+  'ubicacion',
+  'ubicacion_estante',
+  'responsable',
+  'custodio',
+  'fecha_devolucion',
+  'proveedor',
+  'valor_compra',
+  'valor_total',
+  'fecha_compra',
+  'fecha_adquisicion',
+  'fecha_vencimiento_garantia',
+  'descripcion',
+  'observaciones',
+  'claves_otros',
+  'en_contabilidad',
+];
+
+export async function supabaseWriteSafe(supabaseClient, table, mode, payload, applyMatch = null) {
+  if (!supabaseClient || !payload || typeof payload !== 'object') {
+    return { data: null, error: null };
+  }
+  const working = { ...payload };
+  let lastError = null;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    if (Object.keys(working).length === 0) {
+      return { data: null, error: lastError };
+    }
+    let res;
+    if (mode === 'insert') {
+      res = await supabaseClient.from(table).insert([working]).select().single();
+    } else {
+      const baseQuery = supabaseClient.from(table).update(working);
+      const matched = typeof applyMatch === 'function' ? applyMatch(baseQuery) : baseQuery;
+      res = await matched.select();
+    }
+    if (!res?.error) {
+      return { data: res?.data ?? null, error: null };
+    }
+    lastError = res.error;
+    const msg = String(res.error.message || '');
+    const isMissingCol =
+      res.error.code === 'PGRST204' ||
+      /could not find the ['"]?([a-zA-Z0-9_]+)['"]? column/i.test(msg);
+    if (!isMissingCol) {
+      return { data: null, error: res.error };
+    }
+    const match =
+      msg.match(/['"]([a-zA-Z0-9_]+)['"]\s+column/i) ||
+      msg.match(/column\s+['"]?([a-zA-Z0-9_]+)['"]?/i);
+    const missingCol = match?.[1];
+    if (!missingCol || !(missingCol in working)) {
+      return { data: null, error: res.error };
+    }
+    delete working[missingCol];
+  }
+  return { data: null, error: lastError };
+}
+
+export function pickActivoPayload(data = {}) {
+  const out = {};
+  for (const col of ACTIVOS_COLUMNS) {
+    if (Object.prototype.hasOwnProperty.call(data, col) && data[col] !== undefined) {
+      out[col] = data[col];
+    }
+  }
+  if (out.fecha_compra === '') out.fecha_compra = null;
+  if (out.fecha_adquisicion === '') out.fecha_adquisicion = null;
+  if (out.fecha_vencimiento_garantia === '') out.fecha_vencimiento_garantia = null;
+  if (out.fecha_devolucion === '') out.fecha_devolucion = null;
+  return out;
+}
+
 export function pickMobiliarioPayload(data = {}, withDefaults = false) {
   const mapped = {
     placa: data.placa ?? data.codigo ?? data.id_referencia,
@@ -98,6 +208,7 @@ export function pickMobiliarioPayload(data = {}, withDefaults = false) {
     cantidad: data.cantidad !== undefined ? Math.max(1, parseInt(data.cantidad, 10) || 1) : (data.disponible !== undefined ? Math.max(1, parseInt(data.disponible, 10) || 1) : (withDefaults ? 1 : undefined)),
     fecha_adquisicion: data.fecha_adquisicion === '' ? null : data.fecha_adquisicion,
     proveedor_origen: data.proveedor_origen ?? data.proveedor ?? data.origen,
+    descripcion: data.descripcion ?? data.description ?? data.observaciones,
     observaciones: data.observaciones,
     en_contabilidad: data.en_contabilidad !== undefined ? Boolean(data.en_contabilidad) : (withDefaults ? false : undefined),
   };
@@ -132,6 +243,7 @@ export function pickElectronicaPayload(data = {}, withDefaults = false) {
     responsable: data.responsable === '' ? null : data.responsable,
     fecha_adquisicion: data.fecha_adquisicion === '' ? null : data.fecha_adquisicion,
     valor_estimado: data.valor_estimado !== undefined && data.valor_estimado !== '' ? Number(data.valor_estimado) || 0 : (withDefaults ? 0 : undefined),
+    descripcion: data.descripcion ?? data.description ?? data.observaciones,
     observaciones: data.observaciones,
   };
   if (withDefaults) {
@@ -172,6 +284,39 @@ export function pickConsumiblePayload(data = {}) {
   };
   const out = {};
   for (const col of CONSUMIBLES_COLUMNS) {
+    if (mapped[col] !== undefined) out[col] = mapped[col];
+  }
+  return out;
+}
+
+export function pickPapeleriaPayload(data = {}, withDefaults = false) {
+  const ubicacionVal = data.ubicacion ?? data.sede ?? data.location;
+  const sedeVal = data.sede ?? data.ubicacion ?? data.location;
+  const mapped = {
+    id: data.id,
+    material: data.material ?? data.name,
+    categoria: data.categoria ?? data.category ?? (withDefaults ? 'Papelería' : undefined),
+    descripcion: data.descripcion ?? data.description,
+    caracteristicas: data.caracteristicas,
+    disponible: data.disponible !== undefined && data.disponible !== '' ? (parseInt(data.disponible, 10) || 0) : (withDefaults ? 0 : undefined),
+    minimo: data.minimo !== undefined && data.minimo !== '' ? (parseInt(data.minimo, 10) || 0) : (withDefaults ? 3 : undefined),
+    sede: sedeVal ?? (withDefaults ? 'Oficina FMO' : undefined),
+    ubicacion: ubicacionVal ?? (withDefaults ? 'Oficina FMO' : undefined),
+    ubicacion_estante: data.ubicacion_estante ?? data.caja,
+    estado: data.estado ?? (withDefaults ? 'Bueno' : undefined),
+    condicion: data.condicion ?? (withDefaults ? 'Nuevo' : undefined),
+    observaciones: data.observaciones ?? data.notas,
+    valor_compra: data.valor_compra === '' ? null : data.valor_compra,
+    fecha_compra: data.fecha_compra === '' ? null : data.fecha_compra,
+    fecha_vencimiento_garantia: data.fecha_vencimiento_garantia === '' ? null : data.fecha_vencimiento_garantia,
+    area: data.area ?? data.area_asignada ?? (withDefaults ? 'TeachLabs' : undefined),
+    area_asignada: data.area_asignada ?? data.area ?? (withDefaults ? 'TeachLabs' : undefined),
+    responsable: data.responsable,
+    subtipo: data.subtipo ?? (withDefaults ? 'papeleria' : undefined),
+    tipo_inventario: data.tipo_inventario ?? (withDefaults ? 'papeleria' : undefined),
+  };
+  const out = {};
+  for (const col of PAPELERIA_COLUMNS) {
     if (mapped[col] !== undefined) out[col] = mapped[col];
   }
   return out;
@@ -307,33 +452,63 @@ export const inventoryApi = {
   },
 
   createActivo: async (data) => {
-    const json = await request('/activos', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-    return json?.data !== undefined ? json.data : json;
+    const cleanPayload = pickActivoPayload(data);
+    let apiSuccess = null;
+    try {
+      const json = await request('/activos', {
+        method: 'POST',
+        body: JSON.stringify(cleanPayload),
+      });
+      apiSuccess = json?.data !== undefined ? json.data : json;
+    } catch (err) {
+      console.warn('Aviso API POST /activos, intentando Supabase:', err?.message);
+      const { supabase } = await import('./supabase');
+      if (supabase) {
+        const { data: supaData, error } = await supabaseWriteSafe(supabase, 'activos', 'insert', cleanPayload);
+        if (error) throw new Error(error.message || err.message);
+        if (supaData) return supaData;
+      }
+      throw err;
+    }
+
+    // Sincronizar columnas adicionales en Supabase si el backend no devolvió alguna
+    try {
+      const { supabase } = await import('./supabase');
+      if (supabase && cleanPayload.placa) {
+        await supabaseWriteSafe(
+          supabase,
+          'activos',
+          'update',
+          cleanPayload,
+          (q) => q.eq('placa', cleanPayload.placa)
+        );
+      }
+    } catch (_) { }
+
+    return apiSuccess || cleanPayload;
   },
 
   updateActivo: async (placa, updates) => {
+    const cleanPatch = pickActivoPayload(updates);
     let apiSuccess = null;
     try {
       const json = await request(`/activos/${encodeURIComponent(placa)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates),
+        body: JSON.stringify(cleanPatch),
       });
       apiSuccess = json?.data !== undefined ? json.data : json;
     } catch (err) {
       console.warn(`API /activos/${placa} error:`, err.message);
     }
 
-    // Actualización directa en Supabase (filtrando EXCLUSIVAMENTE por identificador único)
+    // Actualización directa y resiliente en Supabase (tolerante a columnas opcionales PGRST204)
     try {
       const { supabase } = await import('./supabase');
       if (supabase) {
         const areaAsignada = updates.area_asignada || updates.area || 'Nuevas Tecnologías';
         const patch = {
-          ...updates,
+          ...cleanPatch,
           area_asignada: areaAsignada,
           area: areaAsignada,
         };
@@ -341,18 +516,18 @@ export const inventoryApi = {
         const targetId = updates.id && !String(updates.id).startsWith('eq-') ? updates.id : null;
 
         if (targetId) {
-          await supabase.from('equipos').update(patch).eq('id', targetId);
-          await supabase.from('activos').update(patch).eq('id', targetId);
+          await supabaseWriteSafe(supabase, 'equipos', 'update', patch, (q) => q.eq('id', targetId));
+          await supabaseWriteSafe(supabase, 'activos', 'update', patch, (q) => q.eq('id', targetId));
         } else if (targetPlaca) {
-          await supabase.from('equipos').update(patch).eq('placa', targetPlaca);
-          await supabase.from('activos').update(patch).eq('placa', targetPlaca);
+          await supabaseWriteSafe(supabase, 'equipos', 'update', patch, (q) => q.eq('placa', targetPlaca));
+          await supabaseWriteSafe(supabase, 'activos', 'update', patch, (q) => q.eq('placa', targetPlaca));
         }
       }
     } catch (sbE) {
       console.warn('Aviso Supabase updateActivo:', sbE?.message);
     }
 
-    return apiSuccess || { placa, ...updates };
+    return apiSuccess || { placa, ...cleanPatch };
   },
 
   // 2. Consumibles
@@ -901,6 +1076,87 @@ export const inventoryApi = {
     return [];
   },
 
+  createPapeleria: async (data) => {
+    const payload = pickPapeleriaPayload(data, true);
+    let savedRow = null;
+    try {
+      const json = await request('/papeleria', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      savedRow = json?.data !== undefined ? json.data : json;
+    } catch (apiErr) {
+      console.warn('Aviso createPapeleria Express, intentando Supabase:', apiErr?.message);
+      const { supabase } = await import('./supabase');
+      if (supabase) {
+        const { data: supaData, error } = await supabaseWriteSafe(supabase, 'papeleria', 'insert', payload);
+        if (error) throw new Error(error.message || apiErr.message);
+        savedRow = supaData;
+      } else {
+        throw apiErr;
+      }
+    }
+    return savedRow || payload;
+  },
+
+  updatePapeleria: async (id, data) => {
+    const targetId = String(id || data?.id || '').trim();
+    const payload = pickPapeleriaPayload(data, false);
+    delete payload.id;
+
+    let savedRow = null;
+    try {
+      const json = await request(`/papeleria/${encodeURIComponent(targetId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      savedRow = json?.data !== undefined ? json.data : json;
+    } catch (apiErr) {
+      console.warn('Aviso updatePapeleria Express, intentando Supabase:', apiErr?.message);
+    }
+
+    try {
+      const { supabase } = await import('./supabase');
+      if (supabase && targetId) {
+        const { data: supaData } = await supabaseWriteSafe(
+          supabase,
+          'papeleria',
+          'update',
+          payload,
+          (q) => q.eq('id', targetId)
+        );
+        if (!savedRow && Array.isArray(supaData) && supaData.length > 0) {
+          savedRow = supaData[0];
+        }
+      }
+    } catch (_) { }
+
+    return savedRow || { id: targetId, ...payload };
+  },
+
+  createConsumible: async (data) => {
+    const cleanConsumible = pickConsumiblePayload(data);
+    let savedRow = null;
+    try {
+      const json = await request('/consumibles', {
+        method: 'POST',
+        body: JSON.stringify(cleanConsumible),
+      });
+      savedRow = json?.data !== undefined ? json.data : json;
+    } catch (apiErr) {
+      console.warn('Aviso createConsumible Express, intentando Supabase:', apiErr?.message);
+      const { supabase } = await import('./supabase');
+      if (supabase) {
+        const { data: supaData, error } = await supabaseWriteSafe(supabase, 'consumibles', 'insert', cleanConsumible);
+        if (error) throw new Error(error.message || apiErr.message);
+        savedRow = supaData;
+      } else {
+        throw apiErr;
+      }
+    }
+    return savedRow || cleanConsumible;
+  },
+
   getSiguientePlacaMobiliario: async () => {
     try {
       const json = await request('/mobiliario/siguiente-placa');
@@ -926,11 +1182,7 @@ export const inventoryApi = {
       console.warn('Aviso createMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
-        const { data: supaData, error } = await supabase
-          .from('mobiliario')
-          .insert([payload])
-          .select()
-          .single();
+        const { data: supaData, error } = await supabaseWriteSafe(supabase, 'mobiliario', 'insert', payload);
         if (error) throw new Error(error.message || apiErr.message);
         if (supaData) savedRow = supaData;
       } else {
@@ -982,9 +1234,13 @@ export const inventoryApi = {
       console.warn('Aviso updateMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase && target) {
-        let query = supabase.from('mobiliario').update(payload);
-        query = isUuidValue(target) ? query.eq('id', target) : query.ilike('placa', target);
-        const { data: supaData, error } = await query.select();
+        const { data: supaData, error } = await supabaseWriteSafe(
+          supabase,
+          'mobiliario',
+          'update',
+          payload,
+          (q) => (isUuidValue(target) ? q.eq('id', target) : q.ilike('placa', target))
+        );
         if (error) throw new Error(error.message || apiErr.message);
         if (Array.isArray(supaData) && supaData.length > 0) savedRow = supaData[0];
       } else {
@@ -1092,11 +1348,7 @@ export const inventoryApi = {
       console.warn('Aviso insert equipos_electronica API, intentando Supabase:', apiErr.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
-        const { data: inserted, error } = await supabase
-          .from('equipos_electronica')
-          .insert(payload)
-          .select()
-          .single();
+        const { data: inserted, error } = await supabaseWriteSafe(supabase, 'equipos_electronica', 'insert', payload);
         if (error) throw new Error(error.message || apiErr.message);
         result = inserted;
       } else {
@@ -1148,9 +1400,13 @@ export const inventoryApi = {
       console.warn('Aviso API update equipos_electronica, intentando Supabase:', apiErr.message);
       const { supabase } = await import('./supabase');
       if (supabase && targetPlaca) {
-        let query = supabase.from('equipos_electronica').update(patch);
-        query = isUuidValue(targetPlaca) ? query.eq('id', targetPlaca) : query.ilike('placa', targetPlaca);
-        const { data: supaData, error } = await query.select();
+        const { data: supaData, error } = await supabaseWriteSafe(
+          supabase,
+          'equipos_electronica',
+          'update',
+          patch,
+          (q) => (isUuidValue(targetPlaca) ? q.eq('id', targetPlaca) : q.ilike('placa', targetPlaca))
+        );
         if (error) throw new Error(error.message || apiErr.message);
         if (Array.isArray(supaData) && supaData.length > 0) {
           updatedRow = supaData[0];
@@ -1939,12 +2195,10 @@ export const inventoryApi = {
     if (data.itemType === 'equipo' || data.placa) {
       return inventoryApi.createActivo(data);
     }
-    const cleanConsumible = pickConsumiblePayload(data);
-    const json = await request('/consumibles', {
-      method: 'POST',
-      body: JSON.stringify(cleanConsumible),
-    });
-    return json.data;
+    if (data.itemType === 'papeleria' || data.categoria === 'Papelería' || String(data.id || '').toLowerCase().startsWith('pape')) {
+      return inventoryApi.createPapeleria(data);
+    }
+    return inventoryApi.createConsumible(data);
   },
 
   update: async (id, patch) => {
@@ -1969,19 +2223,21 @@ export const inventoryApi = {
       } catch (_) { }
     }
 
+    if (idLower.startsWith('pape') || patch?.itemType === 'papeleria' || patch?.tipo_inventario === 'papeleria') {
+      return inventoryApi.updatePapeleria(targetId, patch);
+    }
+
     const cleanConsumible = pickConsumiblePayload(patch);
 
     // Actualizar en Supabase de forma segura filtrando estrictamente por id único
     try {
       const { supabase } = await import('./supabase');
       if (supabase && targetId) {
-        if (idLower.startsWith('pape')) {
-          await supabase.from('papeleria').update(cleanConsumible).eq('id', targetId);
-        } else if (idLower.startsWith('rob')) {
-          await supabase.from('consumibles').update(cleanConsumible).eq('id', targetId);
+        if (idLower.startsWith('rob')) {
+          await supabaseWriteSafe(supabase, 'consumibles', 'update', cleanConsumible, (q) => q.eq('id', targetId));
         } else {
-          await supabase.from('equipos').update(patch).eq('id', targetId);
-          await supabase.from('activos').update(patch).eq('id', targetId);
+          await supabaseWriteSafe(supabase, 'equipos', 'update', patch, (q) => q.eq('id', targetId));
+          await supabaseWriteSafe(supabase, 'activos', 'update', patch, (q) => q.eq('id', targetId));
         }
       }
     } catch (sbE) {

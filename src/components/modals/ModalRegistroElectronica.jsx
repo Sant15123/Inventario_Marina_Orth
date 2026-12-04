@@ -115,7 +115,7 @@ export default function ModalRegistroElectronica({
         valor_estimado: equipoAEditar.valor_estimado !== undefined && equipoAEditar.valor_estimado !== null
           ? String(equipoAEditar.valor_estimado)
           : '',
-        observaciones: equipoAEditar.observaciones || equipoAEditar.notas || '',
+        observaciones: equipoAEditar.observaciones || equipoAEditar.descripcion || equipoAEditar.notas || '',
       });
       return;
     }
@@ -254,7 +254,8 @@ export default function ModalRegistroElectronica({
         responsable: formData.responsable,
         fecha_adquisicion: formData.fecha_adquisicion,
         valor_estimado: formData.valor_estimado === '' ? 0 : Number(formData.valor_estimado),
-        observaciones: formData.observaciones,
+        observaciones: formData.observaciones?.trim() || '',
+        descripcion: formData.observaciones?.trim() || '',
       }, !isEditing);
 
       if (isEditing) {

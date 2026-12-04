@@ -39,7 +39,7 @@ import ModalBajaConsumible from '../components/modals/ModalBajaConsumible';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { available, SEDES, EMPLOYEES, PROYECTOS, today } from '../services/mockData';
-import inventoryApi, { API_BASE_URL, pickConsumiblePayload } from '../services/inventoryApi';
+import inventoryApi, { API_BASE_URL, pickConsumiblePayload, pickPapeleriaPayload } from '../services/inventoryApi';
 import {
   registrarAuditoria,
   buildChangeSummary,
@@ -1932,7 +1932,14 @@ export default function InventarioView({
         estado_operativo: estadoReal,
         fecha_vencimiento_garantia: itemCombinado.fecha_vencimiento_garantia ? itemCombinado.fecha_vencimiento_garantia.split('T')[0] : (itemCombinado.garantia ? itemCombinado.garantia.split('T')[0] : ''),
         claves_otros: itemCombinado.claves_otros || '',
-        observaciones: itemCombinado.observaciones || itemCombinado.notas || itemCombinado.notes || '',
+        observaciones:
+          itemCombinado.observaciones ||
+          (itemCombinado.descripcion && itemCombinado.descripcion !== 'Sin descripción general registrada.'
+            ? itemCombinado.descripcion
+            : '') ||
+          itemCombinado.notas ||
+          itemCombinado.notes ||
+          '',
       });
 
       setEquipoParaEditar(itemCombinado);
@@ -1984,7 +1991,14 @@ export default function InventarioView({
         estado_operativo: estadoReal,
         fecha_vencimiento_garantia: equipo.fecha_vencimiento_garantia || '',
         claves_otros: equipo.claves_otros || '',
-        observaciones: equipo.observaciones || '',
+        observaciones:
+          equipo.observaciones ||
+          (equipo.descripcion && equipo.descripcion !== 'Sin descripción general registrada.'
+            ? equipo.descripcion
+            : '') ||
+          equipo.notas ||
+          equipo.notes ||
+          '',
       });
       setEquipoParaEditar(equipo);
       setModalEditarEquipoOpen(true);
@@ -2026,6 +2040,7 @@ export default function InventarioView({
     try {
       setEditEquipoSubmitting(true);
 
+      const obsTexto = formDataEditarEquipo.observaciones?.trim() || '';
       const payload = {
         nombre,
         equipo: nombre,
@@ -2040,7 +2055,7 @@ export default function InventarioView({
         ubicacion_estante: formDataEditarEquipo.ubicacion_estante?.trim() || '',
         sede: (formDataEditarEquipo.sede || formDataEditarEquipo.ubicacion || 'Medellín').trim(),
         cantidad: 1,
-        descripcion: formDataEditarEquipo.descripcion?.trim() || '',
+        descripcion: obsTexto,
         caracteristica_1: formDataEditarEquipo.caracteristica_1?.trim() || '',
         caracteristica_2: formDataEditarEquipo.caracteristica_2?.trim() || '',
         caracteristica_3: formDataEditarEquipo.caracteristica_3?.trim() || '',
@@ -2053,79 +2068,18 @@ export default function InventarioView({
         fecha_compra: formDataEditarEquipo.fecha_compra || null,
         fecha_vencimiento_garantia: formDataEditarEquipo.fecha_vencimiento_garantia || null,
         claves_otros: formDataEditarEquipo.claves_otros?.trim() || '',
-        observaciones: formDataEditarEquipo.observaciones?.trim() || '',
+        observaciones: obsTexto,
         en_contabilidad: Boolean(formDataEditarEquipo.en_contabilidad),
       };
 
-      // 1. UPDATE en Supabase (Guardar solo el registro editado filtrando exclusivamente por id o placa única)
-      if (supabase) {
-        const payloadSupabase = {
-          nombre,
-          marca: payload.marca,
-          modelo: payload.modelo,
-          serial: payload.serial,
-          categoria: payload.categoria,
-          condicion: payload.condicion,
-          area_asignada: areaAsignada,
-          area: areaAsignada,
-          ubicacion: payload.ubicacion,
-          ubicacion_estante: payload.ubicacion_estante,
-          sede: payload.sede,
-          responsable: payload.responsable,
-          custodio: payload.custodio,
-          estado: payload.estado,
-          descripcion: payload.descripcion,
-          observaciones: payload.observaciones,
-        };
+      const targetDbId = equipoParaEditar.dbId || (equipoParaEditar.id && !String(equipoParaEditar.id).startsWith('eq-') ? equipoParaEditar.id : null);
+      const targetPlaca = (placaIdentificador || placaNueva).trim();
 
-        const targetDbId = equipoParaEditar.dbId || (equipoParaEditar.id && !String(equipoParaEditar.id).startsWith('eq-') ? equipoParaEditar.id : null);
-        const targetPlaca = (placaIdentificador || placaNueva).trim();
-
-        // ⚠️ NUNCA filtrar por nombre ni omitir .eq('id', ...) o .eq('placa', ...)
-        try {
-          if (targetDbId) {
-            await supabase.from('equipos').update(payloadSupabase).eq('id', targetDbId);
-          } else if (targetPlaca) {
-            await supabase.from('equipos').update(payloadSupabase).eq('placa', targetPlaca);
-          }
-        } catch (sbE) {
-          console.warn('Aviso Supabase update equipos:', sbE?.message);
-        }
-
-        try {
-          if (targetDbId) {
-            await supabase.from('activos').update(payloadSupabase).eq('id', targetDbId);
-          } else if (targetPlaca) {
-            await supabase.from('activos').update(payloadSupabase).eq('placa', targetPlaca);
-          }
-        } catch (sbE2) {
-          console.warn('Aviso Supabase update activos:', sbE2?.message);
-        }
-      }
-
-      // Intentar actualizar vía PUT /api/activos/:placa o /api/equipos/:id
-      const res = await fetch(`${API_BASE_URL}/api/activos/${encodeURIComponent(placaIdentificador || placaNueva)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      const rawActualizado = await inventoryApi.updateActivo(targetPlaca, {
+        ...payload,
+        ...(targetDbId ? { id: targetDbId } : {}),
       });
-
-      const data = await res.json().catch(() => null);
-
-      if (!res.ok) {
-        // Fallback a /api/equipos/:id si la API usa equipos
-        const fallbackRes = await fetch(`${API_BASE_URL}/api/equipos/${encodeURIComponent(equipoParaEditar.id || placaIdentificador)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        }).catch(() => null);
-
-        if (!fallbackRes || !fallbackRes.ok) {
-          throw new Error(data?.message || data?.error || `Error ${res.status} al actualizar equipo`);
-        }
-      }
       // Sync selected item state after successful update con formato unificado
-      const rawActualizado = data?.data || data;
       const equipoActualizado = rawActualizado ? mapEquipoItem(rawActualizado) : null;
       if (equipoActualizado) {
         setItemSeleccionado(equipoActualizado);
@@ -2506,31 +2460,25 @@ export default function InventarioView({
         );
       });
 
-      // 4. UPDATE en Supabase para consumibles / papelería filtrando estrictamente por id único
-      if (supabase && idOriginal) {
-        try {
-          if (esPapeleria) {
-            await supabase.from('papeleria').update(payloadConsumibleDb).eq('id', idOriginal);
-          } else {
-            await supabase.from('consumibles').update(payloadConsumibleDb).eq('id', idOriginal);
-          }
-        } catch (sbE) {
-          console.warn('Aviso Supabase update consumible:', sbE?.message);
-        }
-      }
-
-      // 5. UPDATE al backend vía inventoryApi con token de autorización (solo columnas reales)
-      try {
+      // 4. UPDATE persistente en backend y Supabase (Papelería vs Consumibles)
+      if (esPapeleria) {
+        const payloadPapeleriaDb = pickPapeleriaPayload({
+          ...payloadConsumibleDb,
+          sede: payloadConsumibleDb.ubicacion,
+          area_asignada: areaAsignada,
+        }, false);
+        await inventoryApi.updatePapeleria(idOriginal, payloadPapeleriaDb);
+        await cargarPapeleria();
+      } else {
         await inventoryApi.update(idOriginal, payloadConsumibleDb);
-      } catch (apiErr) {
-        console.warn('Aviso API update consumible:', apiErr?.message);
       }
 
-      // 6. Notificar al gestor superior onEditItem si está disponible
+      // 5. Notificar al gestor superior onEditItem para refrescar catálogo maestro
       if (onEditItem) {
         try {
           await onEditItem({
             ...itemParaEditar,
+            ...payload,
             id: finalId,
             name: payload.material,
             material: payload.material,
@@ -2545,6 +2493,7 @@ export default function InventarioView({
             minStock: payload.minimo,
             minimo: payload.minimo,
             itemType: esPapeleria ? 'papeleria' : 'consumible',
+            alreadyPersisted: true,
           });
         } catch (_) {}
       }
@@ -2665,6 +2614,8 @@ export default function InventarioView({
         proveedor: raw.proveedor_origen || '',
         area_asignada: 'Administrativo',
         descripcion:
+          raw.descripcion ||
+          raw.observaciones ||
           [
             raw.material ? `Material: ${raw.material}` : '',
             raw.color ? `Color: ${raw.color}` : '',
@@ -2672,7 +2623,6 @@ export default function InventarioView({
           ]
             .filter(Boolean)
             .join(' · ') ||
-          raw.observaciones ||
           '',
         observaciones: raw.observaciones || '',
         en_contabilidad: Boolean(raw.en_contabilidad),
@@ -2896,40 +2846,57 @@ export default function InventarioView({
         });
       }
 
-      // 1. Enviar directamente a la API de consumibles con columnas reales de Supabase
-      const payloadConsumibleDb = pickConsumiblePayload({
-        id,
-        material,
-        categoria,
-        disponible,
-        minimo,
-        ubicacion,
-        ubicacion_estante,
-        descripcion,
-        caracteristicas,
-        estado,
-        condicion,
-        valor_compra,
-        fecha_compra,
-        fecha_vencimiento_garantia: garantia,
-        observaciones,
-        area: categoria === 'Papelería' ? 'Administrativo' : 'Robótica',
-        tipo_inventario: categoria === 'Papelería' ? 'papeleria' : 'consumible',
-      });
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/consumibles`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payloadConsumibleDb),
+      // 1. Persistir en la tabla real correspondiente (Papelería o Consumibles)
+      if (esPapeleria) {
+        const payloadPapeleriaDb = pickPapeleriaPayload({
+          id,
+          material,
+          categoria,
+          disponible,
+          minimo,
+          sede: ubicacion,
+          ubicacion,
+          ubicacion_estante,
+          descripcion,
+          caracteristicas,
+          estado,
+          condicion,
+          valor_compra,
+          fecha_compra,
+          fecha_vencimiento_garantia: garantia,
+          observaciones,
+          area: formDataNuevo.area_asignada || formDataNuevo.area || 'TeachLabs',
+          area_asignada: formDataNuevo.area_asignada || formDataNuevo.area || 'TeachLabs',
+          subtipo: 'papeleria',
+          tipo_inventario: 'papeleria',
+        }, true);
+        await inventoryApi.createPapeleria(payloadPapeleriaDb);
+        await cargarPapeleria();
+      } else {
+        const payloadConsumibleDb = pickConsumiblePayload({
+          id,
+          material,
+          categoria,
+          disponible,
+          minimo,
+          ubicacion,
+          ubicacion_estante,
+          descripcion,
+          caracteristicas,
+          estado,
+          condicion,
+          valor_compra,
+          fecha_compra,
+          fecha_vencimiento_garantia: garantia,
+          observaciones,
+          area: formDataNuevo.area_asignada || formDataNuevo.area || 'Robótica',
+          tipo_inventario: 'consumible',
         });
-        if (response.ok) {
-          await cargarConsumibles();
-        }
-      } catch (_) {
-        // En caso de que el backend no tenga tabla o falle la red, ya se encuentra persistido en localPapeleria
+        await inventoryApi.createConsumible(payloadConsumibleDb);
+        await cargarConsumibles();
       }
 
-      // 2. Notificar al handler padre si existe
+      // 2. Notificar al handler padre si existe (sin duplicar petición)
       if (onAddItem) {
         await onAddItem({
           name: material,
@@ -2941,6 +2908,7 @@ export default function InventarioView({
           itemType: 'consumible',
           quantity: disponible,
           ...payload,
+          alreadyPersisted: true,
         });
       }
 
@@ -4855,6 +4823,21 @@ export default function InventarioView({
                             >
                               {matName}
                             </strong>
+                            {it.descripcion && (
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  color: 'var(--text-dim)',
+                                  maxWidth: '100%',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                                title={it.descripcion}
+                              >
+                                {it.descripcion}
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -5782,9 +5765,9 @@ export default function InventarioView({
                           <strong style={{ fontSize: '13px', color: 'var(--text-h)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                             {nombre}
                           </strong>
-                          {m.descripcion && (
+                          {(m.descripcion || m.observaciones) && (
                             <span style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                              {m.descripcion}
+                              {m.descripcion || m.observaciones}
                             </span>
                           )}
                         </td>
@@ -7319,11 +7302,11 @@ export default function InventarioView({
                         Detalle Técnico / Observaciones
                       </label>
                       <textarea
-                        name="descripcion_tecnica"
+                        name="observaciones"
                         rows={2}
                         maxLength={300}
-                        value={formDataEditar.descripcion_tecnica || ''}
-                        onChange={(e) => setFormDataEditar({ ...formDataEditar, descripcion_tecnica: e.target.value })}
+                        value={formDataEditar.observaciones || ''}
+                        onChange={(e) => setFormDataEditar({ ...formDataEditar, observaciones: e.target.value })}
                         placeholder="Descripción técnica del componente o material..."
                         className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors resize-none"
                         style={{
@@ -8247,11 +8230,11 @@ export default function InventarioView({
                         Detalle Técnico / Observaciones
                       </label>
                       <textarea
-                        name="descripcion_tecnica"
+                        name="observaciones"
                         rows={2}
                         maxLength={300}
-                        value={formDataNuevo.descripcion_tecnica || ''}
-                        onChange={(e) => setFormDataNuevo({ ...formDataNuevo, descripcion_tecnica: e.target.value })}
+                        value={formDataNuevo.observaciones || ''}
+                        onChange={(e) => setFormDataNuevo({ ...formDataNuevo, observaciones: e.target.value })}
                         placeholder="Descripción técnica del componente o material..."
                         className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors resize-none"
                         style={{
@@ -8538,9 +8521,12 @@ export default function InventarioView({
                 location: nuevoEquipo.ubicacion,
                 sede: nuevoEquipo.sede,
                 notes: nuevoEquipo.observaciones,
+                descripcion: nuevoEquipo.descripcion,
+                observaciones: nuevoEquipo.observaciones,
                 minStock: 1,
                 itemType: 'equipo',
                 quantity: 0,
+                alreadyPersisted: Boolean(nuevoEquipo.alreadyPersisted),
                 unidades: [
                   {
                     code: nuevoEquipo.placa,
@@ -8550,6 +8536,8 @@ export default function InventarioView({
                     sede: nuevoEquipo.sede,
                     status: 'disponible',
                     responsable: nuevoEquipo.responsable,
+                    descripcion: nuevoEquipo.descripcion,
+                    observaciones: nuevoEquipo.observaciones,
                   }
                 ],
                 unitsText: nuevoEquipo.placa + ', ' + (nuevoEquipo.modelo || 'Estándar') + ', ' + nuevoEquipo.serial,

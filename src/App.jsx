@@ -408,6 +408,17 @@ function App() {
             ubicacion: c.ubicacion || 'Oficina FMO',
             location: c.ubicacion || 'Oficina FMO',
             ubicacion_estante: c.ubicacion_estante || '',
+            descripcion: c.descripcion || c.description || '',
+            description: c.descripcion || c.description || '',
+            caracteristicas: c.caracteristicas || '',
+            estado: c.estado || 'Bueno',
+            condicion: c.condicion || 'Nuevo',
+            observaciones: c.observaciones || c.notas || '',
+            notas: c.observaciones || c.notas || '',
+            valor_compra: c.valor_compra ?? null,
+            fecha_compra: c.fecha_compra || null,
+            fecha_vencimiento_garantia: c.fecha_vencimiento_garantia || null,
+            tipo_inventario: c.tipo_inventario || (isPape ? 'papeleria' : 'consumible'),
             itemType: 'consumible',
             dateAdded: c.created_at ? c.created_at.split('T')[0] : today(),
           });
@@ -426,11 +437,22 @@ function App() {
             model: a.modelo || a.marca || 'Estándar',
             serial: a.serial || '—',
             sede: a.sede || 'Medellín',
+            ubicacion: a.ubicacion || a.sede || 'Medellín',
             ubicacion_estante: a.ubicacion_estante || '',
             status: a.estado === 'En campo' ? 'prestado' : (a.estado || 'disponible').toLowerCase(),
-            responsable: a.custodio || (a.estado === 'En campo' ? 'Custodio Temporal' : 'Bodega Central'),
+            estado: a.estado || 'Disponible',
+            condicion: a.condicion || 'Bueno',
+            categoria: a.categoria || a.marca || 'Portátiles',
+            responsable: a.custodio || a.responsable || (a.estado === 'En campo' ? 'Custodio Temporal' : 'Bodega Central'),
             area: itemArea,
             area_asignada: itemArea,
+            descripcion: a.descripcion || '',
+            observaciones: a.observaciones || '',
+            proveedor: a.proveedor || '',
+            valor_compra: a.valor_compra ?? null,
+            fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
+            fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
+            en_contabilidad: Boolean(a.en_contabilidad),
           };
 
           const existingEq = newItems.find(
@@ -444,13 +466,23 @@ function App() {
               id: `eq-${a.id || a.placa}`,
               dbId: a.id,
               name: a.nombre,
-              category: a.marca || 'Equipos de Cómputo',
+              category: a.categoria || a.marca || 'Equipos de Cómputo',
+              categoria: a.categoria || a.marca || 'Portátiles',
               itemType: 'equipo',
               location: a.sede ? `Sede ${a.sede}` : 'Bodega Medellín',
               sede: a.sede || 'Medellín',
+              ubicacion: a.ubicacion || a.sede || 'Medellín',
               ubicacion_estante: a.ubicacion_estante || '',
               area: itemArea,
               area_asignada: itemArea,
+              descripcion: a.descripcion || '',
+              observaciones: a.observaciones || '',
+              condicion: a.condicion || 'Bueno',
+              proveedor: a.proveedor || '',
+              valor_compra: a.valor_compra ?? null,
+              fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
+              fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
+              en_contabilidad: Boolean(a.en_contabilidad),
               minStock: 1,
               units: [unitObj],
               quantity: 0,
@@ -1022,22 +1054,26 @@ function App() {
       newItem.quantity = 0;
       setItems((prev) => [newItem, ...prev]);
 
-      // Enviar activos a la API de PostgreSQL en segundo plano
-      parsedUnits.forEach(async (u) => {
-        try {
-          await inventoryApi.createActivo({
-            placa: u.code,
-            nombre: data.name,
-            marca: data.category || 'Tecnología',
-            modelo: u.model || '',
-            serial: u.serial || null,
-            sede: data.sede || 'Medellín',
-            estado: 'Disponible',
-          });
-        } catch (e) {
-          console.warn('No se pudo guardar activo en la DB:', e.message);
-        }
-      });
+      // Enviar activos a la API de PostgreSQL en segundo plano (solo si no fueron persistidos por el modal)
+      if (!data.alreadyPersisted) {
+        parsedUnits.forEach(async (u) => {
+          try {
+            await inventoryApi.createActivo({
+              placa: u.code,
+              nombre: data.name,
+              marca: data.category || 'Tecnología',
+              modelo: u.model || '',
+              serial: u.serial || null,
+              sede: data.sede || 'Medellín',
+              estado: 'Disponible',
+              descripcion: data.descripcion ?? data.notes ?? '',
+              observaciones: data.observaciones ?? data.notes ?? '',
+            });
+          } catch (e) {
+            console.warn('No se pudo guardar activo en la DB:', e.message);
+          }
+        });
+      }
 
       if (parsedUnits.length > 0) {
         setMovements((prev) => [
@@ -1078,6 +1114,9 @@ function App() {
 
   const handleEditItem = async (edited) => {
     try {
+      if (edited?.alreadyPersisted) {
+        return;
+      }
       // Si es un equipo tecnológico, actualizar en PostgreSQL via updateActivo
       if (edited.itemType === 'equipo') {
         const placaToUpdate = edited.placa || (edited.units && edited.units[0]?.placa) || (edited.units && edited.units[0]?.code);
@@ -1088,10 +1127,12 @@ function App() {
             sede: edited.sede,
             modelo: edited.modelo || undefined,
             serial: edited.serial || undefined,
+            ...(edited.descripcion !== undefined ? { descripcion: edited.descripcion } : {}),
+            ...(edited.observaciones !== undefined ? { observaciones: edited.observaciones } : {}),
           });
         }
       } else {
-        // Consumible
+        // Consumible o Papelería
         const areaToSave = edited.area_asignada || edited.area;
         if (typeof window !== 'undefined' && areaToSave) {
           try {
@@ -1100,15 +1141,30 @@ function App() {
             localStorage.setItem('siga_custom_areas', JSON.stringify(customAreas));
           } catch (_) {}
         }
-        await inventoryApi.update(edited.id, {
-          material: edited.name,
-          categoria: edited.category,
-          ubicacion: edited.location,
-          disponible: edited.quantity,
-          minimo: edited.minStock,
+        const updatePayload = {
+          material: edited.material || edited.name,
+          categoria: edited.categoria || edited.category,
+          ubicacion: edited.ubicacion || edited.location,
+          disponible: edited.disponible ?? edited.quantity,
+          minimo: edited.minimo ?? edited.minStock,
           area: areaToSave,
           area_asignada: areaToSave,
-        });
+          ...(edited.ubicacion_estante !== undefined ? { ubicacion_estante: edited.ubicacion_estante } : {}),
+          ...(edited.descripcion !== undefined ? { descripcion: edited.descripcion } : {}),
+          ...(edited.caracteristicas !== undefined ? { caracteristicas: edited.caracteristicas } : {}),
+          ...(edited.estado !== undefined ? { estado: edited.estado } : {}),
+          ...(edited.condicion !== undefined ? { condicion: edited.condicion } : {}),
+          ...(edited.observaciones !== undefined ? { observaciones: edited.observaciones } : {}),
+          ...(edited.valor_compra !== undefined ? { valor_compra: edited.valor_compra } : {}),
+          ...(edited.fecha_compra !== undefined ? { fecha_compra: edited.fecha_compra } : {}),
+          ...(edited.fecha_vencimiento_garantia !== undefined ? { fecha_vencimiento_garantia: edited.fecha_vencimiento_garantia } : {}),
+          ...(edited.itemType ? { itemType: edited.itemType } : {}),
+        };
+        if (edited.itemType === 'papeleria' || String(edited.id || '').toLowerCase().startsWith('pape')) {
+          await inventoryApi.updatePapeleria(edited.id, updatePayload);
+        } else {
+          await inventoryApi.update(edited.id, updatePayload);
+        }
       }
     } catch (err) {
       console.warn('Error al actualizar en base de datos:', err.message);

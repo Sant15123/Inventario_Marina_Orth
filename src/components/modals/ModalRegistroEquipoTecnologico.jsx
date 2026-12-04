@@ -319,24 +319,15 @@ export default function ModalRegistroEquipoTecnologico({
         descripcion: formData.observaciones?.trim() || '',
       };
 
-      // 1. Guardar en Supabase directamente si está conectado
-      if (supabase) {
-        try {
-          if (isEditing) {
-            const targetId = equipoAEditar.id || equipoAEditar.dbId;
-            let query = supabase.from('activos').update(payload);
-            if (targetId && !String(targetId).startsWith('eq-')) {
-              query = query.eq('id', targetId);
-            } else {
-              query = query.eq('placa', placaLimpia);
-            }
-            await query;
-          } else {
-            await supabase.from('activos').insert([payload]);
-          }
-        } catch (sbErr) {
-          console.warn('Nota Supabase activos:', sbErr?.message);
-        }
+      // 1. Guardar usando servicio resiliente (Express + Supabase sin errores PGRST204)
+      if (isEditing) {
+        const targetId = equipoAEditar.id || equipoAEditar.dbId;
+        await inventoryApi.updateActivo(placaLimpia, {
+          ...payload,
+          ...(targetId && !String(targetId).startsWith('eq-') ? { id: targetId } : {}),
+        });
+      } else {
+        await inventoryApi.createActivo(payload);
       }
 
       // 2. Registrar auditoría una sola vez e invocar callbacks según el modo
@@ -368,7 +359,7 @@ export default function ModalRegistroEquipoTecnologico({
           });
         } catch (_) { }
         if (typeof onEquipoCreated === 'function') {
-          await onEquipoCreated(payload);
+          await onEquipoCreated({ ...payload, alreadyPersisted: true });
         }
         showNewItemSuccess({
           nombre: nombreLimpio,

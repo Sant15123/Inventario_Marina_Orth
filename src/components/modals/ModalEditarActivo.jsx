@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Laptop, Loader2, CheckCircle } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { supabase } from '../../services/supabase';
+import { inventoryApi } from '../../services/inventoryApi';
 import {
   registrarAuditoria,
   buildChangeSummary,
@@ -249,20 +250,8 @@ export default function ModalEditarActivo({
         descripcion: formData.observaciones?.trim() || '',
       };
 
-      if (supabase) {
-        try {
-          const targetId = itemActivo.dbId || (itemActivo.id && !String(itemActivo.id).startsWith('eq-') ? itemActivo.id : null);
-          let query = supabase.from('activos').update(payload);
-          if (targetId) {
-            query = query.eq('id', targetId);
-          } else {
-            query = query.eq('placa', placaLimpia);
-          }
-          await query;
-        } catch (sbE) {
-          console.warn('Aviso Supabase update activos:', sbE?.message);
-        }
-      }
+      const targetId = itemActivo.dbId || (itemActivo.id && !String(itemActivo.id).startsWith('eq-') ? itemActivo.id : null);
+      await inventoryApi.updateActivo(placaLimpia, { ...payload, ...(targetId ? { id: targetId } : {}) });
 
       try {
         const resumen = buildChangeSummary(itemActivo, payload, CAMPOS_CONFIG_ACTIVOS);

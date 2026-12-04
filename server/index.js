@@ -151,45 +151,31 @@ app.get('/api/activos/:placa', async (req, res) => {
 // 3. POST /api/activos - Registra un nuevo activo tecnológico
 app.post('/api/activos', async (req, res) => {
   try {
-    const {
-      placa,
-      nombre,
-      marca,
-      modelo,
-      serial,
-      sede = 'Medellín',
-      ubicacion,
-      ubicacion_estante = null,
-      estado = 'Disponible',
-      custodio = null,
-      fecha_devolucion = null,
-      en_contabilidad = false,
-    } = req.body;
+    const cleanBody = pickWhitelistedFields(req.body, ACTIVOS_COLUMNS);
+    const placa = String(cleanBody.placa || '').trim();
+    const nombre = String(cleanBody.nombre || '').trim();
 
     if (!placa || !nombre) {
       return res.status(400).json({ success: false, message: 'La placa y el nombre son obligatorios.' });
     }
 
-    const result = await pool.query(
-      `INSERT INTO activos (placa, nombre, marca, modelo, serial, sede, estado, custodio, fecha_devolucion, ubicacion_estante, en_contabilidad)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-       RETURNING *`,
-      [
-        placa.trim(),
-        nombre.trim(),
-        marca || null,
-        modelo || null,
-        serial ? serial.trim() : null,
-        sede,
-        estado,
-        custodio,
-        fecha_devolucion,
-        ubicacion_estante ? ubicacion_estante.trim() : null,
-        Boolean(en_contabilidad),
-      ]
-    );
+    const fieldMap = {
+      ...cleanBody,
+      placa,
+      nombre,
+      sede: cleanBody.sede || 'Medellín',
+      estado: cleanBody.estado || 'Disponible',
+      ubicacion_estante: cleanBody.ubicacion_estante ? String(cleanBody.ubicacion_estante).trim() : null,
+      serial: cleanBody.serial ? String(cleanBody.serial).trim() : null,
+      fecha_compra: cleanBody.fecha_compra === '' ? null : cleanBody.fecha_compra,
+      fecha_adquisicion: cleanBody.fecha_adquisicion === '' ? null : cleanBody.fecha_adquisicion,
+      fecha_vencimiento_garantia: cleanBody.fecha_vencimiento_garantia === '' ? null : cleanBody.fecha_vencimiento_garantia,
+      fecha_devolucion: cleanBody.fecha_devolucion === '' ? null : cleanBody.fecha_devolucion,
+      en_contabilidad: cleanBody.en_contabilidad !== undefined ? Boolean(cleanBody.en_contabilidad) : false,
+    };
 
-    res.status(201).json({ success: true, message: 'Activo registrado exitosamente', data: result.rows[0] });
+    const inserted = await insertDynamicRow(pool, 'activos', fieldMap);
+    res.status(201).json({ success: true, message: 'Activo registrado exitosamente', data: inserted });
   } catch (err) {
     console.error('Error al registrar activo:', err);
     if (err.code === '23505') {
@@ -203,53 +189,33 @@ app.post('/api/activos', async (req, res) => {
 app.put('/api/activos/:placa', async (req, res) => {
   try {
     const { placa } = req.params;
-    const {
-      nombre,
-      marca,
-      modelo,
-      serial,
-      sede,
-      ubicacion_estante,
-      estado,
-      custodio,
-      fecha_devolucion,
-      en_contabilidad,
-    } = req.body;
+    const cleanBody = pickWhitelistedFields(req.body, ACTIVOS_COLUMNS);
+    delete cleanBody.placa;
 
-    const result = await pool.query(
-      `UPDATE activos
-       SET nombre = COALESCE($1, nombre),
-           marca = COALESCE($2, marca),
-           modelo = COALESCE($3, modelo),
-           serial = COALESCE($4, serial),
-           sede = COALESCE($5, sede),
-           ubicacion_estante = COALESCE($6, ubicacion_estante),
-           estado = COALESCE($7, estado),
-           custodio = COALESCE($8, custodio),
-           fecha_devolucion = COALESCE($9, fecha_devolucion),
-           en_contabilidad = CASE WHEN $10 IS NOT NULL THEN $10::boolean ELSE en_contabilidad END
-       WHERE LOWER(placa) = LOWER($11)
-       RETURNING *`,
-      [
-        nombre,
-        marca,
-        modelo,
-        serial,
-        sede,
-        ubicacion_estante !== undefined ? ubicacion_estante : null,
-        estado,
-        custodio,
-        fecha_devolucion,
-        en_contabilidad !== undefined ? Boolean(en_contabilidad) : null,
-        placa.trim()
-      ]
+    if (cleanBody.ubicacion_estante !== undefined && cleanBody.ubicacion_estante !== null) {
+      cleanBody.ubicacion_estante = String(cleanBody.ubicacion_estante).trim();
+    }
+    if (cleanBody.en_contabilidad !== undefined) {
+      cleanBody.en_contabilidad = Boolean(cleanBody.en_contabilidad);
+    }
+    if (cleanBody.fecha_compra === '') cleanBody.fecha_compra = null;
+    if (cleanBody.fecha_adquisicion === '') cleanBody.fecha_adquisicion = null;
+    if (cleanBody.fecha_vencimiento_garantia === '') cleanBody.fecha_vencimiento_garantia = null;
+    if (cleanBody.fecha_devolucion === '') cleanBody.fecha_devolucion = null;
+
+    const updated = await updateDynamicRow(
+      pool,
+      'activos',
+      cleanBody,
+      'LOWER(placa) = LOWER($?)',
+      [String(placa || '').trim()]
     );
 
-    if (result.rows.length === 0) {
+    if (!updated) {
       return res.status(404).json({ success: false, message: 'Activo no encontrado' });
     }
 
-    res.json({ success: true, data: result.rows[0] });
+    res.json({ success: true, data: updated });
   } catch (err) {
     console.error('Error al actualizar activo:', err);
     res.status(500).json({ success: false, error: 'Error al actualizar activo' });
@@ -286,6 +252,35 @@ app.get('/api/consumibles/:id', async (req, res) => {
 });
 
 // Whitelists estrictas alineadas con el esquema real en Supabase / PostgreSQL
+const ACTIVOS_COLUMNS = [
+  'placa',
+  'nombre',
+  'marca',
+  'modelo',
+  'serial',
+  'categoria',
+  'condicion',
+  'estado',
+  'area',
+  'area_asignada',
+  'sede',
+  'ubicacion',
+  'ubicacion_estante',
+  'responsable',
+  'custodio',
+  'fecha_devolucion',
+  'proveedor',
+  'valor_compra',
+  'valor_total',
+  'fecha_compra',
+  'fecha_adquisicion',
+  'fecha_vencimiento_garantia',
+  'descripcion',
+  'observaciones',
+  'claves_otros',
+  'en_contabilidad',
+];
+
 const MOBILIARIO_COLUMNS = [
   'placa',
   'nombre',
@@ -299,6 +294,7 @@ const MOBILIARIO_COLUMNS = [
   'cantidad',
   'fecha_adquisicion',
   'proveedor_origen',
+  'descripcion',
   'observaciones',
   'en_contabilidad',
 ];
@@ -319,6 +315,7 @@ const ELECTRONICA_COLUMNS = [
   'responsable',
   'fecha_adquisicion',
   'valor_estimado',
+  'descripcion',
   'observaciones',
 ];
 
@@ -339,6 +336,30 @@ const CONSUMIBLES_COLUMNS = [
   'fecha_vencimiento_garantia',
   'area',
   'ubicacion_estante',
+  'tipo_inventario',
+];
+
+const PAPELERIA_COLUMNS = [
+  'id',
+  'material',
+  'categoria',
+  'descripcion',
+  'caracteristicas',
+  'disponible',
+  'minimo',
+  'sede',
+  'ubicacion',
+  'ubicacion_estante',
+  'estado',
+  'condicion',
+  'observaciones',
+  'valor_compra',
+  'fecha_compra',
+  'fecha_vencimiento_garantia',
+  'area',
+  'area_asignada',
+  'responsable',
+  'subtipo',
   'tipo_inventario',
 ];
 
@@ -612,6 +633,78 @@ app.get('/api/papeleria', async (req, res) => {
   } catch (err) {
     console.error('Error al listar papeleria:', err);
     res.status(500).json({ success: false, error: err.message || 'Error al obtener papelería' });
+  }
+});
+
+app.post('/api/papeleria', async (req, res) => {
+  try {
+    const cleanBody = pickWhitelistedFields(req.body, PAPELERIA_COLUMNS);
+    const id = String(cleanBody.id || '').trim();
+    const material = String(cleanBody.material || '').trim();
+
+    if (!id || !material) {
+      return res.status(400).json({ success: false, message: 'El código (id) y el nombre del material son obligatorios.' });
+    }
+
+    const sedeVal = cleanBody.sede || cleanBody.ubicacion || 'Oficina FMO';
+    const fieldMap = {
+      ...cleanBody,
+      id,
+      material,
+      categoria: cleanBody.categoria || 'Papelería',
+      sede: sedeVal,
+      ubicacion: cleanBody.ubicacion || sedeVal,
+      disponible: cleanBody.disponible !== undefined ? (parseInt(cleanBody.disponible, 10) || 0) : 0,
+      minimo: cleanBody.minimo !== undefined ? (parseInt(cleanBody.minimo, 10) || 3) : 3,
+      descripcion: cleanBody.descripcion ?? null,
+      valor_compra: cleanBody.valor_compra === '' ? null : cleanBody.valor_compra,
+      fecha_compra: cleanBody.fecha_compra === '' ? null : cleanBody.fecha_compra,
+      fecha_vencimiento_garantia: cleanBody.fecha_vencimiento_garantia === '' ? null : cleanBody.fecha_vencimiento_garantia,
+    };
+
+    const inserted = await insertDynamicRow(pool, 'papeleria', fieldMap);
+    res.status(201).json({ success: true, message: 'Insumo de papelería registrado exitosamente', data: inserted });
+  } catch (err) {
+    console.error('Error al registrar papeleria:', err);
+    if (err.code === '23505') {
+      return res.status(400).json({ success: false, message: 'Ya existe un insumo de papelería con ese código.' });
+    }
+    res.status(500).json({ success: false, error: err.message || 'Error al guardar el insumo de papelería' });
+  }
+});
+
+app.put('/api/papeleria/:id', async (req, res) => {
+  try {
+    const targetId = String(req.params.id || '').trim();
+    const cleanBody = pickWhitelistedFields(req.body, PAPELERIA_COLUMNS);
+    delete cleanBody.id;
+
+    if (cleanBody.disponible !== undefined && cleanBody.disponible !== null && cleanBody.disponible !== '') {
+      cleanBody.disponible = parseInt(cleanBody.disponible, 10);
+      if (Number.isNaN(cleanBody.disponible)) delete cleanBody.disponible;
+    }
+    if (cleanBody.minimo !== undefined && cleanBody.minimo !== null && cleanBody.minimo !== '') {
+      cleanBody.minimo = parseInt(cleanBody.minimo, 10);
+      if (Number.isNaN(cleanBody.minimo)) delete cleanBody.minimo;
+    }
+    if (cleanBody.ubicacion && !cleanBody.sede) {
+      cleanBody.sede = cleanBody.ubicacion;
+    } else if (cleanBody.sede && !cleanBody.ubicacion) {
+      cleanBody.ubicacion = cleanBody.sede;
+    }
+    if (cleanBody.valor_compra === '') cleanBody.valor_compra = null;
+    if (cleanBody.fecha_compra === '') cleanBody.fecha_compra = null;
+    if (cleanBody.fecha_vencimiento_garantia === '') cleanBody.fecha_vencimiento_garantia = null;
+
+    const updated = await updateDynamicRow(pool, 'papeleria', cleanBody, 'LOWER(id) = LOWER($?)', [targetId]);
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Insumo de papelería no encontrado' });
+    }
+
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    console.error('Error al actualizar papeleria:', err);
+    res.status(500).json({ success: false, error: err.message || 'Error al actualizar el insumo de papelería' });
   }
 });
 
