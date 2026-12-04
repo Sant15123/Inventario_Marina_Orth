@@ -496,7 +496,7 @@ export default function NotificationBell({ onNavigateToSolicitudes }) {
         aria-label="Notificaciones de solicitudes en tiempo real"
         aria-expanded={isOpen}
       >
-        <Bell size={18} className="siga-bell-shake" />
+        <Bell size={18} className={unreadCount > 0 ? 'siga-bell-shake' : undefined} />
 
         {/* BADGE NUMÉRICO ROJO CON ANIMACIÓN SUAVE */}
         {unreadCount > 0 && (
