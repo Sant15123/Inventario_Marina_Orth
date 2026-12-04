@@ -8341,3 +8341,88 @@ html.dark .solicitud-qty-unit {
   color: #94A3B8;
 }
 
+/* --------------------------------------------------------------------------
+   TABLAS DE SOLICITUDES - CHIPS DE ÍTEMS SOLICITADOS (ESTILO VISORTH)
+   -------------------------------------------------------------------------- */
+.solicitud-items-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.solicitud-item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 4px 3px 10px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(123, 44, 191, 0.22);
+  color: #013A53;
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  box-shadow: 0 1px 2px rgba(123, 44, 191, 0.06);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.solicitud-item-chip:hover {
+  background: #FAF5FF;
+  border-color: rgba(123, 44, 191, 0.4);
+}
+
+.solicitud-item-chip-name {
+  color: #013A53;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 230px;
+}
+
+.solicitud-item-chip-qty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  background: rgba(123, 44, 191, 0.11);
+  color: #7B2CBF;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .solicitud-item-chip,
+html.dark .solicitud-item-chip {
+  background: #1F1633;
+  border-color: rgba(157, 78, 221, 0.35);
+  color: #F1F5F9;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+[data-theme="dark"] .solicitud-item-chip:hover,
+html.dark .solicitud-item-chip:hover {
+  background: #2B1F47;
+  border-color: rgba(192, 132, 252, 0.55);
+}
+
+[data-theme="dark"] .solicitud-item-chip-name,
+html.dark .solicitud-item-chip-name {
+  color: #F1F5F9;
+}
+
+[data-theme="dark"] .solicitud-item-chip-qty,
+html.dark .solicitud-item-chip-qty {
+  background: rgba(157, 78, 221, 0.28);
+  color: #E9D5FF;
+}
+
+

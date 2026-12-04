@@ -2053,16 +2053,16 @@ export default function PrestamosView({
                           <td style={{ padding: '10px 12px' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                               {Array.isArray(sol.items) && sol.items.length > 0 ? (
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                  {sol.items.map((it, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
-                                    >
-                                      <span>{it.nombre_sugerido || it.nombre_item || it.nombre}</span>
-                                      <strong className="text-[#84CC16]">x{it.cantidad}</strong>
-                                    </span>
-                                  ))}
+                                <div className="solicitud-items-list">
+                                  {sol.items.map((it, idx) => {
+                                    const nombreItem = it.nombre_sugerido || it.nombre_item || it.nombre || 'Ítem';
+                                    return (
+                                      <span key={idx} className="solicitud-item-chip" title={nombreItem}>
+                                        <span className="solicitud-item-chip-name">{nombreItem}</span>
+                                        <span className="solicitud-item-chip-qty">×{it.cantidad}</span>
+                                      </span>
+                                    );
+                                  })}
                                 </div>
                               ) : (
                                 <span style={{ color: 'var(--text-dim)', fontSize: '12px' }}>Sin ítems detallados</span>

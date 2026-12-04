@@ -1463,16 +1463,19 @@ export default function MiPanelUsuarioView({
                             <td style={{ padding: '10px 12px' }}>
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                 {itemsMostrar.length > 0 ? (
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-                                    {itemsMostrar.map((it, idx) => (
-                                      <span
-                                        key={idx}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11.5px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-sm"
-                                      >
-                                        <span style={{ color: 'var(--text, #f8fafc)' }}>{it.nombre_sugerido || it.nombre_item || it.nombre || sol.nombre_producto || 'Producto'}</span>
-                                        <strong style={{ color: '#84CC16', fontWeight: 800 }}>x{it.cantidad ?? it.cantidad_solicitada ?? sol.cantidad ?? 1}</strong>
-                                      </span>
-                                    ))}
+                                  <div className="solicitud-items-list">
+                                    {itemsMostrar.map((it, idx) => {
+                                      const nombreItem =
+                                        it.nombre_sugerido || it.nombre_item || it.nombre || sol.nombre_producto || 'Producto';
+                                      return (
+                                        <span key={idx} className="solicitud-item-chip" title={nombreItem}>
+                                          <span className="solicitud-item-chip-name">{nombreItem}</span>
+                                          <span className="solicitud-item-chip-qty">
+                                            ×{it.cantidad ?? it.cantidad_solicitada ?? sol.cantidad ?? 1}
+                                          </span>
+                                        </span>
+                                      );
+                                    })}
                                   </div>
                                 ) : (
                                   <span style={{ color: 'var(--text-dim, #94a3b8)', fontSize: '12px' }}>Sin ítems detallados</span>
