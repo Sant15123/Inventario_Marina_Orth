@@ -5,6 +5,15 @@ import { getProgramHeaderTheme, getProgramTheme } from '../utils/programThemes';
 import { resolveNormalizedSede, buildSedeOptions } from '../utils/sedeUtils';
 import { resolveProgramaFMOLabel } from '../utils/programaFmoUtils';
 import {
+  normalizeSearchText,
+  matchesEquipoSearch,
+  matchesElectronicaSearch,
+  matchesConsumibleSearch,
+  matchesPapeleriaSearch,
+  matchesMobiliarioSearch,
+  computeTabCounts,
+} from '../utils/inventorySearchUtils';
+import {
   FmoProgramBadge,
   RoboticaIcon,
   NuevasTecnologiasIcon,
@@ -175,6 +184,7 @@ const DEFAULT_ITEMS_PER_PAGE = 5;
 export default function InventarioView({
   items = [],
   searchTerm = '',
+  onClearSearch,
   loading = false,
   error = null,
   isRetryingOrSlow = false,
@@ -291,6 +301,7 @@ export default function InventarioView({
       setLocalError(null);
       if (onRetry) {
         await onRetry();
+        setLocalItems([]);
       } else {
         const [activosData, consumiblesData] = await Promise.all([
           inventoryApi.getActivos(),
@@ -324,6 +335,13 @@ export default function InventarioView({
       cargarConsumibles();
     }
   }, []);
+
+  // Sincronizar con el catálogo maestro del App cuando se recargue desde API
+  useEffect(() => {
+    if (onRetry && Array.isArray(items) && items.length > 0) {
+      setLocalItems([]);
+    }
+  }, [items, onRetry]);
 
   // Determinar los datos vigentes (props del App o estado local)
   const effectiveItems = Array.isArray(localItems) && localItems.length > 0 ? localItems : (Array.isArray(items) ? items : []);
@@ -750,15 +768,8 @@ export default function InventarioView({
     return Array.isArray(mobiliario) ? mobiliario : [];
   }, [mobiliario]);
 
-  // Función auxiliar para normalizar texto eliminando diacríticos / tildes y pasando a minúsculas
-  const normalizeText = (text) => {
-    if (!text && text !== 0) return '';
-    return String(text)
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim();
-  };
+  // Función auxiliar compartida para normalizar texto sin tildes y en minúsculas
+  const normalizeText = normalizeSearchText;
 
   // Filtrado reactivo de Papelería (Stock, Contenedor / Caja y Buscador)
   const papeleriaFiltrada = useMemo(() => {
@@ -792,16 +803,7 @@ export default function InventarioView({
     const term = normalizeText(searchTerm);
     if (!term) return list;
 
-    return list.filter((p) => {
-      return (
-        normalizeText(p.id).includes(term) ||
-        normalizeText(p.material || p.name).includes(term) ||
-        normalizeText(p.descripcion).includes(term) ||
-        normalizeText(p.condicion).includes(term) ||
-        normalizeText(p.ubicacion || p.location).includes(term) ||
-        normalizeText(p.ubicacion_estante || p.caja).includes(term)
-      );
-    });
+    return list.filter((p) => matchesPapeleriaSearch(p, term));
   }, [rawPapeleria, filterStockPapeleria, filterCajaPapeleria, searchTerm]);
 
   // Filtrado reactivo de Mobiliario
@@ -818,15 +820,7 @@ export default function InventarioView({
     const term = normalizeText(searchTerm);
     if (!term) return list;
 
-    return list.filter((m) => {
-      return (
-        normalizeText(m.placa || m.id || m.code).includes(term) ||
-        normalizeText(m.nombre || m.material || m.name).includes(term) ||
-        normalizeText(m.sede || m.ubicacion).includes(term) ||
-        normalizeText(m.ubicacion_estante).includes(term) ||
-        normalizeText(m.responsable).includes(term)
-      );
-    });
+    return list.filter((m) => matchesMobiliarioSearch(m, term));
   }, [rawMobiliario, filterSedeMobiliario, searchTerm]);
 
   // Paginación de Papelería (5 filas por página)
@@ -878,27 +872,8 @@ export default function InventarioView({
     const term = normalizeText(searchTerm);
     return rawElectronica.filter((e) => {
       // 1. Buscador global reactivo
-      if (term) {
-        const placa = normalizeText(e.placa || e.id || e.code || '');
-        const nombre = normalizeText(e.nombre || e.material || e.name || '');
-        const subcat = normalizeText(e.subcategoria || e.categoria || '');
-        const marca = normalizeText(e.marca || '');
-        const modelo = normalizeText(e.modelo || '');
-        const serial = normalizeText(e.serial || '');
-        const sede = normalizeText(e.sede || e.ubicacion || '');
-        const area = normalizeText(e.area_asignada || e.area || '');
-
-        const match =
-          placa.includes(term) ||
-          nombre.includes(term) ||
-          subcat.includes(term) ||
-          marca.includes(term) ||
-          modelo.includes(term) ||
-          serial.includes(term) ||
-          sede.includes(term) ||
-          area.includes(term);
-
-        if (!match) return false;
+      if (term && !matchesElectronicaSearch(e, term)) {
+        return false;
       }
 
       // 2. Filtro Sede
@@ -1120,15 +1095,7 @@ export default function InventarioView({
     const term = normalizeText(searchTerm);
     if (!term) return list;
 
-    return list.filter((c) => {
-      return (
-        normalizeText(c.id).includes(term) ||
-        normalizeText(c.material || c.name).includes(term) ||
-        normalizeText(c.categoria || c.category || c.subcategoria).includes(term) ||
-        normalizeText(c.ubicacion || c.location).includes(term) ||
-        normalizeText(c.ubicacion_estante).includes(term)
-      );
-    });
+    return list.filter((c) => matchesConsumibleSearch(c, term));
   }, [rawConsumibles, filterStockConsumibles, filterSubcategoriaConsumibles, searchTerm]);
 
   // Reset de paginación consistente al cambiar pestaña, búsqueda global o filtros
@@ -1223,26 +1190,7 @@ export default function InventarioView({
 
     return rawEquiposUnits.filter((u) => {
       // 1. Buscador global reactivo (coincidencias ignorando mayúsculas/minúsculas y acentos)
-      // Placa / Código (item.placa o item.id)
-      // Nombre y Modelo (item.nombre, item.modelo)
-      // Serial (item.serial)
-      // Responsable (item.responsable)
-      const matchSearch =
-        !term ||
-        normalizeText(u.placa).includes(term) ||
-        normalizeText(u.code).includes(term) ||
-        normalizeText(u.parentItemId).includes(term) ||
-        normalizeText(u.id).includes(term) ||
-        normalizeText(u.nombre).includes(term) ||
-        normalizeText(u.parentName).includes(term) ||
-        normalizeText(u.modelo).includes(term) ||
-        normalizeText(u.model).includes(term) ||
-        normalizeText(u.serial).includes(term) ||
-        normalizeText(u.responsable).includes(term) ||
-        normalizeText(u.custodio).includes(term) ||
-        normalizeText(u.ubicacion_estante).includes(term) ||
-        normalizeText(u.ubicacion).includes(term) ||
-        normalizeText(u.parentCategory).includes(term);
+      const matchSearch = matchesEquipoSearch(u, term);
 
       // 2. Filtro Sede / Municipio: filtra por item.ubicacion o item.sede
       const targetSede = normalizeText(filterSede);
@@ -1277,6 +1225,20 @@ export default function InventarioView({
       return matchSearch && matchSede && matchStatus;
     });
   }, [rawEquiposUnits, searchTerm, filterSede, filterStatus]);
+
+  // Contadores consistentes para las 5 pestañas según el catálogo maestro y búsqueda global
+  const tabCounts = useMemo(
+    () =>
+      computeTabCounts({
+        rawEquiposUnits,
+        rawElectronica,
+        rawConsumibles,
+        rawPapeleria,
+        rawMobiliario,
+        searchTerm,
+      }),
+    [rawEquiposUnits, rawElectronica, rawConsumibles, rawPapeleria, rawMobiliario, searchTerm]
+  );
 
   // Modal de movimiento rápido de stock (Ingreso / Salida)
   const [stockMovementModal, setStockMovementModal] = useState(null); // { item, type: 'ingreso' | 'salida' }
@@ -1816,6 +1778,7 @@ export default function InventarioView({
       // 3. Refrescar inventario completo
       if (onRetry) {
         await onRetry();
+        setLocalItems([]);
       } else {
         const [activosData, consumiblesData] = await Promise.all([
           inventoryApi.getActivos(),
@@ -2264,6 +2227,7 @@ export default function InventarioView({
 
       setModalEditarEquipoOpen(false);
       setEquipoParaEditar(null);
+      if (typeof onClearSearch === 'function') onClearSearch();
 
       // Notificación Toast de Edición Exitosa Institucional
       showEditSuccess(String(formDataEditarEquipo.nombre || formDataEditarEquipo.placa || placaNueva || 'Equipo'));
@@ -2594,6 +2558,7 @@ export default function InventarioView({
 
       setModalEditarOpen(false);
       setItemParaEditar(null);
+      if (typeof onClearSearch === 'function') onClearSearch();
 
       // Notificación Toast de Edición Exitosa Institucional
       showEditSuccess(formDataEditar.material || finalId);
@@ -2977,6 +2942,7 @@ export default function InventarioView({
       setFormDataNuevo({ ...initialFormNuevo });
       setPasoActualNuevo(1);
       setModalNuevoOpen(false);
+      if (typeof onClearSearch === 'function') onClearSearch();
 
       // Notificación institucional FMO STEAM para nuevo insumo
       showNewItemSuccess({
@@ -3161,6 +3127,7 @@ export default function InventarioView({
       // 2. Refrescar datos desde la base de datos para garantizar consistencia
       if (onRetry) {
         await onRetry();
+        setLocalItems([]);
       } else {
         const [activosData, consumiblesData] = await Promise.all([
           inventoryApi.getActivos(),
@@ -3257,6 +3224,7 @@ export default function InventarioView({
 
     setShowItemModal(false);
     setEditingItem(null);
+    if (typeof onClearSearch === 'function') onClearSearch();
   };
 
   const isPapeleriaEdit = Boolean(
@@ -3368,11 +3336,11 @@ export default function InventarioView({
           }}
         >
           {[
-            { id: 'equipos', label: 'Equipos Tecnológicos', icon: Laptop, lineImg: PROGRAM_ASSETS.NT.lineSrc, accentHex: PROGRAM_ASSETS.NT.hex, count: totalEquiposRegistrados },
-            { id: 'electronica', label: 'Equipos de Electrónica', icon: Cpu, lineImg: PROGRAM_ASSETS.ROB.lineSrc, accentHex: PROGRAM_ASSETS.ROB.hex, count: rawElectronica.length },
-            { id: 'consumibles', label: 'Consumibles de Robótica', icon: Plug, lineImg: PROGRAM_ASSETS.ROB.lineSrc, accentHex: PROGRAM_ASSETS.ROB.hex, count: rawConsumibles.length },
-            { id: 'papeleria', label: 'Papelería', icon: FileText, accentHex: '#7B2CBF', count: rawPapeleria.length },
-            { id: 'mobiliario', label: 'Mobiliario', icon: Armchair, accentHex: '#013A53', count: rawMobiliario.length },
+            { id: 'equipos', label: 'Equipos Tecnológicos', icon: Laptop, lineImg: PROGRAM_ASSETS.NT.lineSrc, accentHex: PROGRAM_ASSETS.NT.hex, count: tabCounts.equipos },
+            { id: 'electronica', label: 'Equipos de Electrónica', icon: Cpu, lineImg: PROGRAM_ASSETS.ROB.lineSrc, accentHex: PROGRAM_ASSETS.ROB.hex, count: tabCounts.electronica },
+            { id: 'consumibles', label: 'Consumibles de Robótica', icon: Plug, lineImg: PROGRAM_ASSETS.ROB.lineSrc, accentHex: PROGRAM_ASSETS.ROB.hex, count: tabCounts.consumibles },
+            { id: 'papeleria', label: 'Papelería', icon: FileText, accentHex: '#7B2CBF', count: tabCounts.papeleria },
+            { id: 'mobiliario', label: 'Mobiliario', icon: Armchair, accentHex: '#013A53', count: tabCounts.mobiliario },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
@@ -8572,6 +8540,7 @@ export default function InventarioView({
             } else {
               await cargarConsumibles();
             }
+            if (typeof onClearSearch === 'function') onClearSearch();
           }}
         />
       )}
@@ -8731,6 +8700,7 @@ export default function InventarioView({
           }
           setModalRegistroMobiliarioOpen(false);
           setMuebleSeleccionado(null);
+          if (typeof onClearSearch === 'function') onClearSearch();
         }}
         onMobiliarioCreated={(nuevoMobiliario) => {
           if (nuevoMobiliario) {
@@ -8746,6 +8716,7 @@ export default function InventarioView({
           }
           setModalRegistroMobiliarioOpen(false);
           setMuebleSeleccionado(null);
+          if (typeof onClearSearch === 'function') onClearSearch();
         }}
       />
       {/* =========================================================================
@@ -8774,6 +8745,7 @@ export default function InventarioView({
           }
           setModalRegistroElectronicaOpen(false);
           setElectronicaSeleccionada(null);
+          if (typeof onClearSearch === 'function') onClearSearch();
         }}
         onEquipoCreated={(nuevoEquipo) => {
           if (nuevoEquipo) {
@@ -8784,6 +8756,7 @@ export default function InventarioView({
           }
           setModalRegistroElectronicaOpen(false);
           setElectronicaSeleccionada(null);
+          if (typeof onClearSearch === 'function') onClearSearch();
         }}
       />
       {/* =========================================================================

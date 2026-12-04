@@ -1483,8 +1483,9 @@ function App() {
                   {/* VISTA INVENTARIO */}
                   {!isUsuario && currentView === 'inventario' && (
                     <InventarioView
-                      items={filteredItems}
+                      items={items}
                       searchTerm={searchTerm}
+                      onClearSearch={() => setSearchTerm('')}
                       loading={loading}
                       error={apiError}
                       isRetryingOrSlow={isRetryingOrSlow}

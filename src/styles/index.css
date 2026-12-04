@@ -7378,6 +7378,45 @@ html.dark .header-view-title {
   color: var(--text) !important;
 }
 
+.header-search-input.has-clear {
+  padding-right: 34px !important;
+}
+
+.header-search-clear {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  padding: 0;
+}
+
+.header-search-clear:hover {
+  background: rgba(123, 44, 191, 0.12);
+  color: #7B2CBF;
+}
+
+[data-theme="dark"] .header-search-clear,
+html.dark .header-search-clear {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .header-search-clear:hover,
+html.dark .header-search-clear:hover {
+  background: rgba(157, 78, 221, 0.22);
+  color: #ffffff;
+}
+
 .header-search-input:focus {
   border-color: #7B2CBF !important;
   box-shadow: 0 0 0 3px rgba(157, 78, 221, 0.2) !important;

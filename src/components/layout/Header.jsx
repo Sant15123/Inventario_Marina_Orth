@@ -3,7 +3,7 @@ import UserAvatar from '../common/UserAvatar';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { User, ChevronDown, LogOut, KeyRound, ChevronRight, Phone, Sun, Moon, Download, Check, Menu } from 'lucide-react';
+import { User, ChevronDown, LogOut, KeyRound, ChevronRight, Phone, Sun, Moon, Download, Check, Menu, X } from 'lucide-react';
 import ModalCambiarPassword from '../modals/ModalCambiarPassword';
 import ActualizarTelefonoModal from '../modals/ActualizarTelefonoModal';
 import NotificationBell from './NotificationBell';
@@ -34,7 +34,9 @@ export default function Header({
   const [modalTelefonoAbierto, setModalTelefonoAbierto] = useState(false);
   const [exportState, setExportState] = useState('idle'); // 'idle' | 'exporting' | 'success'
   const dropdownRef = useRef(null);
+  const searchInputRef = useRef(null);
   const exportResetTimerRef = useRef(null);
+  const controlledSearchValue = searchTerm ?? '';
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -156,13 +158,28 @@ export default function Header({
             </svg>
           </span>
           <input
-            type="search"
+            ref={searchInputRef}
+            type="text"
             placeholder={placeholder}
-            value={searchTerm}
-            onChange={(e) => onSearchChange(e.target.value)}
+            value={controlledSearchValue}
+            onChange={(e) => onSearchChange?.(e.target.value)}
             aria-label="Buscar en el inventario"
-            className="header-search-input outline-none"
+            className={`header-search-input outline-none${controlledSearchValue ? ' has-clear' : ''}`}
           />
+          {controlledSearchValue.length > 0 && (
+            <button
+              type="button"
+              className="header-search-clear"
+              onClick={() => {
+                onSearchChange?.('');
+                searchInputRef.current?.focus();
+              }}
+              aria-label="Limpiar búsqueda"
+              title="Limpiar búsqueda"
+            >
+              <X size={14} strokeWidth={2.25} />
+            </button>
+          )}
         </div>
       </div>
 
