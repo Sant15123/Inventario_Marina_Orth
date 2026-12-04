@@ -4,6 +4,8 @@ import { Package, AlertTriangle, RefreshCw, Clock, ShoppingCart, ClipboardCheck,
 import { useState, useEffect } from 'react';
 import { fmtDate, available, isOverdue, getDaysDiff, today } from '../services/mockData';
 import inventoryApi from '../services/inventoryApi';
+import { supabase } from '../services/supabase';
+import catalogoPapeleriaFMO from '../data/catalogoPapeleriaFMO.json';
 import { useAuth } from '../context/AuthContext';
 import CoordinadorMisSolicitudesSection from '../components/coordinador/CoordinadorMisSolicitudesSection';
 import ModuleConnectionState from '../components/common/ModuleConnectionState';
@@ -24,6 +26,7 @@ export default function ResumenView({
   const [kpisData, setKpisData] = useState(null);
   const [kpisLoading, setKpisLoading] = useState(true);
   const [catalogCounts, setCatalogCounts] = useState(null);
+  const [catalogDatasets, setCatalogDatasets] = useState(null);
 
   // Hook de autenticación para rol Coordinador
   const { isCoordinador } = useAuth();
@@ -84,12 +87,25 @@ export default function ResumenView({
     const fetchKPIs = async () => {
       try {
         setKpisLoading(true);
-        const [kpis, activosRes, consumiblesRes, electronicaRes, mobiliarioRes] = await Promise.all([
+        const [kpis, activosRes, consumiblesRes, electronicaRes, mobiliarioRes, papeleriaRes] = await Promise.all([
           inventoryApi.getDashboardKPIs().catch(() => null),
           inventoryApi.getActivos({ signal: controller.signal }).catch(() => null),
           inventoryApi.getConsumibles({ signal: controller.signal }).catch(() => null),
           inventoryApi.getEquiposElectronica({ signal: controller.signal }).catch(() => null),
           inventoryApi.getMobiliario({ signal: controller.signal }).catch(() => null),
+          (async () => {
+            try {
+              if (supabase) {
+                let query = supabase.from('papeleria').select('*').order('id', { ascending: true });
+                if (typeof query.abortSignal === 'function') {
+                  query = query.abortSignal(controller.signal);
+                }
+                const { data, error: papErr } = await query;
+                if (!papErr && Array.isArray(data) && data.length > 0) return data;
+              }
+            } catch (_) {}
+            return Array.isArray(catalogoPapeleriaFMO) ? catalogoPapeleriaFMO : [];
+          })(),
         ]);
         if (!isMounted || controller.signal.aborted) return;
 
@@ -111,9 +127,19 @@ export default function ResumenView({
             return cat !== 'Mobiliario' && !isPapeleriaItem(c);
           })
           : [];
-        const papeleriaArr = Array.isArray(consumiblesRes)
+        const papeleriaFromConsumibles = Array.isArray(consumiblesRes)
           ? consumiblesRes.filter(isPapeleriaItem)
           : [];
+        const papeleriaDirect = Array.isArray(papeleriaRes) ? papeleriaRes : [];
+        const papeleriaMap = new Map();
+        [...papeleriaDirect, ...papeleriaFromConsumibles].forEach((p, idx) => {
+          if (!p) return;
+          const key = String(p.id ?? `pape-${idx}`).trim().toLowerCase();
+          if (!papeleriaMap.has(key)) {
+            papeleriaMap.set(key, p);
+          }
+        });
+        const papeleriaArr = Array.from(papeleriaMap.values());
         const electronicaArr = Array.isArray(electronicaRes) ? electronicaRes : [];
         const mobiliarioArr = Array.isArray(mobiliarioRes) ? mobiliarioRes : [];
         const sumUnits = (arr, field) =>
@@ -129,11 +155,21 @@ export default function ResumenView({
           consumibles: consumiblesArr.length,
           consumiblesUnits: sumUnits(consumiblesArr, 'disponible'),
           papeleriaRows: papeleriaArr.length,
-          papeleriaUnits: sumUnits(papeleriaArr, 'disponible'),
+          papeleriaUnits: papeleriaArr.reduce(
+            (acc, r) => acc + parseSafeQty(r?.disponible ?? r?.quantity, 0),
+            0
+          ),
           electronicaRows: electronicaArr.length,
           electronicaUnits: electronicaArr.reduce((acc, r) => acc + parseSafeQty(r?.cantidad, 1), 0),
           mobiliarioRows: mobiliarioArr.length,
           mobiliarioUnits: mobiliarioArr.reduce((acc, r) => acc + parseSafeQty(r?.cantidad, 1), 0),
+        });
+        setCatalogDatasets({
+          activos: activosArr,
+          electronica: electronicaArr,
+          consumibles: consumiblesArr,
+          papeleria: papeleriaArr,
+          mobiliario: mobiliarioArr,
         });
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -533,9 +569,11 @@ export default function ResumenView({
         kpis={heroKpis}
       />
 
-      {/* GRÁFICA INTERACTIVA: DISTRIBUCIÓN DEL INVENTARIO POR MÓDULO */}
+      {/* PANEL ANALÍTICO INTERACTIVO DE INVENTARIO (4 PESTAÑAS) */}
       <InventoryDistributionCard
         counts={catalogCounts || {}}
+        datasets={catalogDatasets}
+        sedes={sedes}
         loading={kpisLoading && !catalogCounts}
         onNavigate={onNavigate}
       />
