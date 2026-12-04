@@ -188,7 +188,10 @@ export default function ModalRegistroMobiliario({
   };
 
   const handleSiguiente = (e) => {
-    if (e) e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (paso === 1) {
       if (!handleValidarPaso1()) return;
       setPaso(2);
@@ -197,12 +200,20 @@ export default function ModalRegistroMobiliario({
     }
   };
 
-  const handleAnterior = () => {
+  const handleAnterior = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     setPaso((prev) => Math.max(1, prev - 1));
   };
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (paso < 3) {
+      handleSiguiente(e);
+      return;
+    }
 
     if (!handleValidarPaso1()) {
       setPaso(1);
@@ -434,7 +445,9 @@ export default function ModalRegistroMobiliario({
                 <button
                   key={item.paso}
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
                     if (item.paso === 1 || handleValidarPaso1()) {
                       setPaso(item.paso);
                     }
@@ -1154,6 +1167,7 @@ export default function ModalRegistroMobiliario({
             >
               {paso > 1 && (
                 <button
+                  key="btn-prev-step"
                   type="button"
                   disabled={submitting}
                   onClick={handleAnterior}
@@ -1176,6 +1190,7 @@ export default function ModalRegistroMobiliario({
 
               {paso < 3 ? (
                 <button
+                  key="btn-next-step"
                   type="button"
                   onClick={handleSiguiente}
                   className="px-5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-md bg-[#abd037] hover:bg-[#96bc28] text-[#013a52]"
@@ -1202,6 +1217,7 @@ export default function ModalRegistroMobiliario({
                 </button>
               ) : (
                 <button
+                  key="btn-submit-form"
                   type="submit"
                   disabled={submitting}
                   className="px-5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-md bg-[#abd037] hover:bg-[#96bc28] text-[#013a52]"

@@ -226,7 +226,11 @@ export default function ModalRegistroEquipoTecnologico({
     return true;
   };
 
-  const handlePasoClick = (targetPaso) => {
+  const handlePasoClick = (targetPaso, e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (targetPaso === pasoActual) return;
     if (isEditing) {
       setPasoActual(targetPaso);
@@ -243,6 +247,12 @@ export default function ModalRegistroEquipoTecnologico({
 
   const handleSubmit = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (pasoActual < 3) {
+      if (validarPaso(pasoActual)) {
+        setPasoActual((prev) => Math.min(3, prev + 1));
+      }
+      return;
+    }
 
     const nombreLimpio = (formData.nombre || '').trim();
     const placaLimpia = (formData.placa || '').trim().toUpperCase();
@@ -495,7 +505,7 @@ export default function ModalRegistroEquipoTecnologico({
                 <button
                   key={item.paso}
                   type="button"
-                  onClick={() => handlePasoClick(item.paso)}
+                  onClick={(e) => handlePasoClick(item.paso, e)}
                   className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[#abd037] text-[#013a52] font-bold border-[#abd037] shadow-sm'
@@ -1110,9 +1120,14 @@ export default function ModalRegistroEquipoTecnologico({
 
               {pasoActual > 1 && (
                 <button
+                  key="btn-prev-step"
                   type="button"
                   disabled={submitting}
-                  onClick={() => setPasoActual((prev) => Math.max(1, prev - 1))}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setPasoActual((prev) => Math.max(1, prev - 1));
+                  }}
                   style={{
                     padding: '9px 18px',
                     borderRadius: '11px',
@@ -1138,9 +1153,12 @@ export default function ModalRegistroEquipoTecnologico({
             <div>
               {pasoActual < 3 ? (
                 <button
+                  key="btn-next-step"
                   type="button"
                   disabled={submitting}
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
                     if (validarPaso(pasoActual)) {
                       setPasoActual((prev) => Math.min(3, prev + 1));
                     }
@@ -1168,6 +1186,7 @@ export default function ModalRegistroEquipoTecnologico({
                 </button>
               ) : (
                 <button
+                  key="btn-submit-form"
                   type="submit"
                   disabled={submitting}
                   style={{

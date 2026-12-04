@@ -864,6 +864,7 @@ export default function PrestamosView({
 
   const handleSubmitEditarEquipo = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (pasoActualEditarEquipo < 3) return;
     if (!equipoParaEditar) return;
 
     try {

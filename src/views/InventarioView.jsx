@@ -2000,6 +2000,7 @@ export default function InventarioView({
   // Enviar actualización de Equipo Tecnológico al backend
   const handleSubmitEditarEquipo = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (pasoActualEditarEquipo < 3) return;
     if (!equipoParaEditar) return;
 
     const placaIdentificador = (equipoParaEditar.placa || (equipoParaEditar.units && equipoParaEditar.units[0]?.placa) || equipoParaEditar.code || '').trim();
@@ -2329,7 +2330,11 @@ export default function InventarioView({
     return true;
   };
 
-  const handlePasoClickEditar = (targetPaso) => {
+  const handlePasoClickEditar = (targetPaso, e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (targetPaso === pasoActual) return;
     if (targetPaso > pasoActual) {
       if (!validarPasoEditar(pasoActual)) return;
@@ -2343,6 +2348,12 @@ export default function InventarioView({
   // Enviar actualización de consumible al backend PUT /api/consumibles/:id
   const handleSubmitEditarConsumible = async (e) => {
     e.preventDefault();
+    if (pasoActual < 3) {
+      if (validarPasoEditar(pasoActual)) {
+        setPasoActual((prev) => Math.min(3, prev + 1));
+      }
+      return;
+    }
     if (!itemParaEditar) return;
 
     if (!validarPasoEditar(1)) {
@@ -2702,7 +2713,11 @@ export default function InventarioView({
     return true;
   };
 
-  const handlePasoClickNuevo = (targetPaso) => {
+  const handlePasoClickNuevo = (targetPaso, e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (targetPaso === pasoActualNuevo) return;
     if (targetPaso > pasoActualNuevo) {
       if (!validarPasoNuevo(pasoActualNuevo)) return;
@@ -2716,6 +2731,12 @@ export default function InventarioView({
   // Manejador para el registro de Nuevo Consumible con todos los campos
   const handleSubmitNuevoConsumible = async (e) => {
     e.preventDefault();
+    if (pasoActualNuevo < 3) {
+      if (validarPasoNuevo(pasoActualNuevo)) {
+        setPasoActualNuevo((prev) => Math.min(3, prev + 1));
+      }
+      return;
+    }
 
     if (!validarPasoNuevo(1)) {
       setPasoActualNuevo(1);
@@ -6722,7 +6743,7 @@ export default function InventarioView({
                     <button
                       key={item.paso}
                       type="button"
-                      onClick={() => handlePasoClickEditar(item.paso)}
+                      onClick={(e) => handlePasoClickEditar(item.paso, e)}
                       className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
                         isActive
                           ? isPapeleriaEdit
@@ -7352,9 +7373,14 @@ export default function InventarioView({
 
                   {pasoActual > 1 && (
                     <button
+                      key="btn-edit-prev-step"
                       type="button"
                       disabled={editConsumibleSubmitting}
-                      onClick={() => setPasoActual((prev) => Math.max(1, prev - 1))}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setPasoActual((prev) => Math.max(1, prev - 1));
+                      }}
                       className="px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                       style={{
                         padding: '9px 18px',
@@ -7381,9 +7407,12 @@ export default function InventarioView({
                 <div>
                   {pasoActual < 3 ? (
                     <button
+                      key="btn-edit-next-step"
                       type="button"
                       disabled={editConsumibleSubmitting}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
                         if (validarPasoEditar(pasoActual)) {
                           setPasoActual((prev) => Math.min(3, prev + 1));
                         }
@@ -7411,6 +7440,7 @@ export default function InventarioView({
                     </button>
                   ) : (
                     <button
+                      key="btn-edit-submit-form"
                       type="submit"
                       disabled={editConsumibleSubmitting}
                       className="px-5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-md"
@@ -7637,7 +7667,7 @@ export default function InventarioView({
                     <button
                       key={item.paso}
                       type="button"
-                      onClick={() => handlePasoClickNuevo(item.paso)}
+                      onClick={(e) => handlePasoClickNuevo(item.paso, e)}
                       className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs transition-all cursor-pointer ${
                         isActive
                           ? isPapeleriaNuevo
@@ -8259,9 +8289,14 @@ export default function InventarioView({
 
                   {pasoActualNuevo > 1 && (
                     <button
+                      key="btn-new-prev-step"
                       type="button"
                       disabled={newConsumibleSubmitting}
-                      onClick={() => setPasoActualNuevo((prev) => Math.max(1, prev - 1))}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setPasoActualNuevo((prev) => Math.max(1, prev - 1));
+                      }}
                       className="px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                       style={{
                         padding: '9px 18px',
@@ -8288,9 +8323,12 @@ export default function InventarioView({
                 <div>
                   {pasoActualNuevo < 3 ? (
                     <button
+                      key="btn-new-next-step"
                       type="button"
                       disabled={newConsumibleSubmitting}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
                         if (validarPasoNuevo(pasoActualNuevo)) {
                           setPasoActualNuevo((prev) => Math.min(3, prev + 1));
                         }
@@ -8318,6 +8356,7 @@ export default function InventarioView({
                     </button>
                   ) : (
                     <button
+                      key="btn-new-submit-form"
                       type="submit"
                       disabled={newConsumibleSubmitting}
                       className="px-5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-md"

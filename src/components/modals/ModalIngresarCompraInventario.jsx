@@ -305,7 +305,11 @@ export default function ModalIngresarCompraInventario({
   }, [sedes, solicitud]);
 
   // Pre-llenar formulario del Paso 2 según la sección elegida
-  const prepararFormularioPaso2 = async () => {
+  const prepararFormularioPaso2 = async (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     setErrorMsg('');
     const item = itemsList[itemIndex] || itemsList[0] || {};
     const radicado = buildRadicado(solicitud);
@@ -430,6 +434,7 @@ export default function ModalIngresarCompraInventario({
 
   const handleConfirmarIngreso = async (e) => {
     if (e?.preventDefault) e.preventDefault();
+    if (paso < 2) return;
     setErrorMsg('');
 
     if (seccionMeta.supportsSumar && modoConsumible === 'sumar') {
@@ -1577,6 +1582,7 @@ export default function ModalIngresarCompraInventario({
 
           {paso === 1 ? (
             <button
+              key="btn-next-step"
               type="button"
               onClick={prepararFormularioPaso2}
               style={{
@@ -1599,6 +1605,7 @@ export default function ModalIngresarCompraInventario({
             </button>
           ) : (
             <button
+              key="btn-submit-form"
               type="submit"
               form="form-ingresar-compra-paso2"
               disabled={submitting}
