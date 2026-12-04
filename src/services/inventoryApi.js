@@ -139,6 +139,41 @@ export const ACTIVOS_COLUMNS = [
   'en_contabilidad',
 ];
 
+export function isForeignKeyError(error) {
+  if (!error) return false;
+  const code = String(error.code || error?.response?.data?.code || '').trim();
+  const status = Number(error.status || error?.response?.status || 0);
+  const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+  return code === '23503' || status === 409 || text.includes('23503') || text.includes('foreign key');
+}
+
+export function buildDeleteErrorMessage(error, entityLabel = 'ítem') {
+  if (!error) return `No se pudo eliminar este ${entityLabel}.`;
+  const backendMsg = String(error?.response?.data?.message || '').trim();
+  if (backendMsg && (backendMsg.toLowerCase().includes('23503') || backendMsg.toLowerCase().includes('no se puede eliminar'))) {
+    return backendMsg;
+  }
+  const rawMsg = String(error.message || '').trim();
+  if (rawMsg.toLowerCase().includes('no se puede eliminar') && rawMsg.toLowerCase().includes('23503')) {
+    return rawMsg;
+  }
+  if (isForeignKeyError(error)) {
+    const detailText = `${rawMsg} ${error.details || ''} ${error.hint || ''}`.toLowerCase();
+    let dependencia = 'registros históricos o movimientos vinculados';
+    if (detailText.includes('entregas_consumibles')) {
+      dependencia = 'entregas de consumibles registradas';
+    } else if (detailText.includes('remisiones_consumibles')) {
+      dependencia = 'remisiones de entrega registradas';
+    } else if (detailText.includes('items_solicitud')) {
+      dependencia = 'solicitudes de inventario vinculadas';
+    } else if (detailText.includes('prestamos')) {
+      dependencia = 'préstamos registrados';
+    }
+    return `No se puede eliminar este ${entityLabel} porque tiene ${dependencia} en la base de datos (error de clave foránea 23503).`;
+  }
+  return rawMsg || `No se pudo eliminar este ${entityLabel}.`;
+}
+
 export async function supabaseWriteSafe(supabaseClient, table, mode, payload, applyMatch = null) {
   if (!supabaseClient || !payload || typeof payload !== 'object') {
     return { data: null, error: null };
@@ -1157,6 +1192,100 @@ export const inventoryApi = {
     return savedRow || cleanConsumible;
   },
 
+  deleteConsumible: async (id, itemMeta = null) => {
+    const targetId = String(id || '').trim();
+    if (!targetId) throw new Error('Identificador de consumible requerido.');
+
+    let deletedOnApi = false;
+    try {
+      await request(`/consumibles/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+      });
+      deletedOnApi = true;
+    } catch (apiErr) {
+      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+        throw new Error(buildDeleteErrorMessage(apiErr, 'consumible'));
+      }
+      console.warn('Aviso DELETE /consumibles Express, intentando Supabase:', apiErr?.message);
+    }
+
+    if (!deletedOnApi) {
+      const { supabase } = await import('./supabase');
+      if (!supabase) {
+        throw new Error('No fue posible conectar con la base de datos para eliminar el consumible.');
+      }
+      const { error } = await supabase
+        .from('consumibles')
+        .delete()
+        .eq('id', targetId)
+        .select();
+      if (error) {
+        throw new Error(buildDeleteErrorMessage(error, 'consumible'));
+      }
+    }
+
+    const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 0) || 0;
+    try {
+      await registrarAuditoria({
+        tipo: 'Baja',
+        elemento: itemMeta?.nombre || itemMeta?.material || `Consumible (${targetId})`,
+        id_referencia: targetId,
+        cantidad: Math.max(1, unidades),
+        sede: itemMeta?.sede || itemMeta?.ubicacion || 'Medellín',
+        motivo: `Eliminación permanente de consumible de robótica (${targetId}) — Unidades registradas: ${unidades}`,
+      });
+    } catch (_) { }
+
+    return { ok: true, id: targetId };
+  },
+
+  deletePapeleria: async (id, itemMeta = null) => {
+    const targetId = String(id || '').trim();
+    if (!targetId) throw new Error('Identificador de papelería requerido.');
+
+    let deletedOnApi = false;
+    try {
+      await request(`/papeleria/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+      });
+      deletedOnApi = true;
+    } catch (apiErr) {
+      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+        throw new Error(buildDeleteErrorMessage(apiErr, 'insumo de papelería'));
+      }
+      console.warn('Aviso DELETE /papeleria Express, intentando Supabase:', apiErr?.message);
+    }
+
+    if (!deletedOnApi) {
+      const { supabase } = await import('./supabase');
+      if (!supabase) {
+        throw new Error('No fue posible conectar con la base de datos para eliminar el insumo.');
+      }
+      const { error } = await supabase
+        .from('papeleria')
+        .delete()
+        .eq('id', targetId)
+        .select();
+      if (error) {
+        throw new Error(buildDeleteErrorMessage(error, 'insumo de papelería'));
+      }
+    }
+
+    const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 0) || 0;
+    try {
+      await registrarAuditoria({
+        tipo: 'Baja',
+        elemento: itemMeta?.nombre || itemMeta?.material || `Papelería (${targetId})`,
+        id_referencia: targetId,
+        cantidad: Math.max(1, unidades),
+        sede: itemMeta?.sede || itemMeta?.ubicacion || 'Medellín',
+        motivo: `Eliminación permanente de insumo de papelería (${targetId}) — Unidades registradas: ${unidades}`,
+      });
+    } catch (_) { }
+
+    return { ok: true, id: targetId };
+  },
+
   getSiguientePlacaMobiliario: async () => {
     try {
       const json = await request('/mobiliario/siguiente-placa');
@@ -1262,6 +1391,52 @@ export const inventoryApi = {
     } catch (_) { }
 
     return savedRow || { ...payload, placa: placaFinal };
+  },
+
+  deleteMobiliario: async (idOrPlaca, itemMeta = null) => {
+    const target = String(idOrPlaca || itemMeta?.placa || itemMeta?.id || '').trim();
+    if (!target) throw new Error('Identificador de mobiliario requerido.');
+    const placaRef = String(itemMeta?.placa || target).trim();
+
+    let deletedOnApi = false;
+    try {
+      await request(`/mobiliario/${encodeURIComponent(target)}`, {
+        method: 'DELETE',
+      });
+      deletedOnApi = true;
+    } catch (apiErr) {
+      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+        throw new Error(buildDeleteErrorMessage(apiErr, 'registro de mobiliario'));
+      }
+      console.warn('Aviso DELETE /mobiliario Express, intentando Supabase:', apiErr?.message);
+    }
+
+    if (!deletedOnApi) {
+      const { supabase } = await import('./supabase');
+      if (!supabase) {
+        throw new Error('No fue posible conectar con la base de datos para eliminar el mobiliario.');
+      }
+      let delQuery = supabase.from('mobiliario').delete();
+      delQuery = isUuidValue(target) ? delQuery.eq('id', target) : delQuery.ilike('placa', target);
+      const { error } = await delQuery.select();
+      if (error) {
+        throw new Error(buildDeleteErrorMessage(error, 'registro de mobiliario'));
+      }
+    }
+
+    const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 1) || 1;
+    try {
+      await registrarAuditoria({
+        tipo: 'Baja',
+        elemento: itemMeta?.nombre || `Mobiliario (${placaRef})`,
+        id_referencia: placaRef,
+        cantidad: Math.max(1, unidades),
+        sede: itemMeta?.sede || 'Medellín',
+        motivo: `Eliminación permanente de mobiliario (${placaRef}) — Unidades registradas: ${unidades}`,
+      });
+    } catch (_) { }
+
+    return { ok: true, placa: placaRef };
   },
 
   // 2.3 Equipos de Electrónica & Instrumentación Reutilizables (SIGA-FMO)
@@ -1433,41 +1608,54 @@ export const inventoryApi = {
     return updatedRow || { placa: targetPlaca, ...patch };
   },
 
-  deleteEquipoElectronica: async (placa, motivo = 'Baja de equipo', itemMeta = null) => {
+  deleteEquipoElectronica: async (placa, motivo = 'Eliminación permanente del catálogo', itemMeta = null) => {
+    const target = String(itemMeta?.id || placa || '').trim();
+    const placaRef = String(placa || itemMeta?.placa || target).trim();
+    if (!target) throw new Error('Placa de equipo de electrónica requerida.');
+
+    let deletedOnApi = false;
     try {
-      await request(`/equipos-electronica/${encodeURIComponent(String(placa || '').trim())}`, {
+      await request(`/equipos-electronica/${encodeURIComponent(placaRef)}`, {
         method: 'DELETE',
         body: JSON.stringify({ motivo }),
       });
+      deletedOnApi = true;
     } catch (apiErr) {
-      console.warn('Aviso API delete equipos_electronica, intentando Supabase:', apiErr.message);
-      try {
-        const { supabase } = await import('./supabase');
-        if (supabase && placa) {
-          await supabase
-            .from('equipos_electronica')
-            .update({ estado: 'Baja', observaciones: motivo, updated_at: new Date().toISOString() })
-            .eq('placa', placa);
-        }
-      } catch (err) {
-        console.warn('Aviso delete equipos_electronica:', err.message);
+      if (isForeignKeyError(apiErr) || apiErr?.status === 401 || apiErr?.status === 403) {
+        throw new Error(buildDeleteErrorMessage(apiErr, 'equipo de electrónica'));
+      }
+      console.warn('Aviso API DELETE equipos_electronica, intentando Supabase:', apiErr.message);
+    }
+
+    if (!deletedOnApi) {
+      const { supabase } = await import('./supabase');
+      if (!supabase) {
+        throw new Error('No fue posible conectar con la base de datos para eliminar el equipo.');
+      }
+      let delQuery = supabase.from('equipos_electronica').delete();
+      delQuery = isUuidValue(target) ? delQuery.eq('id', target) : delQuery.ilike('placa', placaRef);
+      const { error } = await delQuery.select();
+      if (error) {
+        throw new Error(buildDeleteErrorMessage(error, 'equipo de electrónica'));
       }
     }
 
-    // Registrar en auditoría / movimientos con usuario real
+    const unidades = Number(itemMeta?.cantidad ?? 1) || 0;
     try {
       await registrarAuditoria({
         tipo: 'Baja',
-        elemento: itemMeta?.nombre || `Equipo de Electrónica (${placa})`,
-        id_referencia: placa,
-        cantidad: Number(itemMeta?.cantidad) || 1,
+        elemento: itemMeta?.nombre || `Equipo de Electrónica (${placaRef})`,
+        id_referencia: placaRef,
+        cantidad: Math.max(1, unidades),
         sede: itemMeta?.sede || 'Medellín',
-        motivo: `Baja técnica de equipo de electrónica (${placa}). Motivo: ${motivo}`,
+        motivo: `Eliminación permanente de equipo de electrónica (${placaRef}) — Unidades registradas: ${unidades}`,
       });
     } catch (_) { }
 
-    return { ok: true, placa };
+    return { ok: true, placa: placaRef };
   },
+
+  deleteElectronica: (...args) => inventoryApi.deleteEquipoElectronica(...args),
 
   // 4. Historial Universal y Auditoría
   getHistorial: async (params = {}, options = {}) => {

@@ -442,6 +442,61 @@ app.put('/api/consumibles/:id', async (req, res) => {
   }
 });
 
+const formatForeignKeyDeleteError = (err, entidadLabel = 'registro') => {
+  const detailText = `${err?.message || ''} ${err?.detail || ''} ${err?.constraint || ''}`.toLowerCase();
+  let dependencia = 'registros históricos o movimientos vinculados';
+  if (detailText.includes('entregas_consumibles')) {
+    dependencia = 'entregas de consumibles registradas';
+  } else if (detailText.includes('remisiones_consumibles')) {
+    dependencia = 'remisiones de entrega registradas';
+  } else if (detailText.includes('items_solicitud')) {
+    dependencia = 'solicitudes de inventario vinculadas';
+  } else if (detailText.includes('prestamos')) {
+    dependencia = 'préstamos registrados';
+  }
+  return `No se puede eliminar este ${entidadLabel} porque tiene ${dependencia} en el historial (restricción de integridad referencial 23503).`;
+};
+
+const assertAdminDeleteCaller = async (req, res) => {
+  const authHeader = String(req.headers?.authorization || '');
+  if (!authHeader.startsWith('Bearer ')) return true;
+  const caller = await decodeCallerFromRequest(req);
+  if (!caller || caller.expired || caller.invalid) {
+    res.status(401).json({ success: false, message: 'Sesión expirada o token inválido para eliminar.' });
+    return false;
+  }
+  if (caller.rol !== 'administrador') {
+    res.status(403).json({ success: false, message: 'Solo un usuario Administrador puede eliminar registros del inventario.' });
+    return false;
+  }
+  return true;
+};
+
+app.delete('/api/consumibles/:id', async (req, res) => {
+  try {
+    if (!(await assertAdminDeleteCaller(req, res))) return;
+    const targetId = String(req.params.id || '').trim();
+    const deleted = await pool.query(
+      'DELETE FROM consumibles WHERE LOWER(id) = LOWER($1) RETURNING *',
+      [targetId]
+    );
+    if (deleted.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Consumible no encontrado' });
+    }
+    res.json({ success: true, data: deleted.rows[0] });
+  } catch (err) {
+    console.error('Error al eliminar consumible:', err);
+    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
+      return res.status(409).json({
+        success: false,
+        code: '23503',
+        message: formatForeignKeyDeleteError(err, 'consumible'),
+      });
+    }
+    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el consumible' });
+  }
+});
+
 // Helpers dinámicos de introspección de columnas reales en PostgreSQL (evita errores por columnas opcionales)
 const tableColumnsCache = new Map();
 const getTableColumnSet = async (clientOrPool, tableName) => {
@@ -626,6 +681,31 @@ app.put('/api/equipos-electronica/:placa', async (req, res) => {
   }
 });
 
+app.delete('/api/equipos-electronica/:placa', async (req, res) => {
+  try {
+    if (!(await assertAdminDeleteCaller(req, res))) return;
+    const target = String(req.params.placa || '').trim();
+    const deleted = await pool.query(
+      'DELETE FROM equipos_electronica WHERE LOWER(placa) = LOWER($1) OR id::text = $1 RETURNING *',
+      [target]
+    );
+    if (deleted.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Equipo de electrónica no encontrado' });
+    }
+    res.json({ success: true, data: deleted.rows[0] });
+  } catch (err) {
+    console.error('Error al eliminar equipo de electrónica:', err);
+    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
+      return res.status(409).json({
+        success: false,
+        code: '23503',
+        message: formatForeignKeyDeleteError(err, 'equipo de electrónica'),
+      });
+    }
+    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el equipo de electrónica' });
+  }
+});
+
 app.get('/api/papeleria', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM papeleria ORDER BY id ASC');
@@ -708,6 +788,31 @@ app.put('/api/papeleria/:id', async (req, res) => {
   }
 });
 
+app.delete('/api/papeleria/:id', async (req, res) => {
+  try {
+    if (!(await assertAdminDeleteCaller(req, res))) return;
+    const targetId = String(req.params.id || '').trim();
+    const deleted = await pool.query(
+      'DELETE FROM papeleria WHERE LOWER(id) = LOWER($1) RETURNING *',
+      [targetId]
+    );
+    if (deleted.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Insumo de papelería no encontrado' });
+    }
+    res.json({ success: true, data: deleted.rows[0] });
+  } catch (err) {
+    console.error('Error al eliminar papeleria:', err);
+    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
+      return res.status(409).json({
+        success: false,
+        code: '23503',
+        message: formatForeignKeyDeleteError(err, 'insumo de papelería'),
+      });
+    }
+    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el insumo de papelería' });
+  }
+});
+
 app.get('/api/mobiliario', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM mobiliario ORDER BY COALESCE(created_at, NOW()) DESC');
@@ -779,6 +884,31 @@ app.put('/api/mobiliario/:placa', async (req, res) => {
   } catch (err) {
     console.error('Error al actualizar mobiliario:', err);
     res.status(500).json({ success: false, error: err.message || 'Error al actualizar mobiliario' });
+  }
+});
+
+app.delete('/api/mobiliario/:placa', async (req, res) => {
+  try {
+    if (!(await assertAdminDeleteCaller(req, res))) return;
+    const target = String(req.params.placa || '').trim();
+    const deleted = await pool.query(
+      'DELETE FROM mobiliario WHERE LOWER(placa) = LOWER($1) OR id::text = $1 RETURNING *',
+      [target]
+    );
+    if (deleted.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Registro de mobiliario no encontrado' });
+    }
+    res.json({ success: true, data: deleted.rows[0] });
+  } catch (err) {
+    console.error('Error al eliminar mobiliario:', err);
+    if (err.code === '23503' || String(err.message || '').toLowerCase().includes('foreign key')) {
+      return res.status(409).json({
+        success: false,
+        code: '23503',
+        message: formatForeignKeyDeleteError(err, 'registro de mobiliario'),
+      });
+    }
+    res.status(500).json({ success: false, message: err.message || 'Error al eliminar el registro de mobiliario' });
   }
 });
 

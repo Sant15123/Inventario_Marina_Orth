@@ -189,6 +189,7 @@ export default function InventarioView({
   items = [],
   searchTerm = '',
   onClearSearch,
+  onItemDeleted,
   loading = false,
   error = null,
   isRetryingOrSlow = false,
@@ -283,6 +284,20 @@ export default function InventarioView({
 
   // Hook del sistema de notificaciones/alertas personalizadas FMO
   const { showEditSuccess, showConfirmBaja, showConfirmAction, showNewItemSuccess, showLoanSuccess, showError, showInfo, showSuccess } = useToast();
+
+  const confirmPermanentDelete = ({ codigo, nombre, unidades = 0, seccionLabel = 'Inventario', onConfirm }) => {
+    const qty = Number.isFinite(Number(unidades)) ? Math.max(0, Number(unidades)) : 0;
+    const unitWord = qty === 1 ? 'unidad registrada' : 'unidades registradas';
+    showConfirmAction({
+      title: `¿Eliminar permanentemente ${codigo ? `[${codigo}]` : ''}?`,
+      subtitle: `Eliminación definitiva · ${seccionLabel}`,
+      message: `¿Eliminar permanentemente "${nombre || 'ítem'}" (${codigo || 'S/C'})? Esta acción borrará el registro completo del catálogo y sus ${qty} ${unitWord}.`,
+      confirmText: 'Eliminar permanentemente',
+      cancelText: 'Cancelar',
+      isDanger: true,
+      onConfirm,
+    });
+  };
 
   // Sincronizar si cambian las props iniciales
   useEffect(() => {
@@ -728,24 +743,34 @@ export default function InventarioView({
   const handleDeleteElectronica = (item) => {
     const placa = item.placa || item.id || item.code;
     const nombre = item.nombre || item.material || item.name || 'Equipo de Electrónica';
-    showConfirmBaja({
+    const unidades = Number(item.cantidad ?? 1) || 0;
+    confirmPermanentDelete({
       codigo: placa,
       nombre,
+      unidades,
+      seccionLabel: 'Equipos de Electrónica',
       onConfirm: async () => {
         try {
+          setLocalLoading(true);
           await inventoryApi.deleteEquipoElectronica(
             placa,
-            'Baja técnica registrada por el usuario',
+            'Eliminación permanente del catálogo',
             {
+              id: item.id,
+              placa,
               nombre,
               sede: item.sede || 'Medellín',
-              cantidad: Number(item.cantidad) || 1,
+              cantidad: unidades,
             }
           );
-          setElectronica((prev) => prev.filter((e) => (e.placa || e.id) !== placa));
-          showEditSuccess(nombre, `Equipo con placa ${placa} dado de baja exitosamente.`);
+          setElectronica((prev) => prev.filter((e) => (e.placa || e.id) !== placa && e.id !== item.id));
+          if (typeof onItemDeleted === 'function') onItemDeleted(placa);
+          if (typeof onClearSearch === 'function') onClearSearch();
+          showSuccess('Equipo eliminado', `${nombre} (${placa}) fue eliminado permanentemente del catálogo.`);
         } catch (err) {
-          showError('Error', err.message || 'No se pudo dar de baja el equipo.');
+          showError('No se pudo eliminar el equipo', err.message || 'Ocurrió un error al eliminar el equipo.');
+        } finally {
+          setLocalLoading(false);
         }
       },
     });
@@ -981,88 +1006,72 @@ export default function InventarioView({
     setModalRegistroMobiliarioOpen(true);
   };
 
-  // Eliminación / Baja con confirmación para Papelería y Mobiliario
+  // Eliminación completa con confirmación para Papelería y Mobiliario
   const handleDeletePapeleria = (item) => {
     const nombreItem = item.material || item.name || item.id;
-    showConfirmBaja({
+    const unidades = Number(item.disponible ?? item.quantity ?? 0) || 0;
+    confirmPermanentDelete({
       codigo: item.id,
       nombre: nombreItem,
+      unidades,
+      seccionLabel: 'Papelería',
       onConfirm: async () => {
-        setPapeleria((prev) => prev.filter((p) => p.id !== item.id));
         try {
-          if (supabase) {
-            await supabase
-              .from('papeleria')
-              .delete()
-              .eq('id', item.id);
-          }
-          await inventoryApi.remove(item.id);
-        } catch (e) {
-          // OK si falla endpoint api secundario
-        }
-        try {
-          await registrarAuditoria({
-            tipo: 'Baja',
-            elemento: nombreItem,
-            id_referencia: item.id,
-            cantidad: Number(item.disponible ?? item.quantity ?? 1) || 1,
+          setLocalLoading(true);
+          await inventoryApi.deletePapeleria(item.id, {
+            nombre: nombreItem,
+            cantidad: unidades,
             sede: item.ubicacion || item.sede || 'Medellín',
-            motivo: `Baja / eliminación de insumo de papelería (${item.id})`,
           });
-        } catch (_) {}
+          setPapeleria((prev) => prev.filter((p) => p.id !== item.id));
+          if (typeof onItemDeleted === 'function') onItemDeleted(item.id);
+          setLocalItems((prev) => prev.filter((x) => String(x.id).toLowerCase() !== String(item.id).toLowerCase()));
+          if (typeof onClearSearch === 'function') onClearSearch();
+          showSuccess('Insumo eliminado', `${nombreItem} (${item.id}) fue eliminado permanentemente del catálogo.`);
+        } catch (err) {
+          showError('No se pudo eliminar el insumo', err.message || 'No se pudo eliminar el registro de papelería.');
+        } finally {
+          setLocalLoading(false);
+        }
       },
     });
   };
 
   const handleEliminarMobiliario = async (item) => {
-    const toast = {
-      success: (msg) => showSuccess('Baja Registrada', msg),
-      error: (msg) => showError('Error al dar de baja', msg),
-    };
+    const code = item.placa || item.code || item.id;
+    const nombreItem = item.nombre || item.descripcion || item.elemento || item.name || 'Mobiliario';
+    const unidades = Number(item.cantidad ?? item.disponible ?? 1) || 0;
 
     try {
-      // 1. Eliminar el registro en la tabla mobiliario
-      if (supabase) {
-        let deleteQuery = supabase.from('mobiliario').delete();
-        if (item.id) {
-          deleteQuery = deleteQuery.eq('id', item.id);
-        } else {
-          deleteQuery = deleteQuery.eq('placa', item.placa);
-        }
-        const { error: errorDelete } = await deleteQuery;
-        if (errorDelete) throw errorDelete;
-      }
+      setLocalLoading(true);
+      await inventoryApi.deleteMobiliario(item.id || code, {
+        placa: code,
+        nombre: nombreItem,
+        cantidad: unidades,
+        sede: item.sede || item.espacio_asignado || 'Medellín',
+      });
 
-      try {
-        await inventoryApi.remove(item.placa || item.id);
-      } catch (_) {}
-
-      // 2. Registrar movimiento único en historial con usuario autenticado real
-      try {
-        await registrarAuditoria({
-          tipo: 'Baja',
-          elemento: item.nombre || item.descripcion || item.elemento || 'Mobiliario',
-          id_referencia: item.codigo || item.placa || item.id,
-          cantidad: Number(item.cantidad) || 1,
-          sede: item.sede || item.espacio_asignado || 'Medellín',
-          motivo: 'Baja de mobiliario por descarte o eliminación de inventario',
-        });
-      } catch (_) {}
-
-      // 3. Actualizar estado local
       setMobiliario((prev) => prev.filter((m) => m.id !== item.id && (!item.placa || m.placa !== item.placa)));
-      toast.success('Mobiliario eliminado y registrado en el historial de bajas');
+      if (typeof onItemDeleted === 'function') onItemDeleted(code);
+      if (typeof onClearSearch === 'function') onClearSearch();
+      showSuccess('Mobiliario eliminado', `${nombreItem} (${code}) fue eliminado permanentemente del catálogo.`);
     } catch (err) {
-      console.error('Error al dar de baja:', err);
-      toast.error('No se pudo eliminar el mobiliario');
+      console.error('Error al eliminar mobiliario:', err);
+      showError('No se pudo eliminar el mobiliario', err.message || 'No se pudo eliminar el registro de mobiliario.');
+    } finally {
+      setLocalLoading(false);
     }
   };
 
   const handleDeleteMobiliario = (item) => {
     const code = item.placa || item.code || item.id;
-    showConfirmBaja({
+    const nombre = item.nombre || item.material || item.name || 'Mobiliario';
+    const unidades = Number(item.cantidad ?? item.disponible ?? 1) || 0;
+    confirmPermanentDelete({
       codigo: code,
-      nombre: item.nombre || item.material || item.name,
+      nombre,
+      unidades,
+      seccionLabel: 'Mobiliario',
       onConfirm: async () => {
         await handleEliminarMobiliario(item);
       },
@@ -1410,22 +1419,41 @@ export default function InventarioView({
   // Estado para Modal Institucional de Baja de Consumibles
   const [consumibleParaBaja, setConsumibleParaBaja] = useState(null);
 
-  // Manejador para abrir modal institucional de baja con validaciones previas de stock y estado
+  // Manejador para eliminación completa de consumible con confirmación (disponible = 0 o > 0)
   const handleDeleteConsumable = (item) => {
-    const stock = Number(item.disponible ?? item.quantity ?? item.stock ?? 0);
-    const esBaja = (item.estado || '').toLowerCase().trim() === 'baja';
-
-    if (esBaja) {
-      showError('Material en baja', 'No es posible dar de baja este insumo: el material ya cuenta con estado de Baja o se encuentra completamente retirado.');
-      return;
-    }
-
-    if (stock <= 0) {
-      showError('Stock no disponible', 'No es posible dar de baja este insumo: el stock disponible ya es 0.');
-      return;
-    }
-
-    setConsumibleParaBaja(item);
+    const stock = Number(item.disponible ?? item.quantity ?? item.stock ?? 0) || 0;
+    const nombreItem = item.material || item.name || item.id;
+    confirmPermanentDelete({
+      codigo: item.id,
+      nombre: nombreItem,
+      unidades: stock,
+      seccionLabel: 'Consumibles de Robótica',
+      onConfirm: async () => {
+        try {
+          setLocalLoading(true);
+          await inventoryApi.deleteConsumible(item.id, {
+            nombre: nombreItem,
+            cantidad: stock,
+            sede: item.ubicacion || item.sede || 'Medellín',
+          });
+          setLocalItems((prev) => prev.filter((x) => String(x.id).toLowerCase() !== String(item.id).toLowerCase()));
+          if (typeof onItemDeleted === 'function') onItemDeleted(item.id);
+          if (typeof onClearSearch === 'function') onClearSearch();
+          try {
+            if (onRetry) {
+              await onRetry();
+            }
+          } catch (refreshErr) {
+            console.warn('Advertencia secundaria al refrescar tras eliminar consumible:', refreshErr);
+          }
+          showSuccess('Consumible eliminado', `${nombreItem} (${item.id}) fue eliminado permanentemente del catálogo.`);
+        } catch (err) {
+          showError('No se pudo eliminar el consumible', err.message || 'No se pudo eliminar el consumible.');
+        } finally {
+          setLocalLoading(false);
+        }
+      },
+    });
   };
 
   const handleConfirmarBajaConsumible = async ({ materialId, cantidadBaja, motivo }) => {
@@ -4526,12 +4554,12 @@ export default function InventarioView({
                               </button>
                             )}
 
-                            {/* 🗑️ Baja / Eliminar */}
+                            {/* 🗑️ Eliminar permanentemente (Solo Administrador) */}
                             {isAdmin && (
                               <button
                                 type="button"
                                 className="btn-icon-crud shrink-0"
-                                title="Dar de baja equipo de electrónica"
+                                title="Eliminar permanentemente del catálogo"
                                 onClick={() => handleDeleteElectronica(e)}
                                 style={{
                                   width: '28px',
@@ -5004,50 +5032,37 @@ export default function InventarioView({
                               </button>
                             )}
 
-                            {/* 🗑️ Dar de Baja / Eliminar (Solo Administrador) */}
-                            {isAdmin && (() => {
-                              const stock = Number(it.disponible ?? it.quantity ?? it.stock ?? 0);
-                              const esBaja = (it.estado || '').toLowerCase().trim() === 'baja';
-                              const deshabilitado = stock <= 0 || esBaja;
-
-                              return (
-                                <button
-                                  type="button"
-                                  className="btn-icon-crud shrink-0"
-                                  title={
-                                    esBaja
-                                      ? "Material ya retirado / Dado de baja"
-                                      : stock <= 0
-                                      ? "No es posible dar de baja: stock disponible en 0"
-                                      : "Dar de baja material / insumo"
-                                  }
-                                  onClick={() => handleDeleteConsumable(it)}
-                                  style={{
-                                    width: '28px',
-                                    height: '28px',
-                                    flexShrink: 0,
-                                    background: deshabilitado ? 'rgba(148, 163, 184, 0.12)' : 'rgba(239, 68, 68, 0.1)',
-                                    border: deshabilitado ? '1px solid rgba(148, 163, 184, 0.25)' : '1px solid rgba(239, 68, 68, 0.3)',
-                                    borderRadius: '6px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    cursor: deshabilitado ? 'not-allowed' : 'pointer',
-                                    opacity: deshabilitado ? 0.4 : 1,
-                                    color: deshabilitado ? '#94a3b8' : 'var(--red, #ef4444)',
-                                    transition: 'all 0.15s ease',
-                                  }}
-                                >
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M3 6h18" />
-                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                                    <line x1="10" x2="10" y1="11" y2="17" />
-                                    <line x1="14" x2="14" y1="11" y2="17" />
-                                  </svg>
-                                </button>
-                              );
-                            })()}
+                            {/* 🗑️ Eliminar permanentemente del catálogo (Solo Administrador) */}
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="btn-icon-crud shrink-0"
+                                title="Eliminar permanentemente del catálogo"
+                                onClick={() => handleDeleteConsumable(it)}
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  flexShrink: 0,
+                                  background: 'rgba(239, 68, 68, 0.1)',
+                                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                                  borderRadius: '6px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: 'pointer',
+                                  color: 'var(--red, #ef4444)',
+                                  transition: 'all 0.15s ease',
+                                }}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M3 6h18" />
+                                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                                  <line x1="10" x2="10" y1="11" y2="17" />
+                                  <line x1="14" x2="14" y1="11" y2="17" />
+                                </svg>
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -5520,12 +5535,12 @@ export default function InventarioView({
                               </button>
                             )}
 
-                            {/* 🗑️ Eliminar (Solo Administrador) */}
+                            {/* 🗑️ Eliminar permanentemente (Solo Administrador) */}
                             {isAdmin && (
                               <button
                                 type="button"
                                 className="btn-icon-crud shrink-0"
-                                title="Eliminar material"
+                                title="Eliminar permanentemente del catálogo"
                                 onClick={() => handleDeletePapeleria(it)}
                                 style={{
                                   width: '28px',
@@ -5904,12 +5919,12 @@ export default function InventarioView({
                               </button>
                             )}
 
-                            {/* 🗑️ Eliminar (Solo Administrador) */}
+                            {/* 🗑️ Eliminar permanentemente (Solo Administrador) */}
                             {isAdmin && (
                               <button
                                 type="button"
                                 className="btn-icon-crud shrink-0"
-                                title="Dar de baja o eliminar mobiliario"
+                                title="Eliminar permanentemente del catálogo"
                                 onClick={() => handleDeleteMobiliario(m)}
                                 style={{
                                   width: '28px',

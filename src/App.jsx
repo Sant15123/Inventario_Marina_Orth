@@ -1550,6 +1550,17 @@ function App() {
                       items={items}
                       searchTerm={searchTerm}
                       onClearSearch={() => setSearchTerm('')}
+                      onItemDeleted={(deletedIdOrPlaca) => {
+                        const key = String(deletedIdOrPlaca || '').trim().toLowerCase();
+                        if (!key) return;
+                        setItems((prev) =>
+                          prev.filter(
+                            (it) =>
+                              String(it.id || '').trim().toLowerCase() !== key &&
+                              String(it.placa || '').trim().toLowerCase() !== key
+                          )
+                        );
+                      }}
                       loading={loading}
                       error={apiError}
                       isRetryingOrSlow={isRetryingOrSlow}
