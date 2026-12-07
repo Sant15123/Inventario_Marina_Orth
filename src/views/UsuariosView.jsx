@@ -177,13 +177,15 @@ export default function UsuariosView({
 
   // 3. Filtrado reactivo de usuarios conectado al buscador del header superior y pestaña de rol
   const usuariosFiltrados = useMemo(() => {
-    const query = (searchTerm || busquedaGlobal || '').toLowerCase().trim();
-    const tabActual = (activeTab || 'todos').toLowerCase().trim();
+    const safeUsuarios = Array.isArray(usuariosUnicos) ? usuariosUnicos : [];
+    const query = String(searchTerm || busquedaGlobal || '').toLowerCase().trim();
+    const tabActual = String(activeTab || 'todos').toLowerCase().trim();
 
-    return usuariosUnicos.filter((usuario) => {
+    return safeUsuarios.filter((usuario) => {
+      if (!usuario || typeof usuario !== 'object') return false;
       // 1. Filtro estricto por Rol (Ver Todos, Admins, Coordinadores, Supervisores, Operadores, Usuarios)
       if (tabActual !== 'todos') {
-        const rolNormalizado = (usuario.rol || '').toLowerCase().trim();
+        const rolNormalizado = String(usuario.rol ?? '').toLowerCase().trim();
         if (rolNormalizado !== tabActual) {
           return false;
         }
@@ -191,12 +193,12 @@ export default function UsuariosView({
 
       // 2. Filtro por el Buscador Superior
       if (query !== '') {
-        const matchNombre = (usuario.nombre || usuario.nombre_completo || '').toLowerCase().includes(query);
-        const matchDocumento = String(usuario.documento || '').toLowerCase().includes(query);
-        const matchEmail = (usuario.email || '').toLowerCase().includes(query);
-        const matchCargo = (usuario.cargo || '').toLowerCase().includes(query);
-        const matchSede = (usuario.sede || '').toLowerCase().includes(query);
-        const matchTelefono = (usuario.telefono || '').toLowerCase().includes(query);
+        const matchNombre = String(usuario.nombre ?? usuario.nombre_completo ?? '').toLowerCase().includes(query);
+        const matchDocumento = String(usuario.documento ?? '').toLowerCase().includes(query);
+        const matchEmail = String(usuario.email ?? '').toLowerCase().includes(query);
+        const matchCargo = String(usuario.cargo ?? '').toLowerCase().includes(query);
+        const matchSede = String(usuario.sede ?? '').toLowerCase().includes(query);
+        const matchTelefono = String(usuario.telefono ?? '').toLowerCase().includes(query);
 
         return matchNombre || matchDocumento || matchEmail || matchCargo || matchSede || matchTelefono;
       }
@@ -670,7 +672,7 @@ export default function UsuariosView({
             />
           ) : (
             <>
-              <table style={{ tableLayout: 'fixed', width: '100%', borderCollapse: 'collapse' }}>
+              <table translate="no" style={{ tableLayout: 'fixed', width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
                     <th style={{ width: isAdmin ? '12%' : '14%', padding: '10px 8px', textAlign: 'center' }}>DOCUMENTO</th>

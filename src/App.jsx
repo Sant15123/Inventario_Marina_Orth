@@ -18,6 +18,7 @@ import LoginView from './views/LoginView';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import LoginWelcomeOverlay from './components/auth/LoginWelcomeOverlay';
 import DarkModeExperimentalToast from './components/common/DarkModeExperimentalToast';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 import { useAuth } from './context/AuthContext';
 import { useSessionGuard } from './hooks/useSessionGuard';
@@ -456,7 +457,10 @@ function App() {
           };
 
           const existingEq = newItems.find(
-            (it) => it.itemType === 'equipo' && it.name.toLowerCase() === a.nombre.toLowerCase()
+            (it) =>
+              it &&
+              it.itemType === 'equipo' &&
+              String(it.name ?? '').toLowerCase() === String(a?.nombre ?? '').toLowerCase()
           );
 
           if (existingEq) {
@@ -962,58 +966,71 @@ function App() {
   };
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchResetKey, setSearchResetKey] = useState(0);
+
+  const handleClearSearch = useCallback(() => {
+    setSearchTerm('');
+    setSearchResetKey((prev) => prev + 1);
+  }, []);
 
   // Limpiar la barra de búsqueda y filtros al cambiar de pestaña o módulo en el dashboard
   useEffect(() => {
-    setSearchTerm('');
+    handleClearSearch();
     if (currentView !== 'prestamos') {
       setPrestamosParams({ section: 'all', estado: 'todos' });
     }
-  }, [currentView]);
+  }, [currentView, handleClearSearch]);
 
   // Filtro de búsqueda rápida
   const filteredItems = useMemo(() => {
-    if (!searchTerm.trim()) return items;
-    const term = searchTerm.toLowerCase().trim();
-    return items.filter((it) => {
+    const safeItems = Array.isArray(items) ? items : [];
+    const term = String(searchTerm ?? '').toLowerCase().trim();
+    if (!term) return safeItems;
+    return safeItems.filter((it) => {
+      if (!it || typeof it !== 'object') return false;
       const matchBasic =
-        (it.name && it.name.toLowerCase().includes(term)) ||
-        (it.category && it.category.toLowerCase().includes(term)) ||
-        (it.location && it.location.toLowerCase().includes(term)) ||
-        (it.sede && it.sede.toLowerCase().includes(term)) ||
-        (it.placa && it.placa.toLowerCase().includes(term)) ||
-        (it.id && String(it.id).toLowerCase().includes(term)) ||
-        (it.modelo && it.modelo.toLowerCase().includes(term)) ||
-        (it.serial && it.serial.toLowerCase().includes(term)) ||
-        (it.responsable && it.responsable.toLowerCase().includes(term)) ||
-        (it.custodio && it.custodio.toLowerCase().includes(term));
+        String(it.name ?? '').toLowerCase().includes(term) ||
+        String(it.category ?? '').toLowerCase().includes(term) ||
+        String(it.location ?? '').toLowerCase().includes(term) ||
+        String(it.sede ?? '').toLowerCase().includes(term) ||
+        String(it.placa ?? '').toLowerCase().includes(term) ||
+        String(it.id ?? '').toLowerCase().includes(term) ||
+        String(it.modelo ?? '').toLowerCase().includes(term) ||
+        String(it.serial ?? '').toLowerCase().includes(term) ||
+        String(it.responsable ?? '').toLowerCase().includes(term) ||
+        String(it.custodio ?? '').toLowerCase().includes(term);
 
-      const matchUnits =
-        it.units &&
-        it.units.some(
-          (u) =>
-            (u.code && u.code.toLowerCase().includes(term)) ||
-            (u.placa && u.placa.toLowerCase().includes(term)) ||
-            (u.model && u.model.toLowerCase().includes(term)) ||
-            (u.serial && u.serial.toLowerCase().includes(term)) ||
-            (u.responsable && u.responsable.toLowerCase().includes(term)) ||
-            (u.custodio && u.custodio.toLowerCase().includes(term))
-        );
+      const safeUnits = Array.isArray(it.units) ? it.units : [];
+      const matchUnits = safeUnits.some(
+        (u) =>
+          u &&
+          typeof u === 'object' &&
+          (String(u.code ?? '').toLowerCase().includes(term) ||
+            String(u.placa ?? '').toLowerCase().includes(term) ||
+            String(u.model ?? '').toLowerCase().includes(term) ||
+            String(u.serial ?? '').toLowerCase().includes(term) ||
+            String(u.responsable ?? '').toLowerCase().includes(term) ||
+            String(u.custodio ?? '').toLowerCase().includes(term))
+      );
 
       return matchBasic || matchUnits;
     });
   }, [items, searchTerm]);
 
   const filteredMovements = useMemo(() => {
-    if (!searchTerm.trim()) return movements;
-    const term = searchTerm.toLowerCase();
-    return movements.filter(
-      (m) =>
-        m.itemName.toLowerCase().includes(term) ||
-        (m.person && m.person.toLowerCase().includes(term)) ||
-        (m.motive && m.motive.toLowerCase().includes(term)) ||
-        (m.unitCodes && m.unitCodes.some((c) => c.toLowerCase().includes(term)))
-    );
+    const safeMovements = Array.isArray(movements) ? movements : [];
+    const term = String(searchTerm ?? '').toLowerCase().trim();
+    if (!term) return safeMovements;
+    return safeMovements.filter((m) => {
+      if (!m || typeof m !== 'object') return false;
+      const safeUnitCodes = Array.isArray(m.unitCodes) ? m.unitCodes : [];
+      return (
+        String(m.itemName ?? '').toLowerCase().includes(term) ||
+        String(m.person ?? '').toLowerCase().includes(term) ||
+        String(m.motive ?? '').toLowerCase().includes(term) ||
+        safeUnitCodes.some((c) => String(c ?? '').toLowerCase().includes(term))
+      );
+    });
   }, [movements, searchTerm]);
 
   // Manejadores de acciones con sincronización a la API de PostgreSQL
@@ -1449,7 +1466,7 @@ function App() {
   };
 
   return (
-    <>
+    <ErrorBoundary onReset={handleClearSearch}>
       <Routes>
       {/* RUTA DE INICIO DE SESION INSTITUCIONAL */}
       <Route
@@ -1503,6 +1520,7 @@ function App() {
                   viewTitle={activeViewTitle}
                   onOpenMobileMenu={() => setMobileSidebarOpen(true)}
                   searchTerm={searchTerm}
+                  searchResetKey={searchResetKey}
                   onSearchChange={setSearchTerm}
                   placeholder={
                     currentView === 'usuarios'
@@ -1519,6 +1537,13 @@ function App() {
                 />
 
                 <main className="main-content">
+                  <ErrorBoundary
+                    resetKey={currentView}
+                    onReset={() => {
+                      handleClearSearch();
+                      refreshFromApi({ silent: true });
+                    }}
+                  >
                   {/* VISTA SIMPLIFICADA PARA ROL USUARIO: MIS SOLICITUDES Y ASIGNACIONES */}
                   {currentView === 'mi-panel' && (
                     <MiPanelUsuarioView
@@ -1549,7 +1574,7 @@ function App() {
                     <InventarioView
                       items={items}
                       searchTerm={searchTerm}
-                      onClearSearch={() => setSearchTerm('')}
+                      onClearSearch={handleClearSearch}
                       onItemDeleted={(deletedIdOrPlaca) => {
                         const key = String(deletedIdOrPlaca || '').trim().toLowerCase();
                         if (!key) return;
@@ -1661,6 +1686,7 @@ function App() {
                       onRetry={refreshFromApi}
                     />
                   )}
+                  </ErrorBoundary>
                 </main>
 
                 <footer className="app-footer w-full mt-auto">
@@ -1686,7 +1712,7 @@ function App() {
           setShowDarkModeToast(false);
         }}
       />
-    </>
+    </ErrorBoundary>
   );
 }
 

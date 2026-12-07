@@ -23,7 +23,7 @@ import {
   NuevasTecnologiasIcon,
   TeachLabsIcon,
 } from '../components/common/FmoProgramIcons';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { QrCode, Eye, Pencil, Trash2, X, Laptop, Cpu, Plug, FileText, Armchair, Printer, Plus, Package } from 'lucide-react';
 import ModalQR from '../components/modals/ModalQR';
@@ -313,40 +313,59 @@ export default function InventarioView({
   const [localLoading, setLocalLoading] = useState(false);
   const [localError, setLocalError] = useState(null);
 
+  const consumiblesFetchRef = useRef({ controller: null, requestId: 0 });
+  const papeleriaFetchRef = useRef({ controller: null, requestId: 0 });
+  const mobiliarioFetchRef = useRef({ controller: null, requestId: 0 });
+  const electronicaFetchRef = useRef({ controller: null, requestId: 0 });
+
   // Función para recargar consumibles y activos desde el backend
-  const cargarConsumibles = async () => {
+  const cargarConsumibles = useCallback(async () => {
+    consumiblesFetchRef.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = ++consumiblesFetchRef.current.requestId;
+    consumiblesFetchRef.current.controller = controller;
+    const { signal } = controller;
+
     try {
       setLocalLoading(true);
       setLocalError(null);
       if (onRetry) {
         await onRetry();
+        if (signal.aborted || requestId !== consumiblesFetchRef.current.requestId) return;
         setLocalItems([]);
       } else {
         const [activosData, consumiblesData] = await Promise.all([
-          inventoryApi.getActivos(),
-          inventoryApi.getConsumibles(),
+          inventoryApi.getActivos({ signal }),
+          inventoryApi.getConsumibles({ signal }),
         ]);
+
+        if (signal.aborted || requestId !== consumiblesFetchRef.current.requestId) return;
 
         const loaded = [];
         if (Array.isArray(consumiblesData)) {
           consumiblesData.forEach((c) => {
-            loaded.push(mapConsumibleItem(c));
+            if (c && typeof c === 'object') loaded.push(mapConsumibleItem(c));
           });
         }
 
         if (Array.isArray(activosData)) {
           activosData.forEach((a) => {
-            loaded.push(mapEquipoItem(a));
+            if (a && typeof a === 'object') loaded.push(mapEquipoItem(a));
           });
         }
         setLocalItems(sortItemsByCodigoNatural(loaded));
       }
     } catch (err) {
-      setLocalError(err.message || 'Error al conectar con la base de datos');
+      if (signal.aborted || err?.name === 'AbortError') return;
+      if (requestId === consumiblesFetchRef.current.requestId) {
+        setLocalError(err.message || 'Error al conectar con la base de datos');
+      }
     } finally {
-      setLocalLoading(false);
+      if (!signal.aborted && requestId === consumiblesFetchRef.current.requestId) {
+        setLocalLoading(false);
+      }
     }
-  };
+  }, [onRetry]);
 
   // Consulta automática al montar solo si es modo autónomo o no hay carga global en curso
   useEffect(() => {
@@ -634,54 +653,85 @@ export default function InventarioView({
   const [loadingPapeleria, setLoadingPapeleria] = useState(false);
 
   // Consulta prioritaria vía Express/Supabase para PAPELERÍA (sin datos de prueba o caché local)
-  const cargarPapeleria = async () => {
+  const cargarPapeleria = useCallback(async () => {
+    papeleriaFetchRef.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = ++papeleriaFetchRef.current.requestId;
+    papeleriaFetchRef.current.controller = controller;
+    const { signal } = controller;
+
     try {
       setLoadingPapeleria(true);
-      const data = await inventoryApi.getPapeleria();
+      const data = await inventoryApi.getPapeleria({ signal });
+      if (signal.aborted || requestId !== papeleriaFetchRef.current.requestId) return;
 
       if (Array.isArray(data) && data.length > 0) {
-        const cleanData = data.filter((p) => !String(p.id).toLowerCase().includes('prueba') && !String(p.id).toLowerCase().includes('pape5016') && !String(p.material || '').toLowerCase().includes('prueba'));
+        const cleanData = data.filter(
+          (p) =>
+            p &&
+            typeof p === 'object' &&
+            !String(p.id ?? '').toLowerCase().includes('prueba') &&
+            !String(p.id ?? '').toLowerCase().includes('pape5016') &&
+            !String(p.material ?? '').toLowerCase().includes('prueba')
+        );
         setPapeleria(sortItemsByCodigoNatural(cleanData));
       } else {
         setPapeleria([]);
       }
     } catch (err) {
+      if (signal.aborted || err?.name === 'AbortError') return;
       console.warn('Excepción al cargar papelería:', err.message);
-      setPapeleria([]);
+      if (requestId === papeleriaFetchRef.current.requestId) {
+        setPapeleria([]);
+      }
     } finally {
-      setLoadingPapeleria(false);
+      if (!signal.aborted && requestId === papeleriaFetchRef.current.requestId) {
+        setLoadingPapeleria(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     cargarPapeleria();
-  }, []);
+  }, [cargarPapeleria]);
 
   // Estados y consulta directa para MOBILIARIO (Sin datos quemados/mock)
   const [mobiliario, setMobiliario] = useState([]);
   const [loadingMobiliario, setLoadingMobiliario] = useState(false);
 
   // Consulta prioritaria vía Express/Supabase para MOBILIARIO
-  const cargarMobiliario = async () => {
+  const cargarMobiliario = useCallback(async () => {
+    mobiliarioFetchRef.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = ++mobiliarioFetchRef.current.requestId;
+    mobiliarioFetchRef.current.controller = controller;
+    const { signal } = controller;
+
     try {
       setLoadingMobiliario(true);
       try {
         localStorage.removeItem('siga_mobiliario');
       } catch (_) {}
 
-      const data = await inventoryApi.getMobiliario();
+      const data = await inventoryApi.getMobiliario({ signal });
+      if (signal.aborted || requestId !== mobiliarioFetchRef.current.requestId) return;
       setMobiliario(sortItemsByCodigoNatural(Array.isArray(data) ? data : []));
     } catch (err) {
+      if (signal.aborted || err?.name === 'AbortError') return;
       console.warn('Excepción al cargar mobiliario:', err.message);
-      setMobiliario([]);
+      if (requestId === mobiliarioFetchRef.current.requestId) {
+        setMobiliario([]);
+      }
     } finally {
-      setLoadingMobiliario(false);
+      if (!signal.aborted && requestId === mobiliarioFetchRef.current.requestId) {
+        setLoadingMobiliario(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     cargarMobiliario();
-  }, []);
+  }, [cargarMobiliario]);
 
   // Estados y consulta directa a Supabase/API para EQUIPOS DE ELECTRÓNICA & INSTRUMENTACIÓN (SIGA-FMO)
   const [electronica, setElectronica] = useState([]);
@@ -693,18 +743,30 @@ export default function InventarioView({
   const [filterStockElectronica, setFilterStockElectronica] = useState('todos');
   const [electronicaPage, setElectronicaPage] = useState(1);
 
-  const cargarElectronica = async () => {
+  const cargarElectronica = useCallback(async () => {
+    electronicaFetchRef.current.controller?.abort();
+    const controller = new AbortController();
+    const requestId = ++electronicaFetchRef.current.requestId;
+    electronicaFetchRef.current.controller = controller;
+    const { signal } = controller;
+
     try {
       setLoadingElectronica(true);
-      const data = await inventoryApi.getEquiposElectronica();
+      const data = await inventoryApi.getEquiposElectronica({ signal });
+      if (signal.aborted || requestId !== electronicaFetchRef.current.requestId) return;
       setElectronica(sortItemsByCodigoNatural(Array.isArray(data) ? data : []));
     } catch (err) {
+      if (signal.aborted || err?.name === 'AbortError') return;
       console.warn('Excepción al cargar equipos de electrónica:', err.message);
-      setElectronica([]);
+      if (requestId === electronicaFetchRef.current.requestId) {
+        setElectronica([]);
+      }
     } finally {
-      setLoadingElectronica(false);
+      if (!signal.aborted && requestId === electronicaFetchRef.current.requestId) {
+        setLoadingElectronica(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     cargarElectronica();
@@ -718,8 +780,12 @@ export default function InventarioView({
     window.addEventListener('siga:inventario_actualizado', handleInventarioActualizado);
     return () => {
       window.removeEventListener('siga:inventario_actualizado', handleInventarioActualizado);
+      consumiblesFetchRef.current.controller?.abort();
+      papeleriaFetchRef.current.controller?.abort();
+      mobiliarioFetchRef.current.controller?.abort();
+      electronicaFetchRef.current.controller?.abort();
     };
-  }, []);
+  }, [cargarConsumibles, cargarElectronica, cargarPapeleria, cargarMobiliario]);
 
   const handleOpenCreateElectronica = () => {
     setElectronicaSeleccionada(null);
@@ -790,14 +856,24 @@ export default function InventarioView({
     const customAreas = (() => {
       try { return JSON.parse(localStorage.getItem('siga_custom_areas') || '{}'); } catch { return {}; }
     })();
+    const safeEffective = Array.isArray(effectiveItems) ? effectiveItems : [];
     const baseList = Array.isArray(papeleria) && papeleria.length > 0
       ? papeleria
-      : effectiveItems.filter((it) => it.categoria === 'Papelería' || it.category === 'Papelería' || String(it.id).toUpperCase().startsWith('PAP') || it.subtipo === 'papeleria');
-    
+      : safeEffective.filter(
+          (it) =>
+            it &&
+            typeof it === 'object' &&
+            (it.categoria === 'Papelería' ||
+              it.category === 'Papelería' ||
+              String(it.id ?? '').toUpperCase().startsWith('PAP') ||
+              it.subtipo === 'papeleria')
+        );
+
     // Filtrado estricto: excluir cualquier elemento de prueba que no guarde relación con el inventario institucional
     const normalized = baseList.filter((p) => {
-      const idStr = String(p.id || '').toLowerCase();
-      const matStr = String(p.material || p.name || '').toLowerCase();
+      if (!p || typeof p !== 'object') return false;
+      const idStr = String(p.id ?? '').toLowerCase();
+      const matStr = String(p.material ?? p.name ?? '').toLowerCase();
       return !idStr.includes('prueba') && !idStr.includes('pape5016') && !matStr.includes('prueba');
     }).map((p) => {
       const savedArea = customAreas[p.id] || customAreas[p.codigo] || customAreas[p.placa];
@@ -811,7 +887,7 @@ export default function InventarioView({
 
   // Lista unificada de Mobiliario exclusivamente desde Supabase y registros en sesión
   const rawMobiliario = useMemo(() => {
-    return sortItemsByCodigoNatural(mobiliario);
+    return sortItemsByCodigoNatural(Array.isArray(mobiliario) ? mobiliario : []);
   }, [mobiliario]);
 
   // Función auxiliar compartida para normalizar texto sin tildes y en minúsculas
@@ -914,7 +990,9 @@ export default function InventarioView({
 
   const electronicaFiltrada = useMemo(() => {
     const term = normalizeText(searchTerm);
-    const filtered = rawElectronica.filter((e) => {
+    const safeList = Array.isArray(rawElectronica) ? rawElectronica : [];
+    const filtered = safeList.filter((e) => {
+      if (!e || typeof e !== 'object') return false;
       // 1. Buscador global reactivo
       if (term && !matchesElectronicaSearch(e, term)) {
         return false;
@@ -930,8 +1008,8 @@ export default function InventarioView({
 
       // 3. Filtro Estado Operativo
       if (filterStatusElectronica !== 'todos') {
-        const itemStatus = String(e.estado || 'disponible').toLowerCase().trim();
-        if (itemStatus !== filterStatusElectronica.toLowerCase().trim()) {
+        const itemStatus = String(e.estado ?? 'disponible').toLowerCase().trim();
+        if (itemStatus !== String(filterStatusElectronica ?? '').toLowerCase().trim()) {
           return false;
         }
       }
@@ -1098,15 +1176,18 @@ export default function InventarioView({
 
   // Consumibles filtrados por stock según el botón seleccionado ('todos' | 'minimo' | 'optimo') y buscador reactivo
   const consumibles = useMemo(() => {
-    let list = rawConsumibles;
+    const safeRaw = Array.isArray(rawConsumibles) ? rawConsumibles : [];
+    let list = safeRaw;
     if (filterStockConsumibles === 'minimo') {
-      list = rawConsumibles.filter((c) => {
+      list = safeRaw.filter((c) => {
+        if (!c || typeof c !== 'object') return false;
         const disp = Number(c.disponible ?? c.quantity ?? 0);
         const min = Number(c.minimo ?? c.minStock ?? 5);
         return disp <= min;
       });
     } else if (filterStockConsumibles === 'optimo') {
-      list = rawConsumibles.filter((c) => {
+      list = safeRaw.filter((c) => {
+        if (!c || typeof c !== 'object') return false;
         const disp = Number(c.disponible ?? c.quantity ?? 0);
         const min = Number(c.minimo ?? c.minStock ?? 5);
         return disp > min;
@@ -1114,9 +1195,10 @@ export default function InventarioView({
     }
 
     if (filterSubcategoriaConsumibles && filterSubcategoriaConsumibles !== 'todas') {
-      const targetSub = filterSubcategoriaConsumibles.trim().toLowerCase();
+      const targetSub = String(filterSubcategoriaConsumibles ?? '').trim().toLowerCase();
       list = list.filter((c) => {
-        const cat = (c.categoria || c.category || c.subcategoria || '').trim().toLowerCase();
+        if (!c || typeof c !== 'object') return false;
+        const cat = String(c.categoria ?? c.category ?? c.subcategoria ?? '').trim().toLowerCase();
         return cat === targetSub;
       });
     }
@@ -1151,9 +1233,11 @@ export default function InventarioView({
   // Render plano de todas las unidades de equipos devueltas por PostgreSQL / Supabase
   const rawEquiposUnits = useMemo(() => {
     const list = [];
-    equipos.forEach((eq) => {
-      if (eq.units && eq.units.length > 0) {
+    (Array.isArray(equipos) ? equipos : []).forEach((eq) => {
+      if (!eq || typeof eq !== 'object') return;
+      if (Array.isArray(eq.units) && eq.units.length > 0) {
         eq.units.forEach((u) => {
+          if (!u || typeof u !== 'object') return;
           const unitPlaca = u.placa || u.code || eq.placa || eq.id || '—';
           const unitArea = u.area_asignada || u.area || u.programa || eq.area_asignada || eq.area || 'Nuevas Tecnologías';
           list.push({
@@ -3664,7 +3748,7 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
+              <table translate="no" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
@@ -4241,7 +4325,7 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)', backgroundColor: 'var(--surface, #ffffff)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
+              <table translate="no" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr style={{ borderBottom: '2px solid #abd037' }}>
                     <th style={{ width: '38px', minWidth: '38px', padding: '10px 4px', textAlign: 'center' }}>
@@ -4781,7 +4865,7 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
+              <table translate="no" className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
@@ -5266,7 +5350,7 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
+              <table translate="no" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>
@@ -5724,7 +5808,7 @@ export default function InventarioView({
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
-              <table style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
+              <table translate="no" style={{ tableLayout: 'fixed', width: '100%', minWidth: '940px', borderCollapse: 'collapse' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '38px', padding: '10px 4px', textAlign: 'center' }}>

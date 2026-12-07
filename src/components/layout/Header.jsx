@@ -17,6 +17,7 @@ export default function Header({
   viewTitle = 'Resumen',
   onOpenMobileMenu,
   searchTerm,
+  searchResetKey = 0,
   onSearchChange,
   placeholder = 'Buscar equipo, consumible, código o responsable...',
   onExportExcel,
@@ -36,7 +37,9 @@ export default function Header({
   const dropdownRef = useRef(null);
   const searchInputRef = useRef(null);
   const exportResetTimerRef = useRef(null);
-  const controlledSearchValue = searchTerm ?? '';
+  const debounceTimerRef = useRef(null);
+  const lastResetKeyRef = useRef(searchResetKey);
+  const [inputValue, setInputValue] = useState(() => String(searchTerm ?? ''));
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -46,8 +49,40 @@ export default function Header({
       if (exportResetTimerRef.current) {
         clearTimeout(exportResetTimerRef.current);
       }
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (searchResetKey !== lastResetKeyRef.current) {
+      lastResetKeyRef.current = searchResetKey;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      setInputValue('');
+    }
+  }, [searchResetKey]);
+
+  const handleSearchInputChange = (e) => {
+    const nextValue = e.target.value;
+    setInputValue(nextValue);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    if (nextValue === '') {
+      onSearchChange?.('');
+      return;
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      onSearchChange?.(nextValue);
+    }, 250);
+  };
 
   const handleExcelClick = async () => {
     if (exportState !== 'idle' || typeof onExportExcel !== 'function') return;
@@ -150,7 +185,7 @@ export default function Header({
           </button>
         )}
         <h2 className="header-view-title min-w-0 flex-1 truncate" title={viewTitle}>{viewTitle}</h2>
-        <div className="header-search">
+        <div className="header-search" translate="no">
           <span className="header-search-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="8"></circle>
@@ -161,16 +196,26 @@ export default function Header({
             ref={searchInputRef}
             type="text"
             placeholder={placeholder}
-            value={controlledSearchValue}
-            onChange={(e) => onSearchChange?.(e.target.value)}
+            value={inputValue}
+            onChange={handleSearchInputChange}
+            translate="no"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
             aria-label="Buscar en el inventario"
-            className={`header-search-input outline-none${controlledSearchValue ? ' has-clear' : ''}`}
+            className={`header-search-input outline-none${inputValue ? ' has-clear' : ''}`}
           />
-          {controlledSearchValue.length > 0 && (
+          {inputValue.length > 0 && (
             <button
               type="button"
               className="header-search-clear"
               onClick={() => {
+                if (debounceTimerRef.current) {
+                  clearTimeout(debounceTimerRef.current);
+                  debounceTimerRef.current = null;
+                }
+                setInputValue('');
                 onSearchChange?.('');
                 searchInputRef.current?.focus();
               }}

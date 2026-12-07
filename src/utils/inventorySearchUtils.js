@@ -103,22 +103,28 @@ export function computeTabCounts({
   rawMobiliario = [],
   searchTerm = '',
 }) {
+  const safeEquipos = Array.isArray(rawEquiposUnits) ? rawEquiposUnits : [];
+  const safeElectronica = Array.isArray(rawElectronica) ? rawElectronica : [];
+  const safeConsumibles = Array.isArray(rawConsumibles) ? rawConsumibles : [];
+  const safePapeleria = Array.isArray(rawPapeleria) ? rawPapeleria : [];
+  const safeMobiliario = Array.isArray(rawMobiliario) ? rawMobiliario : [];
+
   const term = normalizeSearchText(searchTerm);
   if (!term) {
     return {
-      equipos: rawEquiposUnits.length,
-      electronica: rawElectronica.length,
-      consumibles: rawConsumibles.length,
-      papeleria: rawPapeleria.length,
-      mobiliario: rawMobiliario.length,
+      equipos: safeEquipos.length,
+      electronica: safeElectronica.length,
+      consumibles: safeConsumibles.length,
+      papeleria: safePapeleria.length,
+      mobiliario: safeMobiliario.length,
     };
   }
 
   return {
-    equipos: rawEquiposUnits.filter((u) => matchesEquipoSearch(u, term)).length,
-    electronica: rawElectronica.filter((e) => matchesElectronicaSearch(e, term)).length,
-    consumibles: rawConsumibles.filter((c) => matchesConsumibleSearch(c, term)).length,
-    papeleria: rawPapeleria.filter((p) => matchesPapeleriaSearch(p, term)).length,
-    mobiliario: rawMobiliario.filter((m) => matchesMobiliarioSearch(m, term)).length,
+    equipos: safeEquipos.filter((u) => matchesEquipoSearch(u, term)).length,
+    electronica: safeElectronica.filter((e) => matchesElectronicaSearch(e, term)).length,
+    consumibles: safeConsumibles.filter((c) => matchesConsumibleSearch(c, term)).length,
+    papeleria: safePapeleria.filter((p) => matchesPapeleriaSearch(p, term)).length,
+    mobiliario: safeMobiliario.filter((m) => matchesMobiliarioSearch(m, term)).length,
   };
 }

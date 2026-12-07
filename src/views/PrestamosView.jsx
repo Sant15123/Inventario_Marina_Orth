@@ -1353,7 +1353,7 @@ export default function PrestamosView({
             </div>
           ) : (
             <div className="panel" style={{ paddingBottom: '4px', overflow: 'hidden' }}>
-              <table className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%' }}>
+              <table translate="no" className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%' }}>
                 <thead className="bg-[#131b26] border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   <tr>
                     <th className="w-[21%] py-3 px-3 text-left truncate" style={{ width: '21%', padding: '10px 12px', textAlign: 'left' }}>EQUIPO</th>
@@ -1813,7 +1813,7 @@ export default function PrestamosView({
                 <span>📦</span> {movements.length === 0 ? 'No hay registros en Supabase.' : 'Aún no se han registrado salidas de consumibles.'}
               </div>
             ) : (
-              <table>
+              <table translate="no">
                 <thead>
                   <tr>
                     <th style={{ width: '130px' }}>Fecha y Código</th>
@@ -2084,7 +2084,7 @@ export default function PrestamosView({
                 </button>
               </div>
             ) : (
-              <table style={{ width: '100%', tableLayout: 'auto' }}>
+              <table translate="no" style={{ width: '100%', tableLayout: 'auto' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '125px', minWidth: '115px' }}>Fecha Radicado</th>
@@ -2864,7 +2864,7 @@ export default function PrestamosView({
                         No has agregado ningún insumo a esta entrega todavía. Selecciona arriba y pulsa <strong>"+ Agregar a la lista"</strong>.
                       </div>
                     ) : (
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                      <table translate="no" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                         <thead>
                           <tr
                             style={{
@@ -3244,6 +3244,7 @@ export default function PrestamosView({
                 </h4>
 
                 <table
+                  translate="no"
                   style={{
                     width: '100%',
                     borderCollapse: 'collapse',

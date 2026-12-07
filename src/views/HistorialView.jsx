@@ -859,7 +859,7 @@ export default function HistorialView({
               <span>📋</span> No se encontraron movimientos para el filtro seleccionado.
             </div>
           ) : (
-            <table className="historial-compact-table" style={{ width: '100%', tableLayout: 'auto' }}>
+            <table translate="no" className="historial-compact-table" style={{ width: '100%', tableLayout: 'auto' }}>
               <thead>
                 <tr>
                   <th style={{ width: '110px', minWidth: '100px' }}>Fecha</th>
