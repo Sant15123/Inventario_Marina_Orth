@@ -1254,16 +1254,19 @@ export const inventoryApi = {
     }
 
     const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 0) || 0;
-    try {
-      await registrarAuditoria({
-        tipo: 'Baja',
-        elemento: itemMeta?.nombre || itemMeta?.material || `Consumible (${targetId})`,
-        id_referencia: targetId,
-        cantidad: Math.max(1, unidades),
-        sede: itemMeta?.sede || itemMeta?.ubicacion || 'Medellín',
-        motivo: `Eliminación permanente de consumible de robótica (${targetId}) — Unidades registradas: ${unidades}`,
-      });
-    } catch (_) { }
+    // El backend ya registra la eliminación en el historial; solo se audita aquí si se borró por Supabase directo
+    if (!deletedOnApi) {
+      try {
+        await registrarAuditoria({
+          tipo: 'Baja',
+          elemento: itemMeta?.nombre || itemMeta?.material || `Consumible (${targetId})`,
+          id_referencia: targetId,
+          cantidad: Math.max(1, unidades),
+          sede: itemMeta?.sede || itemMeta?.ubicacion || 'Medellín',
+          motivo: `Eliminación permanente de consumible de robótica (${targetId}) — Unidades registradas: ${unidades}`,
+        });
+      } catch (_) { }
+    }
 
     return { ok: true, id: targetId };
   },
@@ -1300,16 +1303,19 @@ export const inventoryApi = {
     }
 
     const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 0) || 0;
-    try {
-      await registrarAuditoria({
-        tipo: 'Baja',
-        elemento: itemMeta?.nombre || itemMeta?.material || `Papelería (${targetId})`,
-        id_referencia: targetId,
-        cantidad: Math.max(1, unidades),
-        sede: itemMeta?.sede || itemMeta?.ubicacion || 'Medellín',
-        motivo: `Eliminación permanente de insumo de papelería (${targetId}) — Unidades registradas: ${unidades}`,
-      });
-    } catch (_) { }
+    // El backend ya registra la eliminación en el historial; solo se audita aquí si se borró por Supabase directo
+    if (!deletedOnApi) {
+      try {
+        await registrarAuditoria({
+          tipo: 'Baja',
+          elemento: itemMeta?.nombre || itemMeta?.material || `Papelería (${targetId})`,
+          id_referencia: targetId,
+          cantidad: Math.max(1, unidades),
+          sede: itemMeta?.sede || itemMeta?.ubicacion || 'Medellín',
+          motivo: `Eliminación permanente de insumo de papelería (${targetId}) — Unidades registradas: ${unidades}`,
+        });
+      } catch (_) { }
+    }
 
     return { ok: true, id: targetId };
   },
@@ -1452,16 +1458,19 @@ export const inventoryApi = {
     }
 
     const unidades = Number(itemMeta?.cantidad ?? itemMeta?.disponible ?? 1) || 1;
-    try {
-      await registrarAuditoria({
-        tipo: 'Baja',
-        elemento: itemMeta?.nombre || `Mobiliario (${placaRef})`,
-        id_referencia: placaRef,
-        cantidad: Math.max(1, unidades),
-        sede: itemMeta?.sede || 'Medellín',
-        motivo: `Eliminación permanente de mobiliario (${placaRef}) — Unidades registradas: ${unidades}`,
-      });
-    } catch (_) { }
+    // El backend ya registra la eliminación en el historial; solo se audita aquí si se borró por Supabase directo
+    if (!deletedOnApi) {
+      try {
+        await registrarAuditoria({
+          tipo: 'Baja',
+          elemento: itemMeta?.nombre || `Mobiliario (${placaRef})`,
+          id_referencia: placaRef,
+          cantidad: Math.max(1, unidades),
+          sede: itemMeta?.sede || 'Medellín',
+          motivo: `Eliminación permanente de mobiliario (${placaRef}) — Unidades registradas: ${unidades}`,
+        });
+      } catch (_) { }
+    }
 
     return { ok: true, placa: placaRef };
   },
@@ -1667,21 +1676,41 @@ export const inventoryApi = {
     }
 
     const unidades = Number(itemMeta?.cantidad ?? 1) || 0;
-    try {
-      await registrarAuditoria({
-        tipo: 'Baja',
-        elemento: itemMeta?.nombre || `Equipo de Electrónica (${placaRef})`,
-        id_referencia: placaRef,
-        cantidad: Math.max(1, unidades),
-        sede: itemMeta?.sede || 'Medellín',
-        motivo: `Eliminación permanente de equipo de electrónica (${placaRef}) — Unidades registradas: ${unidades}`,
-      });
-    } catch (_) { }
+    // El backend ya registra la eliminación en el historial; solo se audita aquí si se borró por Supabase directo
+    if (!deletedOnApi) {
+      try {
+        await registrarAuditoria({
+          tipo: 'Baja',
+          elemento: itemMeta?.nombre || `Equipo de Electrónica (${placaRef})`,
+          id_referencia: placaRef,
+          cantidad: Math.max(1, unidades),
+          sede: itemMeta?.sede || 'Medellín',
+          motivo: `Eliminación permanente de equipo de electrónica (${placaRef}) — Unidades registradas: ${unidades}`,
+        });
+      } catch (_) { }
+    }
 
     return { ok: true, placa: placaRef };
   },
 
   deleteElectronica: (...args) => inventoryApi.deleteEquipoElectronica(...args),
+
+  // Eliminación PERMANENTE de activo tecnológico (tabla activos) vía backend Express.
+  // El backend bloquea el borrado si el equipo está en campo y registra el movimiento en el historial.
+  deleteActivo: async (placaOrId, motivo = 'Eliminación permanente del catálogo') => {
+    const target = String(placaOrId || '').trim();
+    if (!target) throw new Error('Placa del activo requerida.');
+    try {
+      const json = await request(`/activos/${encodeURIComponent(target)}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ motivo }),
+      });
+      assertApiDeleteConfirmed(json, target, 'activo');
+      return json?.data ?? { placa: target };
+    } catch (apiErr) {
+      throw new Error(buildDeleteErrorMessage(apiErr, 'activo'));
+    }
+  },
 
   // 4. Historial Universal y Auditoría
   getHistorial: async (params = {}, options = {}) => {

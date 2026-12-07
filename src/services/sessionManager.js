@@ -3,7 +3,7 @@
  * Sistema Integrado de Gestión de Activos (SIGA) - Fundación Marina Orth
  */
 
-import { decodeToken, generateToken } from './jwtService.js';
+import { decodeToken } from './jwtService.js';
 
 // Constantes de configuración de seguridad
 export const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000; // 1 Hora = 3,600,000 ms
@@ -49,6 +49,59 @@ export function onForceLogout(callback) {
   };
 }
 
+// Renovación de sesión contra el backend
+export const REFRESH_WINDOW_SECONDS = 60 * 60; // Renovar cuando falte menos de 1 hora para vencer
+export const TOKEN_REFRESHED_EVENT = 'siga-token-refreshed';
+let refreshInFlight = null;
+
+/**
+ * Pide al backend un token nuevo (POST /api/auth/refresh) usando el token vigente.
+ * Actualiza localStorage y emite el evento 'siga-token-refreshed' con el nuevo token y usuario.
+ * @param {{ force?: boolean }} options force=true renueva aunque falte mucho para vencer (p. ej. tras editar el perfil)
+ * @returns {Promise<string|null>} El token nuevo o null si no se pudo renovar
+ */
+export function refreshServerToken({ force = false } = {}) {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (refreshInFlight) return refreshInFlight;
+
+  const current = localStorage.getItem(STORAGE_KEYS.TOKEN);
+  if (!current) return Promise.resolve(null);
+  if (!force) {
+    const decoded = decodeToken(current);
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!decoded?.exp || decoded.exp <= nowSec || decoded.exp - nowSec >= REFRESH_WINDOW_SECONDS) {
+      return Promise.resolve(null);
+    }
+  }
+
+  refreshInFlight = (async () => {
+    try {
+      const { API_BASE } = await import('./inventoryApi.js');
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${current}` },
+        cache: 'no-store',
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.token) return null;
+
+      // Evitar pisar un token distinto guardado mientras tanto (p. ej. nuevo inicio de sesión)
+      if (localStorage.getItem(STORAGE_KEYS.TOKEN) !== current) return null;
+
+      localStorage.setItem(STORAGE_KEYS.TOKEN, json.token);
+      window.dispatchEvent(
+        new CustomEvent(TOKEN_REFRESHED_EVENT, { detail: { token: json.token, usuario: json.usuario || null } })
+      );
+      return json.token;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
 /**
  * Registra actividad del usuario en localStorage con throttle
  * @param {boolean} force - Si es true, omite el throttle y guarda inmediatamente
@@ -62,14 +115,14 @@ export function recordActivity(force = false) {
       localStorage.setItem(STORAGE_KEYS.LAST_ACTIVITY, String(now));
       localStorage.setItem(STORAGE_KEYS.LEGACY_LAST_ACTIVITY, String(now));
 
-      // Renovar silenciosamente el JWT si está próximo a vencer mientras el usuario sigue activo
+      // Renovar silenciosamente la sesión con el servidor si está próxima a vencer mientras el usuario sigue activo.
+      // (Los tokens solo los firma el backend; el navegador ya no puede fabricarlos.)
       const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
       if (token) {
         const decoded = decodeToken(token);
         const nowSec = Math.floor(now / 1000);
-        if (decoded && decoded.exp && decoded.exp > nowSec && decoded.exp - nowSec < 2 * 60 * 60) {
-          const refreshed = generateToken(decoded);
-          localStorage.setItem(STORAGE_KEYS.TOKEN, refreshed);
+        if (decoded && decoded.exp && decoded.exp > nowSec && decoded.exp - nowSec < REFRESH_WINDOW_SECONDS) {
+          refreshServerToken().catch(() => {});
         }
       }
     } catch (_) {}

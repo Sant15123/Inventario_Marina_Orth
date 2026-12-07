@@ -7,6 +7,8 @@ import {
   onForceLogout,
   recordActivity,
   DEFAULT_EXPIRED_MESSAGE,
+  refreshServerToken,
+  TOKEN_REFRESHED_EVENT,
 } from '../services/sessionManager';
 
 const AuthContext = createContext(null);
@@ -438,8 +440,15 @@ export function AuthProvider({ children }) {
               const rawSaved = localStorage.getItem('siga_current_user') || localStorage.getItem('siga_user');
               if (rawSaved) savedUser = JSON.parse(rawSaved);
             } catch (_) {}
+            const mismoUsuario = savedUser && String(savedUser.id || '') === String(decoded.id || '');
             return {
               ...decoded,
+              ...(mismoUsuario
+                ? {
+                    nombre: savedUser.nombre || decoded.nombre,
+                    avatar_url: savedUser.avatar_url !== undefined ? savedUser.avatar_url : decoded.avatar_url,
+                  }
+                : {}),
               telefono: extractUserPhone(decoded) || extractUserPhone(savedUser) || '',
             };
           }
@@ -672,6 +681,33 @@ export function AuthProvider({ children }) {
     };
   }, [currentUser?.id, currentUser?.email]);
 
+  // Sincronizar el token renovado por el servidor (POST /api/auth/refresh)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onRefreshed = (event) => {
+      const nuevo = event?.detail?.token;
+      if (!nuevo) return;
+      setToken(nuevo);
+      const usuarioServidor = event?.detail?.usuario;
+      if (usuarioServidor) {
+        setCurrentUser((prev) => {
+          const merged = {
+            ...(prev || {}),
+            ...usuarioServidor,
+            telefono: extractUserPhone(usuarioServidor) || extractUserPhone(prev) || '',
+          };
+          try {
+            localStorage.setItem('siga_current_user', JSON.stringify(merged));
+            localStorage.setItem('siga_user', JSON.stringify(merged));
+          } catch (_) {}
+          return merged;
+        });
+      }
+    };
+    window.addEventListener(TOKEN_REFRESHED_EVENT, onRefreshed);
+    return () => window.removeEventListener(TOKEN_REFRESHED_EVENT, onRefreshed);
+  }, []);
+
   // Verificar validez del token en cambios y caducidad al montar / cambiar
   useEffect(() => {
     if (token) {
@@ -775,7 +811,11 @@ export function AuthProvider({ children }) {
                   : (rawUser.rol === 'coordinador' ? ['Clubes de Innovación y Electrónica', 'Semilleros de Robótica Educativa'] : [])),
             };
 
-            const sessionToken = json.token || generateToken(tokenPayload);
+            // La sesión SOLO la firma el backend; sin token del servidor no se inicia sesión
+            if (!json.token) {
+              throw new Error('El servidor no devolvió una sesión válida. Intenta de nuevo en unos segundos.');
+            }
+            const sessionToken = json.token;
 
             localStorage.setItem('siga_token', sessionToken);
             localStorage.setItem('siga_current_user', JSON.stringify(tokenPayload));
@@ -982,11 +1022,9 @@ export function AuthProvider({ children }) {
         proyectos_asignados: proyectos,
       };
 
-      const newToken = generateToken(updatedUser);
-      localStorage.setItem('siga_token', newToken);
+      // Solo cambia la vista: los permisos reales los decide el servidor según el rol guardado en la base de datos.
+      // (Ya no se fabrica un token nuevo en el navegador.)
       localStorage.setItem('siga_current_user', JSON.stringify(updatedUser));
-
-      setToken(newToken);
       setCurrentUser(updatedUser);
     },
     [currentUser, usuarios]
@@ -1184,12 +1222,11 @@ export function AuthProvider({ children }) {
             ? datosActualizados.proyectos_asignados
             : (usuarioGuardado?.proyectos_asignados || currentUser.proyectos_asignados || []),
         };
-        const newToken = generateToken(updatedUser);
-        localStorage.setItem('siga_token', newToken);
+        // El token lo emite el servidor: se conserva y se pide uno nuevo con los datos actualizados del perfil
         localStorage.setItem('siga_current_user', JSON.stringify(updatedUser));
         localStorage.setItem('siga_user', JSON.stringify(updatedUser));
-        setToken(newToken);
         setCurrentUser(updatedUser);
+        refreshServerToken({ force: true }).catch(() => {});
       }
 
       return usuarioGuardado || { id: idPersistido, ...datosActualizados };
@@ -1244,12 +1281,11 @@ export function AuthProvider({ children }) {
         ...currentUser,
         telefono: tel,
       };
-      const newToken = generateToken(updatedUser);
-      localStorage.setItem('siga_token', newToken);
+      // El token lo emite el servidor: se conserva y se pide uno nuevo con el teléfono actualizado
       localStorage.setItem('siga_current_user', JSON.stringify(updatedUser));
       localStorage.setItem('siga_user', JSON.stringify(updatedUser));
-      setToken(newToken);
       setCurrentUser(updatedUser);
+      refreshServerToken({ force: true }).catch(() => {});
 
       // 4. Actualizar lista de usuarios en memoria
       setUsuarios((prev) => {

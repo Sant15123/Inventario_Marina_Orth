@@ -1542,52 +1542,55 @@ export default function InventarioView({
     (paginatedMobiliario || []).length > 0 &&
     (paginatedMobiliario || []).every((m) => isQRSelected(m.placa || m.code || m.id || 'S-PLACA'));
 
-  // Manejador para dar de baja / eliminar activo tecnológico con confirmación institucional
+  // Manejador para eliminar PERMANENTEMENTE un activo tecnológico con confirmación institucional
   const handleDeleteEquipo = (u) => {
     const placa = u.placa || u.code;
     const nombre = u.parentName || u.nombre;
 
-    showConfirmBaja({
+    confirmPermanentDelete({
       codigo: placa,
       nombre,
+      unidades: 1,
+      seccionLabel: 'Equipos Tecnológicos',
       onConfirm: async () => {
         try {
           setLocalLoading(true);
-          await inventoryApi.remove(placa);
+          // El backend borra el registro y deja constancia en el historial
+          await inventoryApi.deleteActivo(placa);
+
+          setLocalItems((prev) =>
+            prev.filter((x) => String(x.placa || x.code || '').toLowerCase() !== String(placa).toLowerCase())
+          );
+          if (typeof onItemDeleted === 'function') onItemDeleted(placa);
 
           try {
-            await registrarAuditoria({
-              tipo: 'Baja',
-              elemento: nombre || `Activo (${placa})`,
-              id_referencia: placa,
-              cantidad: 1,
-              sede: u.sede || 'Medellín',
-              motivo: `Baja / eliminación de activo tecnológico (${placa})`,
-            });
-          } catch (_) {}
-
-          if (onRetry) {
-            await onRetry();
-          } else {
-            const [activosData, consumiblesData] = await Promise.all([
-              inventoryApi.getActivos(),
-              inventoryApi.getConsumibles(),
-            ]);
-            const loaded = [];
-            if (Array.isArray(consumiblesData)) {
-              consumiblesData.forEach((c) => {
-                loaded.push(mapConsumibleItem(c));
-              });
+            if (onRetry) {
+              await onRetry();
+            } else {
+              const [activosData, consumiblesData] = await Promise.all([
+                inventoryApi.getActivos(),
+                inventoryApi.getConsumibles(),
+              ]);
+              const loaded = [];
+              if (Array.isArray(consumiblesData)) {
+                consumiblesData.forEach((c) => {
+                  loaded.push(mapConsumibleItem(c));
+                });
+              }
+              if (Array.isArray(activosData)) {
+                activosData.forEach((a) => {
+                  loaded.push(mapEquipoItem(a));
+                });
+              }
+              setLocalItems(sortItemsByCodigoNatural(loaded));
             }
-            if (Array.isArray(activosData)) {
-              activosData.forEach((a) => {
-                loaded.push(mapEquipoItem(a));
-              });
-            }
-            setLocalItems(sortItemsByCodigoNatural(loaded));
+          } catch (refreshErr) {
+            console.warn('Advertencia secundaria al refrescar tras eliminar activo:', refreshErr);
           }
+
+          showSuccess('Equipo eliminado', `${nombre || 'Activo'} (${placa}) fue eliminado permanentemente del inventario.`);
         } catch (err) {
-          showError('Error al dar de baja activo', err.message || 'Error del servidor');
+          showError('No se pudo eliminar el equipo', err.message || 'Error del servidor');
         } finally {
           setLocalLoading(false);
         }
