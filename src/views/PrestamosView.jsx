@@ -825,7 +825,10 @@ export default function PrestamosView({
     const idOPlaca = String(equipo.placa || equipo.codigo || equipo.id || '').replace(/^eq-/, '').trim();
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/activos/${encodeURIComponent(idOPlaca)}`);
+      const sessionToken = localStorage.getItem('siga_token');
+      const res = await fetch(`${API_BASE_URL}/api/activos/${encodeURIComponent(idOPlaca)}`, {
+        headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {},
+      });
       const data = await res.json().catch(() => null);
       const equipoFresco = (data && data.data) ? data.data : (data || equipo);
 

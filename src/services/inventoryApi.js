@@ -426,9 +426,11 @@ async function request(path, options = {}) {
     headers,
   });
 
-  // 2. Interceptar 401 Unauthorized inmediatamente
+  // 2. Interceptar 401 Unauthorized inmediatamente (solo cierra sesión si había una abierta)
   if (res.status === 401) {
-    forceLogout('Tu sesión ha expirado o el token es inválido. Inicia sesión nuevamente para continuar.');
+    if (token) {
+      forceLogout('Tu sesión ha expirado o el token es inválido. Inicia sesión nuevamente para continuar.');
+    }
     const error = new Error('Sesión caducada (401 Unauthorized)');
     error.status = 401;
     throw error;
@@ -784,6 +786,26 @@ export const inventoryApi = {
   },
 
   // Obtener ítem universal (sea equipo tecnológico, mobiliario, robótica o papelería)
+  // Ficha pública del código QR (sin sesión): solo datos no sensibles
+  getItemPublico: async (id) => {
+    const rawId = String(id || '').trim();
+    if (!rawId) throw new Error('Código requerido.');
+    const res = await fetch(`${API_BASE}/activos/publico/${encodeURIComponent(rawId)}`, { cache: 'no-store' });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success || !json?.item) {
+      throw new Error(json?.message || `No se encontró ningún registro para el código "${rawId}".`);
+    }
+    const tipoMap = {
+      TECNOLOGIA: 'tecnologia',
+      MOBILIARIO: 'mobiliario',
+      PAPELERIA: 'papeleria',
+      ROBOTICA: 'robotica',
+      ELECTRONICA: 'electronica',
+    };
+    const tipo = tipoMap[String(json.tipo || '').toUpperCase()] || 'tecnologia';
+    return { ...json.item, __tipo: tipo, tipo };
+  },
+
   getItemUniversal: async (id) => {
     const rawId = String(id || '').trim();
     const idLower = rawId.toLowerCase();

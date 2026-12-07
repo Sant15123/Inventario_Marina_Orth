@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { generateToken, verifyAndDecodeToken, decodeToken } from '../services/jwtService';
+import { verifyAndDecodeToken, decodeToken } from '../services/jwtService';
 import { inventoryApi, API_BASE } from '../services/inventoryApi';
 import {
   validateActiveSession,
@@ -22,7 +22,6 @@ export const DEMO_ACCOUNTS = [
     title: 'Administrador',
     email: 'santiago.ortiz@fmo.org',
     alternateEmail: 'admin@fmo.org',
-    password: 'admin123',
     documento: '100123456',
     name: 'Santiago Ortiz',
     badge: 'Acceso Total',
@@ -36,7 +35,6 @@ export const DEMO_ACCOUNTS = [
     title: 'Supervisor',
     email: 'nicolas.tamayo@fmo.org',
     alternateEmail: 'supervisor@fmo.org',
-    password: 'super123',
     documento: '1002345678',
     name: 'Nicolas Tamayo',
     badge: 'Auditoría',
@@ -50,7 +48,6 @@ export const DEMO_ACCOUNTS = [
     title: 'Operador',
     email: 'dolly.montoya@fmo.org',
     alternateEmail: 'operador@fmo.org',
-    password: 'oper123',
     documento: '1003456789',
     name: 'Dolly Montoya',
     badge: 'Bodega',
@@ -64,7 +61,6 @@ export const DEMO_ACCOUNTS = [
     title: 'Coordinador',
     email: 'carolina.gomez@fmo.org',
     alternateEmail: 'coordinador@fmo.org',
-    password: 'coord123',
     documento: '1004567890',
     name: 'Carolina Gómez',
     badge: 'Gestión Compras',
@@ -78,7 +74,6 @@ export const DEMO_ACCOUNTS = [
     title: 'Docente / Formador',
     email: 'yury.torres@fmo.org',
     alternateEmail: 'usuario@fmo.org',
-    password: 'user123',
     documento: '1040321654',
     name: 'Yury Torres',
     badge: 'Asignaciones',
@@ -291,7 +286,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Santiago Ortiz',
     email: 'santiago.ortiz@fmo.org',
     alternateEmails: ['admin@fmo.org', '100123456', '1001234567'],
-    password: 'admin123',
     telefono: '3001234567',
     rol: 'administrador',
     cargo: 'Coordinador Tecnológico & STEAM',
@@ -303,7 +297,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Nicolas Tamayo',
     email: 'nicolas.tamayo@fmo.org',
     alternateEmails: ['supervisor@fmo.org', '1002345678', '1020456789'],
-    password: 'super123',
     telefono: '3104567890',
     rol: 'supervisor',
     cargo: 'Supervisor de Sedes & Semilleros',
@@ -315,7 +308,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Dolly Montoya',
     email: 'dolly.montoya@fmo.org',
     alternateEmails: ['operador@fmo.org', '1003456789', '1035789123'],
-    password: 'oper123',
     telefono: '3157891234',
     rol: 'operador',
     cargo: 'Operadora de Inventario & Bodega',
@@ -327,7 +319,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Yury Torres',
     email: 'yury.torres@fmo.org',
     alternateEmails: ['usuario@fmo.org', 'docente@fmo.org', '1040321654'],
-    password: 'user123',
     telefono: '3203216549',
     rol: 'usuario',
     cargo: 'Formadora Robótica STEAM',
@@ -339,7 +330,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Sofia Muñoz',
     email: 'sofia.munoz@fmo.org',
     alternateEmails: ['sofia@fmo.org'],
-    password: 'user123',
     telefono: '3129876543',
     rol: 'usuario',
     cargo: 'Formadora STEAM & Electrónica',
@@ -351,7 +341,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Carolina Gómez',
     email: 'carolina.gomez@fmo.org',
     alternateEmails: ['coordinador@fmo.org', 'coord@fmo.org'],
-    password: 'coord123',
     telefono: '3157778899',
     rol: 'coordinador',
     cargo: 'Coordinadora de Proyectos & Adquisiciones',
@@ -363,7 +352,6 @@ const USUARIOS_INICIALES = [
     nombre: 'Santiago Galeano',
     email: 'santiago.galeano@fmo.org',
     alternateEmails: ['sgaleano@fmo.org'],
-    password: 'user123',
     telefono: '3005551234',
     rol: 'administrador',
     cargo: 'Formador de Semilleros STEAM',
@@ -403,6 +391,7 @@ export function AuthProvider({ children }) {
       const sessionCheck = validateActiveSession();
       if (!sessionCheck.isValid) {
         localStorage.removeItem('siga_token');
+        localStorage.removeItem('siga_supabase_token');
         localStorage.removeItem('siga_current_user');
         localStorage.removeItem('siga_user');
         localStorage.removeItem('last_activity_at');
@@ -455,6 +444,7 @@ export function AuthProvider({ children }) {
         }
       }
       localStorage.removeItem('siga_token');
+      localStorage.removeItem('siga_supabase_token');
       localStorage.removeItem('siga_current_user');
       localStorage.removeItem('siga_user');
       localStorage.removeItem('siga_last_activity');
@@ -474,7 +464,10 @@ export function AuthProvider({ children }) {
 
       // 1. Consulta prioritaria al backend Express (/api/usuarios con pool PostgreSQL sin bloqueo RLS)
       try {
-        const res = await fetch(`${API_BASE}/usuarios`);
+        const sessionToken = localStorage.getItem('siga_token');
+        const res = sessionToken
+          ? await fetch(`${API_BASE}/usuarios`, { headers: { Authorization: `Bearer ${sessionToken}` } })
+          : { ok: false };
         if (res.ok) {
           const json = await res.json();
           if (json?.success && Array.isArray(json?.data) && json.data.length > 0) {
@@ -492,7 +485,7 @@ export function AuthProvider({ children }) {
           if (supabase) {
             const { data: pData, error: pError } = await supabase
               .from('perfiles')
-              .select('*')
+              .select('id, documento, nombre_completo, email, rol, sede, cargo, telefono, activo, avatar_url, proyectos_asignados')
               .order('nombre_completo', { ascending: true });
             if (!pError && Array.isArray(pData) && pData.length > 0) {
               rawData = pData;
@@ -681,6 +674,15 @@ export function AuthProvider({ children }) {
     };
   }, [currentUser?.id, currentUser?.email]);
 
+  // Sesiones abiertas antes de esta versión no tienen token de Supabase: pedirlo al servidor una vez
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('siga_token') && !localStorage.getItem('siga_supabase_token')) {
+        refreshServerToken({ force: true }).catch(() => {});
+      }
+    } catch (_) {}
+  }, []);
+
   // Sincronizar el token renovado por el servidor (POST /api/auth/refresh)
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -716,6 +718,7 @@ export function AuthProvider({ children }) {
         setToken(null);
         setCurrentUser(null);
         localStorage.removeItem('siga_token');
+        localStorage.removeItem('siga_supabase_token');
         localStorage.removeItem('siga_current_user');
         localStorage.removeItem('siga_user');
         setSessionExpiredMessage('Tu sesión ha caducado por inactividad tras 1 hora. Por favor ingresa nuevamente.');
@@ -728,35 +731,12 @@ export function AuthProvider({ children }) {
   }, [token]);
 
   /**
-   * Inicio de sesión simulado / instantáneo para modo Demo (1 CLIC)
+   * Modo Demo deshabilitado: las sesiones solo las emite el servidor.
+   * Se conserva la función para no romper componentes que la referencien.
    */
-  const loginSimulado = useCallback((usr) => {
-    const payload = {
-      id: usr.id || ('demo-' + (usr.rol || 'usr') + '-id'),
-      documento: String(usr.documento || '').trim(),
-      nombre: usr.nombre || usr.nombre_completo || 'Usuario SIGA',
-      email: usr.email || 'demo@fmo.org',
-      telefono: extractUserPhone(usr),
-      rol: usr.rol || 'administrador',
-      sede: usr.sede || 'Oficina Medellín',
-      cargo: usr.cargo || 'Funcionario FMO',
-      avatar_url: usr.avatar_url || usr.avatarUrl || usr.foto_perfil || null,
-      proyectos_asignados: usr.proyectos_asignados || (usr.rol === 'coordinador' ? ['Clubes de Innovación y Electrónica', 'Semilleros de Robótica Educativa'] : []),
-    };
-
-    const newToken = generateToken(payload);
-    localStorage.setItem('siga_token', newToken);
-    localStorage.setItem('siga_current_user', JSON.stringify(payload));
-    recordActivity(true);
-    try {
-      sessionStorage.removeItem('siga_session_expired');
-      sessionStorage.removeItem('siga_session_expired_reason');
-      sessionStorage.removeItem('logout_reason');
-    } catch (_) {}
-
-    setToken(newToken);
-    setCurrentUser(payload);
-    return { success: true, user: payload, token: newToken };
+  const loginSimulado = useCallback(() => {
+    console.warn('El inicio de sesión de demostración está deshabilitado. Usa tu usuario y contraseña.');
+    return { success: false, error: 'El modo demo está deshabilitado.' };
   }, []);
 
   /**
@@ -816,6 +796,12 @@ export function AuthProvider({ children }) {
               throw new Error('El servidor no devolvió una sesión válida. Intenta de nuevo en unos segundos.');
             }
             const sessionToken = json.token;
+            // Token para consultar Supabase como usuario autenticado (reglas RLS)
+            if (json.supabase_token) {
+              localStorage.setItem('siga_supabase_token', json.supabase_token);
+            } else {
+              localStorage.removeItem('siga_supabase_token');
+            }
 
             localStorage.setItem('siga_token', sessionToken);
             localStorage.setItem('siga_current_user', JSON.stringify(tokenPayload));
@@ -833,138 +819,23 @@ export function AuthProvider({ children }) {
             return { success: true, user: tokenPayload, token: sessionToken };
           }
 
-          if (res.status === 401 || res.status === 400 || res.status === 403 || res.status === 404) {
-            const isDemoAccount =
-              Boolean(USUARIOS_DEMO && USUARIOS_DEMO[cleanId]) ||
-              DEMO_ACCOUNTS.some(
-                (d) =>
-                  d.email.toLowerCase() === cleanId ||
-                  d.alternateEmail?.toLowerCase() === cleanId ||
-                  String(d.documento).trim() === cleanId
-              );
-
-            if (!isDemoAccount) {
-              throw new Error(
-                json?.message ||
-                json?.error ||
-                'La contraseña ingresada es incorrecta o el usuario no existe.'
-              );
-            }
-          }
+          throw new Error(
+            json?.message ||
+            json?.error ||
+            (res.status === 401 || res.status === 400 || res.status === 404
+              ? 'La contraseña ingresada es incorrecta o el usuario no existe.'
+              : `No se pudo iniciar sesión (error ${res.status}). Intenta de nuevo.`)
+          );
         } catch (apiError) {
-          // Si no es un usuario demo y es un error explícito del backend, propagarlo
-          const isDemoAccount =
-            Boolean(USUARIOS_DEMO && USUARIOS_DEMO[cleanId]) ||
-            DEMO_ACCOUNTS.some(
-              (d) =>
-                d.email.toLowerCase() === cleanId ||
-                d.alternateEmail?.toLowerCase() === cleanId ||
-                String(d.documento).trim() === cleanId
+          // Sin modo demo ni acceso local: si el servidor no responde, no se inicia sesión
+          const msg = String(apiError?.message || '');
+          if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('abort')) {
+            throw new Error(
+              'No se pudo conectar con el servidor. Si estuvo inactivo puede tardar hasta un minuto en despertar; intenta de nuevo.'
             );
-
-          if (
-            !isDemoAccount &&
-            apiError.message &&
-            !apiError.message.includes('Failed to fetch') &&
-            !apiError.message.includes('NetworkError') &&
-            !apiError.message.includes('abort')
-          ) {
-            throw apiError;
           }
-          console.warn('API de login no respondió, evaluando contingencia local...', apiError.message);
+          throw apiError;
         }
-
-        // 2. Fallback de contingencia local si el backend estuviera inalcanzable
-        let user = usuarios.find((u) => {
-          const matchEmail =
-            u.email?.toLowerCase() === cleanId ||
-            (u.alternateEmails || []).some((e) => String(e).toLowerCase() === cleanId);
-          const matchDoc = String(u.documento || '').trim() === cleanId;
-          return matchEmail || matchDoc;
-        });
-
-        if (!user && USUARIOS_DEMO && USUARIOS_DEMO[cleanId]) {
-          const fallback = USUARIOS_DEMO[cleanId];
-          user = {
-            id: fallback.id,
-            documento: fallback.documento,
-            nombre: fallback.nombre,
-            email: fallback.email,
-            rol: fallback.rol,
-            sede: fallback.sede,
-            cargo: fallback.cargo,
-            password:
-              fallback.password ||
-              (fallback.rol === 'coordinador'
-                ? 'coord123'
-                : fallback.rol === 'supervisor'
-                ? 'super123'
-                : fallback.rol === 'operador'
-                ? 'oper123'
-                : fallback.rol === 'usuario'
-                ? 'user123'
-                : 'admin123'),
-          };
-        }
-
-        if (!user) {
-          throw new Error('No se encontró ningún usuario con ese correo o documento.');
-        }
-
-        const expectedPass =
-          user.password ||
-          (user.rol === 'administrador'
-            ? 'admin123'
-            : user.rol === 'coordinador'
-            ? 'coord123'
-            : user.rol === 'supervisor'
-            ? 'super123'
-            : user.rol === 'operador'
-            ? 'oper123'
-            : 'user123');
-
-        const validPass =
-          cleanPass === expectedPass || cleanPass === 'fmo2026' || cleanPass === '123456';
-
-        if (!validPass) {
-          throw new Error('La contraseña ingresada es incorrecta. Por favor intenta de nuevo.');
-        }
-
-        const tokenPayload = {
-          id: user.id,
-          documento: user.documento,
-          nombre: user.nombre || user.nombre_completo,
-          email: user.email,
-          telefono: extractUserPhone(user),
-          rol: user.rol,
-          sede: user.sede,
-          cargo: user.cargo || 'Funcionario FMO',
-          avatar_url: user.avatar_url || user.avatarUrl || user.foto_perfil || null,
-          proyectos_asignados: user.proyectos_asignados || (user.rol === 'coordinador' ? ['Clubes de Innovación y Electrónica', 'Semilleros de Robótica Educativa'] : []),
-        };
-
-        const newToken = generateToken(tokenPayload);
-
-        localStorage.setItem('siga_token', newToken);
-        localStorage.setItem('siga_current_user', JSON.stringify(tokenPayload));
-        localStorage.setItem('siga_user', JSON.stringify(tokenPayload));
-        recordActivity(true);
-        try {
-          sessionStorage.removeItem('siga_session_expired');
-          sessionStorage.removeItem('siga_session_expired_reason');
-          sessionStorage.removeItem('logout_reason');
-        } catch (_) {}
-
-        if (remember) {
-          localStorage.setItem('siga_remember_user', cleanId);
-        } else {
-          localStorage.removeItem('siga_remember_user');
-        }
-
-        setToken(newToken);
-        setCurrentUser(tokenPayload);
-
-        return { success: true, user: tokenPayload, token: newToken };
       } finally {
         setAuthLoading(false);
       }
@@ -982,6 +853,7 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem('logout_reason');
     } catch (_) {}
     localStorage.removeItem('siga_token');
+    localStorage.removeItem('siga_supabase_token');
     localStorage.removeItem('siga_current_user');
     localStorage.removeItem('siga_user');
     localStorage.removeItem('last_activity_at');
@@ -1064,56 +936,10 @@ export function AuthProvider({ children }) {
 
       const cleanRol = String(datosActualizados.rol || 'usuario').toLowerCase().trim();
 
-      // 1. Intentar persistencia directa en Supabase (tabla física 'perfiles' o vista 'usuarios')
-      try {
-        const { supabase } = await import('../services/supabase');
-        if (supabase) {
-          const payloadSupabase = {
-            documento: datosActualizados.documento,
-            nombre_completo: datosActualizados.nombre || datosActualizados.nombre_completo,
-            telefono: datosActualizados.telefono,
-            sede: datosActualizados.sede,
-            email: datosActualizados.email ? datosActualizados.email.trim().toLowerCase() : undefined,
-            rol: cleanRol,
-            cargo: datosActualizados.cargo,
-            activo: datosActualizados.activo !== undefined ? datosActualizados.activo : true,
-            avatar_url: datosActualizados.avatar_url !== undefined ? datosActualizados.avatar_url : (datosActualizados.avatarUrl || undefined),
-          };
+      // La edición de usuarios se hace solo por el backend (requiere Administrador y cifra la contraseña).
+      // Ya no se escribe directo en Supabase, donde la contraseña quedaba en texto plano.
 
-          if (datosActualizados.password && typeof datosActualizados.password === 'string' && datosActualizados.password.trim().length > 0) {
-            payloadSupabase.password = datosActualizados.password.trim();
-          }
-
-          if (datosActualizados.proyectos_asignados !== undefined) {
-            payloadSupabase.proyectos_asignados = Array.isArray(datosActualizados.proyectos_asignados)
-              ? datosActualizados.proyectos_asignados
-              : [];
-          }
-
-          // Actualizar directamente sobre la tabla física oficial 'perfiles'
-          let { data: supaData, error: supaError } = await supabase
-            .from('perfiles')
-            .update(payloadSupabase)
-            .eq('id', id)
-            .select();
-
-          if (!supaError && supaData && supaData.length > 0) {
-            usuarioGuardado = supaData[0];
-            lastDbError = null;
-          } else if (supaError) {
-            lastDbError = supaError;
-          }
-
-          if (usuarioGuardado?.id) {
-            idPersistido = usuarioGuardado.id;
-          }
-        }
-      } catch (errSupabase) {
-        lastDbError = errSupabase;
-        console.warn('Supabase updateUsuario error o no disponible:', errSupabase.message);
-      }
-
-      // 2. Intentar persistencia complementaria en API backend / PostgreSQL
+      // Persistencia en API backend / PostgreSQL
       try {
         const payloadApi = {
           documento: datosActualizados.documento,

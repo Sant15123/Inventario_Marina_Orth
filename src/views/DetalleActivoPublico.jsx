@@ -42,7 +42,15 @@ export default function DetalleActivoPublico({ items = [], movements = [] }) {
     }
 
     setLoading(true);
-    inventoryApi.getItemUniversal(idODPlaca)
+    // Sin sesión (persona que escanea el QR): ficha pública con datos no sensibles.
+    // Con sesión: ficha completa del inventario.
+    const tieneSesion = (() => {
+      try { return Boolean(localStorage.getItem('siga_token')); } catch (_) { return false; }
+    })();
+    const cargarFicha = tieneSesion
+      ? inventoryApi.getItemUniversal(idODPlaca).catch(() => inventoryApi.getItemPublico(idODPlaca))
+      : inventoryApi.getItemPublico(idODPlaca);
+    cargarFicha
       .then((data) => {
         if (!isMounted) return;
 

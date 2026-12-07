@@ -1865,9 +1865,11 @@ export default function InventarioView({
         en_contabilidad: Boolean(formDataNuevoEquipo.en_contabilidad),
       };
 
+      const sessionToken = localStorage.getItem('siga_token');
+      const authHeader = sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {};
       const response = await fetch(`${API_BASE_URL}/api/activos`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeader },
         body: JSON.stringify(activoPayload),
       });
 
@@ -1880,7 +1882,7 @@ export default function InventarioView({
       // Asegurar persistencia completa de los 21 campos llamando al endpoint PUT de actualización de activos
       await fetch(`${API_BASE_URL}/api/activos/${encodeURIComponent(placa)}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeader },
         body: JSON.stringify(activoPayload),
       }).catch(() => null);
 
@@ -1995,7 +1997,10 @@ export default function InventarioView({
     try {
       const idOPlaca = (equipo.placa || (equipo.units && equipo.units[0]?.placa) || equipo.code || equipo.id || '').replace(/^eq-/, '').trim();
       // Petición directa para obtener los datos más recientes de Supabase / Backend
-      const res = await fetch(`${API_BASE_URL}/api/activos/${encodeURIComponent(idOPlaca)}`);
+      const sessionToken = localStorage.getItem('siga_token');
+      const res = await fetch(`${API_BASE_URL}/api/activos/${encodeURIComponent(idOPlaca)}`, {
+        headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {},
+      });
       const data = await res.json().catch(() => null);
 
       const equipoFresco = (data && data.data) ? data.data : (data || equipo);

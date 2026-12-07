@@ -258,6 +258,13 @@ function App() {
 
   // Cargar datos reales desde Supabase / PostgreSQL con hasta 3 reintentos automáticos y AbortController
   const refreshFromApi = useCallback(async ({ silent = false } = {}) => {
+    // Sin sesión (p. ej. alguien que escanea un QR) no se consulta el inventario completo:
+    // el servidor lo exige y respondería 401, lo que enviaría a la pantalla de login.
+    try {
+      if (!localStorage.getItem('siga_token')) return;
+    } catch (_) {
+      return;
+    }
     if (fetchAbortRef.current) {
       fetchAbortRef.current.abort();
     }
@@ -1716,4 +1723,4 @@ function App() {
   );
 }
 
-export default App;
+export default App;

@@ -13,6 +13,7 @@ export const CHECK_INTERVAL_MS = 60 * 1000; // Chequeo periódico cada 60 Segund
 
 export const STORAGE_KEYS = {
   TOKEN: 'siga_token',
+  SUPABASE_TOKEN: 'siga_supabase_token',
   CURRENT_USER: 'siga_current_user',
   USER: 'siga_user',
   LAST_ACTIVITY: 'last_activity_at',
@@ -89,6 +90,9 @@ export function refreshServerToken({ force = false } = {}) {
       if (localStorage.getItem(STORAGE_KEYS.TOKEN) !== current) return null;
 
       localStorage.setItem(STORAGE_KEYS.TOKEN, json.token);
+      if (json.supabase_token) {
+        localStorage.setItem(STORAGE_KEYS.SUPABASE_TOKEN, json.supabase_token);
+      }
       window.dispatchEvent(
         new CustomEvent(TOKEN_REFRESHED_EVENT, { detail: { token: json.token, usuario: json.usuario || null } })
       );
@@ -271,6 +275,7 @@ export async function forceLogout(motivo = DEFAULT_EXPIRED_MESSAGE) {
     // 2. Limpiar llaves de autenticación y sesión
     try {
       localStorage.removeItem(STORAGE_KEYS.TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.SUPABASE_TOKEN);
       localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
       localStorage.removeItem(STORAGE_KEYS.USER);
       localStorage.removeItem(STORAGE_KEYS.LAST_ACTIVITY);
