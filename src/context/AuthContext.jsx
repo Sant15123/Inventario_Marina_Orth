@@ -789,6 +789,8 @@ export function AuthProvider({ children }) {
                 : (typeof rawUser.proyectos_asignados === 'string'
                   ? (rawUser.proyectos_asignados.startsWith('[') ? JSON.parse(rawUser.proyectos_asignados) : [rawUser.proyectos_asignados])
                   : (rawUser.rol === 'coordinador' ? ['Clubes de Innovación y Electrónica', 'Semilleros de Robótica Educativa'] : [])),
+              // Contraseña inicial o genérica: debe cambiarla antes de usar el sistema
+              debe_cambiar_password: rawUser.debe_cambiar_password === true,
             };
 
             // La sesión SOLO la firma el backend; sin token del servidor no se inicia sesión

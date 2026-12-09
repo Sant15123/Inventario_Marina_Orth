@@ -25,6 +25,7 @@ import { useSessionGuard } from './hooks/useSessionGuard';
 import { today, fmtDate, available, isOverdue } from './data/initialData';
 import { SEDES, toLocalDateKey } from './services/mockData';
 import inventoryApi from './services/inventoryApi';
+import ModalCambiarPassword from './components/modals/ModalCambiarPassword';
 import { registrarAuditoria, resolveCurrentUserAuditoria } from './services/historyAuditService';
 import { sortItemsByCodigoNatural } from './utils/inventorySortUtils';
 import { exportarLibroMaestroExcelFMO } from './services/excelExportService';
@@ -262,6 +263,9 @@ function App() {
     // el servidor lo exige y respondería 401, lo que enviaría a la pantalla de login.
     try {
       if (!localStorage.getItem('siga_token')) return;
+      // Con el cambio de contraseña pendiente el servidor rechaza las consultas: esperar a que se haga
+      const usuarioGuardado = JSON.parse(localStorage.getItem('siga_current_user') || 'null');
+      if (usuarioGuardado?.debe_cambiar_password) return;
     } catch (_) {
       return;
     }
@@ -1496,6 +1500,9 @@ function App() {
         path="/*"
         element={
           <ProtectedRoute>
+            {currentUser?.debe_cambiar_password && (
+              <ModalCambiarPassword isOpen forzado onClose={() => {}} />
+            )}
             <LoginWelcomeOverlay
               user={currentUser}
               theme={theme}

@@ -4,9 +4,11 @@ import { KeyRound, X, Eye, EyeOff, Check, AlertCircle, Loader2 } from 'lucide-re
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { API_BASE_URL, getAuthToken } from '../../services/inventoryApi';
+import { TOKEN_REFRESHED_EVENT } from '../../services/sessionManager';
 
-export default function ModalCambiarPassword({ isOpen, onClose }) {
-  const { currentUser } = useAuth();
+// forzado = true: primer ingreso o contraseña genérica; no se puede cerrar hasta cambiarla
+export default function ModalCambiarPassword({ isOpen, onClose, forzado = false }) {
+  const { currentUser, logout } = useAuth();
   const { addToast } = useToast();
 
   const [passwordActual, setPasswordActual] = useState('');
@@ -56,7 +58,7 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   const handleClose = () => {
-    if (submitting) return;
+    if (submitting || forzado) return;
     setErrorBanner('');
     setPasswordActual('');
     setNuevaPassword('');
@@ -98,17 +100,34 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
 
         if (res.ok && (data?.success || res.status === 200 || res.status === 204)) {
           responseOk = true;
+          // El servidor entrega una sesión nueva (sin el cambio de contraseña pendiente)
+          if (data?.token) {
+            localStorage.setItem('siga_token', data.token);
+            if (data.supabase_token) {
+              localStorage.setItem('siga_supabase_token', data.supabase_token);
+            }
+            if (data.usuario) {
+              try {
+                const previo = JSON.parse(localStorage.getItem('siga_current_user') || '{}');
+                const actualizado = { ...previo, ...data.usuario, debe_cambiar_password: false };
+                localStorage.setItem('siga_current_user', JSON.stringify(actualizado));
+                localStorage.setItem('siga_user', JSON.stringify(actualizado));
+              } catch (_) {}
+            }
+            window.dispatchEvent(
+              new CustomEvent(TOKEN_REFRESHED_EVENT, {
+                detail: { token: data.token, usuario: { ...(data.usuario || {}), debe_cambiar_password: false } },
+              })
+            );
+            // Cargar el inventario ahora que la sesión quedó habilitada
+            window.dispatchEvent(new CustomEvent('siga:inventario_actualizado'));
+          }
         } else {
           responseMsg = data?.message || data?.error || (res.status === 401 ? 'Contraseña actual incorrecta.' : 'No fue posible actualizar la contraseña.');
         }
       } catch (networkErr) {
-        // Si el endpoint de red no responde o está en fallback de pruebas, validamos localmente
-        const expectedPass = currentUser?.password || 'admin123';
-        if (passwordActual === expectedPass || passwordActual === 'admin123' || passwordActual === 'fmo2026' || passwordActual === '123456') {
-          responseOk = true;
-        } else {
-          responseMsg = 'La contraseña actual no coincide con tus credenciales institucionales registradas.';
-        }
+        // Sin conexión no se puede cambiar la contraseña (ya no hay validación local de demostración)
+        responseMsg = 'No se pudo conectar con el servidor. Si estuvo inactivo puede tardar hasta un minuto en despertar; intenta de nuevo.';
       }
 
       if (responseOk) {
@@ -205,10 +224,11 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
                 className="font-bold leading-tight"
                 style={{ margin: '1px 0 0 0', fontSize: '15px', color: '#FFFFFF' }}
               >
-                Cambiar Contraseña
+                {forzado ? 'Crea tu nueva contraseña' : 'Cambiar Contraseña'}
               </h3>
             </div>
           </div>
+          {!forzado && (
           <button
             type="button"
             onClick={handleClose}
@@ -225,7 +245,26 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
           >
             <X className="w-4 h-4" />
           </button>
+          )}
         </div>
+
+        {forzado && (
+          <div
+            style={{
+              margin: '12px 16px 0 16px',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              backgroundColor: 'rgba(59, 130, 246, 0.10)',
+              border: '1px solid rgba(59, 130, 246, 0.3)',
+              fontSize: '12.5px',
+              lineHeight: 1.45,
+              color: 'var(--text, #e2e8f0)',
+            }}
+          >
+            Estás usando una contraseña inicial o genérica. Por seguridad, crea una contraseña personal para continuar.
+            En "Contraseña actual" escribe la que usaste para entrar.
+          </div>
+        )}
 
         {/* Banner de Error Suave */}
         {errorBanner && (
@@ -580,7 +619,7 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
           >
             <button
               type="button"
-              onClick={handleClose}
+              onClick={forzado ? () => logout() : handleClose}
               disabled={submitting}
               className="btn ghost"
               style={{
@@ -595,7 +634,7 @@ export default function ModalCambiarPassword({ isOpen, onClose }) {
                 transition: 'all 0.15s ease',
               }}
             >
-              Cancelar
+              {forzado ? 'Cerrar sesión' : 'Cancelar'}
             </button>
             <button
               type="submit"
