@@ -3725,7 +3725,11 @@ export default function InventarioView({
             </div>
 
             <div className="filter-count text-[#6d6e71] text-sm">
-              Mostrando <strong className="font-bold text-[#013a52]">{allEquiposUnits.length}</strong> de <strong className="font-bold text-[#013a52]">{totalEquiposRegistrados}</strong> equipos registrados
+              <span>Mostrando </span>
+              <strong className="font-bold text-[#013a52]">{allEquiposUnits.length}</strong>
+              <span> de </span>
+              <strong className="font-bold text-[#013a52]">{totalEquiposRegistrados}</strong>
+              <span> equipos registrados</span>
             </div>
           </div>
 
@@ -3749,7 +3753,12 @@ export default function InventarioView({
             />
           ) : allEquiposUnits.length === 0 ? (
             <div className="panel empty">
-              <span>📦</span> {equipos.length === 0 ? 'No hay registros en Supabase.' : 'No se encontraron equipos con los filtros seleccionados.'}
+              <span>📦</span>
+              <span>
+                {equipos.length === 0
+                  ? 'No hay registros en Supabase.'
+                  : 'No se encontraron equipos con los filtros seleccionados.'}
+              </span>
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
@@ -4133,15 +4142,22 @@ export default function InventarioView({
                 }}
               >
                 <div>
-                  Mostrando{' '}
+                  <span>Mostrando </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {allEquiposUnits.length === 0 ? 0 : (currentEquiposPage - 1) * ITEMS_PER_PAGE + 1}
-                  </strong>{' '}
-                  -{' '}
+                  </strong>
+                  <span> - </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {Math.min(currentEquiposPage * ITEMS_PER_PAGE, allEquiposUnits.length)}
-                  </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{allEquiposUnits.length}</strong> {allEquiposUnits.length !== totalEquiposRegistrados ? `(filtrados de ${totalEquiposRegistrados} registrados)` : 'equipos registrados'}
+                  </strong>
+                  <span> de </span>
+                  <strong style={{ color: 'var(--text-h)' }}>{allEquiposUnits.length}</strong>
+                  <span>
+                    {' '}
+                    {allEquiposUnits.length !== totalEquiposRegistrados
+                      ? `(filtrados de ${totalEquiposRegistrados} registrados)`
+                      : 'equipos registrados'}
+                  </span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -4311,7 +4327,11 @@ export default function InventarioView({
             </div>
 
             <div className="filter-count text-[#6d6e71] text-xs font-medium" style={{ fontFamily: "'Poppins', sans-serif" }}>
-              Mostrando <strong className="font-bold text-[#013a52]">{electronicaFiltrada.length}</strong> de <strong className="font-bold text-[#013a52]">{rawElectronica.length}</strong> equipos registrados
+              <span>Mostrando </span>
+              <strong className="font-bold text-[#013a52]">{electronicaFiltrada.length}</strong>
+              <span> de </span>
+              <strong className="font-bold text-[#013a52]">{rawElectronica.length}</strong>
+              <span> equipos registrados</span>
             </div>
           </div>
 
@@ -4453,8 +4473,10 @@ export default function InventarioView({
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              {[e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipo institucional'}
-                              {e.serial ? ` · S/N: ${e.serial}` : ''}
+                              <span>
+                                {[e.marca, e.modelo].filter(Boolean).join(' ') || 'Equipo institucional'}
+                              </span>
+                              {e.serial && <span>{` · S/N: ${e.serial}`}</span>}
                             </span>
                             <div className="mt-1.5" style={{ marginTop: '6px' }}>
                               <ProgramBadge program={resolveProgramaFMOLabel(e, 'equipos_electronica')} variant="line" size={14} />
@@ -4465,7 +4487,8 @@ export default function InventarioView({
                         {/* Cantidad */}
                         <td style={{ padding: '8px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            {cant} <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
+                            <span>{cant}</span>{' '}
+                            <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
                           </div>
                         </td>
 
@@ -4695,18 +4718,22 @@ export default function InventarioView({
                 }}
               >
                 <div>
-                  Mostrando{' '}
+                  <span>Mostrando </span>
                   <strong style={{ color: 'var(--text-h, #013a52)', fontWeight: 700 }}>
                     {electronicaFiltrada.length === 0 ? 0 : (currentElectronicaPage - 1) * ITEMS_PER_PAGE + 1}
-                  </strong>{' '}
-                  -{' '}
+                  </strong>
+                  <span> - </span>
                   <strong style={{ color: 'var(--text-h, #013a52)', fontWeight: 700 }}>
                     {Math.min(currentElectronicaPage * ITEMS_PER_PAGE, electronicaFiltrada.length)}
-                  </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h, #013a52)', fontWeight: 700 }}>{electronicaFiltrada.length}</strong>{' '}
-                  {electronicaFiltrada.length !== rawElectronica.length
-                    ? `(filtrados de ${rawElectronica.length} registrados)`
-                    : 'equipos registrados'}
+                  </strong>
+                  <span> de </span>
+                  <strong style={{ color: 'var(--text-h, #013a52)', fontWeight: 700 }}>{electronicaFiltrada.length}</strong>
+                  <span>
+                    {' '}
+                    {electronicaFiltrada.length !== rawElectronica.length
+                      ? `(filtrados de ${rawElectronica.length} registrados)`
+                      : 'equipos registrados'}
+                  </span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -4842,7 +4869,11 @@ export default function InventarioView({
             </div>
 
             <div className="filter-count text-[#6d6e71] text-sm ml-auto">
-              Mostrando <strong className="font-bold text-[#013a52]">{consumibles.length}</strong> de <strong className="font-bold text-[#013a52]">{countConsumiblesTodos}</strong> materiales registrados
+              <span>Mostrando </span>
+              <strong className="font-bold text-[#013a52]">{consumibles.length}</strong>
+              <span> de </span>
+              <strong className="font-bold text-[#013a52]">{countConsumiblesTodos}</strong>
+              <span> materiales registrados</span>
             </div>
           </div>
 
@@ -4866,7 +4897,8 @@ export default function InventarioView({
             />
           ) : consumibles.length === 0 ? (
             <div className="panel empty">
-              <span>📦</span> No hay registros en Supabase.
+              <span>📦</span>
+              <span>No hay registros en Supabase.</span>
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
@@ -5187,15 +5219,17 @@ export default function InventarioView({
                 }}
               >
                 <div>
-                  Mostrando{' '}
+                  <span>Mostrando </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {consumibles.length === 0 ? 0 : (currentConsumiblesPage - 1) * ITEMS_PER_PAGE + 1}
-                  </strong>{' '}
-                  -{' '}
+                  </strong>
+                  <span> - </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {Math.min(currentConsumiblesPage * ITEMS_PER_PAGE, consumibles.length)}
-                  </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{consumibles.length}</strong> materiales
+                  </strong>
+                  <span> de </span>
+                  <strong style={{ color: 'var(--text-h)' }}>{consumibles.length}</strong>
+                  <span> materiales</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -5342,7 +5376,11 @@ export default function InventarioView({
             </div>
 
             <div className="filter-count text-[#6d6e71] text-sm">
-              Mostrando <strong className="font-bold text-[#013a52]">{papeleriaFiltrada.length}</strong> de <strong className="font-bold text-[#013a52]">{rawPapeleria.length}</strong> insumos de papelería
+              <span>Mostrando </span>
+              <strong className="font-bold text-[#013a52]">{papeleriaFiltrada.length}</strong>
+              <span> de </span>
+              <strong className="font-bold text-[#013a52]">{rawPapeleria.length}</strong>
+              <span> insumos de papelería</span>
             </div>
           </div>
 
@@ -5351,7 +5389,8 @@ export default function InventarioView({
 
           {papeleriaFiltrada.length === 0 ? (
             <div className="panel empty">
-              <span>📄</span> No se encontraron insumos de papelería con los filtros seleccionados.
+              <span>📄</span>
+              <span>No se encontraron insumos de papelería con los filtros seleccionados.</span>
             </div>
           ) : (
             <div className="table-responsive" style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '4px', borderRadius: '14px', border: '1px solid var(--line, #e2e8f0)' }}>
@@ -5461,7 +5500,8 @@ export default function InventarioView({
                         <td className="py-2.5" style={{ textAlign: 'center', verticalAlign: 'middle' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
                             <div className="font-semibold text-slate-800 dark:text-slate-100">
-                              {disp} <span className="text-xs text-slate-500 font-normal">{disp === 1 ? 'ud.' : 'uds.'}</span>
+                              <span>{disp}</span>{' '}
+                              <span className="text-xs text-slate-500 font-normal">{disp === 1 ? 'ud.' : 'uds.'}</span>
                             </div>
                             {isZero ? (
                               <span className="pill vencido" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
@@ -5690,15 +5730,17 @@ export default function InventarioView({
                 }}
               >
                 <div>
-                  Mostrando{' '}
+                  <span>Mostrando </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {papeleriaFiltrada.length === 0 ? 0 : (currentPapeleriaPage - 1) * ITEMS_PER_PAGE + 1}
-                  </strong>{' '}
-                  -{' '}
+                  </strong>
+                  <span> - </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {Math.min(currentPapeleriaPage * ITEMS_PER_PAGE, papeleriaFiltrada.length)}
-                  </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{papeleriaFiltrada.length}</strong> insumos de papelería
+                  </strong>
+                  <span> de </span>
+                  <strong style={{ color: 'var(--text-h)' }}>{papeleriaFiltrada.length}</strong>
+                  <span> insumos de papelería</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -5794,7 +5836,11 @@ export default function InventarioView({
             </div>
 
             <div className="filter-count text-[#6d6e71] text-sm">
-              Mostrando <strong className="font-bold text-[#013a52]">{mobiliarioFiltrado.length}</strong> de <strong className="font-bold text-[#013a52]">{rawMobiliario.length}</strong> muebles registrados
+              <span>Mostrando </span>
+              <strong className="font-bold text-[#013a52]">{mobiliarioFiltrado.length}</strong>
+              <span> de </span>
+              <strong className="font-bold text-[#013a52]">{rawMobiliario.length}</strong>
+              <span> muebles registrados</span>
             </div>
           </div>
 
@@ -5882,7 +5928,8 @@ export default function InventarioView({
                         {/* 3. Cantidad con unidad según diseño institucional */}
                         <td className="py-2.5" style={{ textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            {cant} <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
+                            <span>{cant}</span>{' '}
+                            <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
                           </div>
                         </td>
 
@@ -6074,15 +6121,17 @@ export default function InventarioView({
                 }}
               >
                 <div>
-                  Mostrando{' '}
+                  <span>Mostrando </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {mobiliarioFiltrado.length === 0 ? 0 : (currentMobiliarioPage - 1) * ITEMS_PER_PAGE + 1}
-                  </strong>{' '}
-                  -{' '}
+                  </strong>
+                  <span> - </span>
                   <strong style={{ color: 'var(--text-h)' }}>
                     {Math.min(currentMobiliarioPage * ITEMS_PER_PAGE, mobiliarioFiltrado.length)}
-                  </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{mobiliarioFiltrado.length}</strong> muebles
+                  </strong>
+                  <span> de </span>
+                  <strong style={{ color: 'var(--text-h)' }}>{mobiliarioFiltrado.length}</strong>
+                  <span> muebles</span>
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>

@@ -1,9 +1,18 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  RotateCcw,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Check,
+} from 'lucide-react';
 
 /**
  * ErrorBoundary global y por vista para SIGA-FMO.
- * Evita pantallas completamente en blanco ante excepciones inesperadas de renderizado.
+ * Evita pantallas completamente en blanco ante excepciones inesperadas de renderizado
+ * y ofrece recuperación alineada con la identidad visual institucional (Claro/Oscuro).
  */
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -11,13 +20,18 @@ export class ErrorBoundary extends React.Component {
     this.state = {
       hasError: false,
       error: null,
+      showDetails: false,
+      copied: false,
     };
+    this.copyTimer = null;
   }
 
   static getDerivedStateFromError(error) {
     return {
       hasError: true,
       error: error || new Error('Error inesperado de renderizado'),
+      showDetails: false,
+      copied: false,
     };
   }
 
@@ -27,12 +41,25 @@ export class ErrorBoundary extends React.Component {
 
   componentDidUpdate(prevProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState({ hasError: false, error: null });
+      this.clearCopyTimer();
+      this.setState({ hasError: false, error: null, showDetails: false, copied: false });
+    }
+  }
+
+  componentWillUnmount() {
+    this.clearCopyTimer();
+  }
+
+  clearCopyTimer() {
+    if (this.copyTimer) {
+      clearTimeout(this.copyTimer);
+      this.copyTimer = null;
     }
   }
 
   handleReset = () => {
-    this.setState({ hasError: false, error: null });
+    this.clearCopyTimer();
+    this.setState({ hasError: false, error: null, showDetails: false, copied: false });
     try {
       if (typeof this.props.onReset === 'function') {
         this.props.onReset();
@@ -42,60 +69,136 @@ export class ErrorBoundary extends React.Component {
     }
   };
 
+  handleToggleDetails = () => {
+    this.setState((prev) => ({ showDetails: !prev.showDetails }));
+  };
+
+  handleCopyError = async () => {
+    const errorMessage = String(this.state.error?.message || this.state.error || 'Error inesperado');
+    const errorName = String(this.state.error?.name || '').trim();
+    const detailText = errorName && !errorMessage.startsWith(errorName)
+      ? `${errorName}: ${errorMessage}`
+      : errorMessage;
+
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(detailText);
+      } else if (typeof document !== 'undefined') {
+        const textarea = document.createElement('textarea');
+        textarea.value = detailText;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      this.clearCopyTimer();
+      this.setState({ copied: true });
+      this.copyTimer = setTimeout(() => {
+        this.setState({ copied: false });
+      }, 2000);
+    } catch (copyErr) {
+      console.warn('[SIGA-FMO ErrorBoundary] No se pudo copiar detalle:', copyErr);
+    }
+  };
+
   render() {
     if (!this.state.hasError) {
       return this.props.children;
     }
 
-    const errorMessage = String(this.state.error?.message || '').trim();
+    const rawMessage = String(this.state.error?.message || '').trim();
+    const rawName = String(this.state.error?.name || '').trim();
+    const formattedDetail =
+      rawMessage && rawName && !rawMessage.startsWith(rawName)
+        ? `${rawName}: ${rawMessage}`
+        : rawMessage || rawName || 'Se produjo una excepción inesperada al renderizar la interfaz.';
+
+    const isExpanded = Boolean(this.state.showDetails || this.props.initialShowDetails);
 
     return (
-      <div
-        role="alert"
-        translate="no"
-        className="min-h-[320px] w-full flex items-center justify-center p-6"
-      >
-        <div className="w-full max-w-lg rounded-2xl border border-[#7b2cbf]/25 bg-white dark:bg-[#131d2c] p-6 sm:p-7 shadow-lg text-center">
-          <div className="mx-auto mb-4 w-12 h-12 rounded-2xl bg-[#7b2cbf]/10 text-[#7b2cbf] dark:bg-[#7b2cbf]/25 dark:text-[#d8b4fe] flex items-center justify-center">
-            <AlertTriangle size={24} />
+      <div role="alert" translate="no" className="error-boundary-shell notranslate">
+        <div className="error-boundary-card">
+          <div className="error-boundary-accent" aria-hidden="true">
+            <span className="error-boundary-accent-purple" />
+            <span className="error-boundary-accent-lime" />
           </div>
-          <h2 className="text-lg font-extrabold text-[#013a52] dark:text-slate-100 mb-2">
-            Ocurrió un inconveniente al mostrar esta vista
-          </h2>
-          <p className="text-sm text-[#6d6e71] dark:text-slate-300 leading-relaxed mb-4">
-            Detectamos una excepción inesperada al renderizar la información. Tus datos están seguros; puedes recargar esta vista para continuar trabajando.
-          </p>
-          {errorMessage && (
-            <div className="mb-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 text-left">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
-                Detalle técnico
-              </span>
-              <code className="block text-xs text-rose-700 dark:text-rose-300 break-words">
-                {errorMessage}
-              </code>
+
+          <div className="error-boundary-body">
+            <div className="error-boundary-icon" aria-hidden="true">
+              <AlertTriangle size={26} strokeWidth={2.2} />
             </div>
-          )}
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={this.handleReset}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#7b2cbf] hover:bg-[#6a24a8] text-white font-bold text-sm shadow-sm transition-colors cursor-pointer"
-            >
-              <RotateCcw size={16} />
-              <span>Recargar vista</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.location.reload();
-                }
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[#013a52] dark:text-slate-200 font-semibold text-sm transition-colors cursor-pointer"
-            >
-              <RefreshCw size={15} />
-              <span>Recargar aplicación</span>
-            </button>
+
+            <h2 className="error-boundary-title">
+              Ocurrió un inconveniente al mostrar esta vista
+            </h2>
+            <p className="error-boundary-subtitle">
+              Detectamos una excepción inesperada al renderizar la información. Tus datos están seguros; puedes recargar esta vista para continuar trabajando.
+            </p>
+
+            <div className="error-boundary-details-wrap">
+              <button
+                type="button"
+                onClick={this.handleToggleDetails}
+                aria-expanded={isExpanded}
+                className="error-boundary-details-toggle"
+              >
+                <span>{isExpanded ? 'Ocultar detalle técnico' : 'Ver detalle técnico'}</span>
+                {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
+
+              {isExpanded && (
+                <div className="error-boundary-details-box">
+                  <div className="error-boundary-details-header">
+                    <span className="error-boundary-details-label">DETALLE TÉCNICO</span>
+                    <button
+                      type="button"
+                      onClick={this.handleCopyError}
+                      className={`error-boundary-copy-btn${this.state.copied ? ' copied' : ''}`}
+                      title="Copiar detalle técnico al portapapeles"
+                    >
+                      {this.state.copied ? (
+                        <>
+                          <Check size={13} strokeWidth={2.4} />
+                          <span>Copiado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={13} strokeWidth={2.1} />
+                          <span>Copiar detalle</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="error-boundary-details-code">{formattedDetail}</pre>
+                </div>
+              )}
+            </div>
+
+            <div className="error-boundary-actions">
+              <button
+                type="button"
+                onClick={this.handleReset}
+                className="error-boundary-btn-primary"
+              >
+                <RotateCcw size={16} strokeWidth={2.25} />
+                <span>Recargar vista</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.location.reload();
+                  }
+                }}
+                className="error-boundary-btn-secondary"
+              >
+                <RefreshCw size={15} strokeWidth={2.1} />
+                <span>Recargar aplicación</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

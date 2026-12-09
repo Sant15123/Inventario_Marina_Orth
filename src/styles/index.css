@@ -8868,6 +8868,337 @@ html.dark .analytics-stock-chip.active {
   color: var(--chip-active-text, #FFFFFF);
 }
 
+/* ==========================================================================
+   ERROR BOUNDARY SIGA-FMO (MODO CLARO & MODO OSCURO)
+   ========================================================================== */
+.error-boundary-shell {
+  width: 100%;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 18px;
+  font-family: 'Poppins', sans-serif;
+}
+
+.error-boundary-card {
+  width: 100%;
+  max-width: 512px;
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 14px 34px -8px rgba(16, 59, 86, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="dark"] .error-boundary-card,
+html.dark .error-boundary-card {
+  background-color: var(--surface, #1F1633);
+  border-color: var(--line, #352654);
+  box-shadow: 0 20px 44px -10px rgba(8, 4, 18, 0.65);
+}
+
+.error-boundary-accent {
+  display: flex;
+  width: 100%;
+  height: 5px;
+}
+
+.error-boundary-accent-purple {
+  width: 72%;
+  background-color: #7B2CBF;
+}
+
+.error-boundary-accent-lime {
+  width: 28%;
+  background-color: #ABD037;
+}
+
+.error-boundary-body {
+  padding: 28px 26px 26px;
+  text-align: center;
+}
+
+.error-boundary-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(123, 44, 191, 0.1);
+  border: 1px solid rgba(123, 44, 191, 0.22);
+  color: #7B2CBF;
+}
+
+[data-theme="dark"] .error-boundary-icon,
+html.dark .error-boundary-icon {
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #FBBF24;
+}
+
+.error-boundary-title {
+  margin: 0 0 8px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #103B56;
+}
+
+[data-theme="dark"] .error-boundary-title,
+html.dark .error-boundary-title {
+  color: #FFFFFF;
+}
+
+.error-boundary-subtitle {
+  margin: 0 auto 18px;
+  max-width: 440px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: #64748B;
+}
+
+[data-theme="dark"] .error-boundary-subtitle,
+html.dark .error-boundary-subtitle {
+  color: #CBD5E1;
+}
+
+.error-boundary-details-wrap {
+  margin: 0 0 22px;
+  text-align: center;
+}
+
+.error-boundary-details-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+  color: #475569;
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.error-boundary-details-toggle:hover {
+  background-color: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #103B56;
+}
+
+[data-theme="dark"] .error-boundary-details-toggle,
+html.dark .error-boundary-details-toggle {
+  background-color: var(--surface-2, #271C3F);
+  border-color: var(--line, #352654);
+  color: #CBD5E1;
+}
+
+[data-theme="dark"] .error-boundary-details-toggle:hover,
+html.dark .error-boundary-details-toggle:hover {
+  background-color: var(--surface-hover, #30224D);
+  border-color: var(--line-strong, #4A3774);
+  color: #FFFFFF;
+}
+
+.error-boundary-details-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+  text-align: left;
+}
+
+[data-theme="dark"] .error-boundary-details-box,
+html.dark .error-boundary-details-box {
+  background-color: #140E21;
+  border-color: var(--line, #352654);
+}
+
+.error-boundary-details-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.error-boundary-details-label {
+  display: block;
+  font-family: 'Poppins', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748B;
+}
+
+[data-theme="dark"] .error-boundary-details-label,
+html.dark .error-boundary-details-label {
+  color: #94A3B8;
+}
+
+.error-boundary-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #334155;
+  font-family: 'Poppins', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.error-boundary-copy-btn:hover {
+  border-color: #7B2CBF;
+  color: #7B2CBF;
+}
+
+.error-boundary-copy-btn.copied {
+  border-color: #84CC16;
+  background-color: #ECFCCB;
+  color: #3F6212;
+}
+
+[data-theme="dark"] .error-boundary-copy-btn,
+html.dark .error-boundary-copy-btn {
+  background-color: var(--surface-2, #271C3F);
+  border-color: var(--line-strong, #4A3774);
+  color: #E2E8F0;
+}
+
+[data-theme="dark"] .error-boundary-copy-btn:hover,
+html.dark .error-boundary-copy-btn:hover {
+  border-color: #9D4EDD;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .error-boundary-copy-btn.copied,
+html.dark .error-boundary-copy-btn.copied {
+  background-color: rgba(171, 208, 55, 0.18);
+  border-color: rgba(171, 208, 55, 0.55);
+  color: #ABD037;
+}
+
+.error-boundary-details-code {
+  display: block;
+  margin: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #BE123C;
+}
+
+[data-theme="dark"] .error-boundary-details-code,
+html.dark .error-boundary-details-code {
+  color: #FDA4AF;
+}
+
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.error-boundary-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 12px;
+  border: 1px solid #7B2CBF;
+  background-color: #7B2CBF;
+  color: #FFFFFF;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(123, 44, 191, 0.32);
+  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.error-boundary-btn-primary svg {
+  color: #FFFFFF;
+  stroke: #FFFFFF;
+  flex-shrink: 0;
+}
+
+.error-boundary-btn-primary:hover {
+  background-color: #5A189A;
+  border-color: #5A189A;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(90, 24, 154, 0.4);
+}
+
+.error-boundary-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  border: 1px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: #103B56;
+  font-family: 'Poppins', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.error-boundary-btn-secondary svg {
+  color: #103B56;
+  stroke: #103B56;
+  flex-shrink: 0;
+}
+
+.error-boundary-btn-secondary:hover {
+  background-color: #F8FAFC;
+  border-color: #94A3B8;
+}
+
+[data-theme="dark"] .error-boundary-btn-secondary,
+html.dark .error-boundary-btn-secondary {
+  background-color: var(--surface-2, #271C3F);
+  border-color: var(--line-strong, #4A3774);
+  color: #F8FAFC;
+}
+
+[data-theme="dark"] .error-boundary-btn-secondary svg,
+html.dark .error-boundary-btn-secondary svg {
+  color: #F8FAFC;
+  stroke: #F8FAFC;
+}
+
+[data-theme="dark"] .error-boundary-btn-secondary:hover,
+html.dark .error-boundary-btn-secondary:hover {
+  background-color: var(--surface-hover, #30224D);
+  border-color: #9D4EDD;
+}
+
 
 
 

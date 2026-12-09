@@ -26,6 +26,28 @@ if (typeof window !== 'undefined' && window.fetch) {
   };
 }
 
+// Parche defensivo contra NotFoundError (removeChild / insertBefore) por modificaciones externas del DOM (traductor / extensiones)
+if (typeof Node !== 'undefined' && Node.prototype && !Node.prototype.__sigaDomPatchApplied) {
+  Node.prototype.__sigaDomPatchApplied = true;
+  const originalRemoveChild = Node.prototype.removeChild;
+  Node.prototype.removeChild = function removeChildPatched(child) {
+    if (child && child.parentNode !== this) {
+      console.warn('[SIGA-FMO DOM Guard] removeChild omitido sobre nodo modificado externamente:', child, this);
+      return child;
+    }
+    return originalRemoveChild.apply(this, arguments);
+  };
+
+  const originalInsertBefore = Node.prototype.insertBefore;
+  Node.prototype.insertBefore = function insertBeforePatched(newNode, referenceNode) {
+    if (referenceNode && referenceNode.parentNode !== this) {
+      console.warn('[SIGA-FMO DOM Guard] insertBefore omitido sobre nodo de referencia modificado externamente:', referenceNode, this);
+      return newNode;
+    }
+    return originalInsertBefore.apply(this, arguments);
+  };
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
