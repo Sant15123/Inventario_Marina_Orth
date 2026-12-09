@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
@@ -13,7 +13,9 @@ import {
   DollarSign,
   User,
 } from 'lucide-react';
-import { inventoryApi } from '../../services/inventoryApi';
+import { inventoryApi, isDuplicateCodeError, extractDuplicateCodeInfo } from '../../services/inventoryApi';
+import { MODULE_CODE_DEFAULTS, extractCodePrefixAndPadding } from '../../utils/codeSequenceUtils';
+import CodeCollisionBanner, { buildCollisionResolution } from '../common/CodeCollisionBanner';
 import { supabase } from '../../services/supabase';
 import {
   registrarAuditoria,
@@ -59,14 +61,18 @@ export default function ModalRegistroEquipoTecnologico({
   equipoAEditar = null,
   sedes = SEDES_DEFAULT,
   equiposExistentes = [],
+  onCollisionRefresh,
 }) {
-  const { showNewItemSuccess, showEditSuccess, showError } = useToast();
+  const { showNewItemSuccess, showEditSuccess, showError, showInfo } = useToast();
   const isEditing = Boolean(equipoAEditar);
 
   const [submitting, setSubmitting] = useState(false);
   const [loadingPlaca, setLoadingPlaca] = useState(false);
   const [btnHover, setBtnHover] = useState(false);
   const [pasoActual, setPasoActual] = useState(1);
+  const [codeCollision, setCodeCollision] = useState(null);
+  const suggestedCodeRef = useRef('');
+  const userEditedCodeRef = useRef(false);
 
   const initialForm = {
     id: '',
@@ -96,10 +102,15 @@ export default function ModalRegistroEquipoTecnologico({
     if (!isOpen) {
       setFormData(initialForm);
       setPasoActual(1);
+      setCodeCollision(null);
+      suggestedCodeRef.current = '';
+      userEditedCodeRef.current = false;
       return;
     }
 
     setPasoActual(1);
+    setCodeCollision(null);
+    userEditedCodeRef.current = false;
 
     if (equipoAEditar) {
       const placaReal = equipoAEditar.placa || equipoAEditar.codigo || equipoAEditar.code || equipoAEditar.id || '';
@@ -133,9 +144,9 @@ export default function ModalRegistroEquipoTecnologico({
       return;
     }
 
-    // Modo creación: calcular siguiente placa tecnológica (ACT-FMO-XXX o PXX)
+    // Modo creación: sincronizar el consecutivo oficial más reciente desde BD (sin caché)
     let isMounted = true;
-    const autocalcularPlaca = () => {
+    const autocalcularPlaca = async () => {
       setLoadingPlaca(true);
       try {
         const todos = Array.isArray(equiposExistentes) ? equiposExistentes : [];
@@ -149,14 +160,25 @@ export default function ModalRegistroEquipoTecnologico({
 
         const maxNum = numerosAct.length > 0 ? Math.max(...numerosAct) : 0;
         const siguiente = maxNum + 1;
-        const siguientePlaca = siguiente < 100
+        const localFallbackPlaca = siguiente < 100
           ? `ACT-FMO-${String(siguiente).padStart(3, '0')}`
           : `ACT-FMO-${siguiente}`;
 
-        if (isMounted) {
+        if (isMounted && !userEditedCodeRef.current) {
+          suggestedCodeRef.current = localFallbackPlaca;
           setFormData((prev) => ({
             ...prev,
-            placa: siguientePlaca,
+            placa: prev.placa || localFallbackPlaca,
+          }));
+        }
+
+        const res = await inventoryApi.getSiguienteCodigoActivo(MODULE_CODE_DEFAULTS.activos.prefix);
+        const placaDb = String(res?.placa || res?.code || '').trim();
+        if (isMounted && placaDb && !userEditedCodeRef.current) {
+          suggestedCodeRef.current = placaDb;
+          setFormData((prev) => ({
+            ...prev,
+            placa: placaDb,
           }));
         }
       } catch (err) {
@@ -171,18 +193,67 @@ export default function ModalRegistroEquipoTecnologico({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, equipoAEditar, equiposExistentes]);
+  }, [isOpen, equipoAEditar]);
 
   if (!isOpen) return null;
 
   const handleChange = (e) => {
     const { name, value, type } = e.target;
+    if (name === 'placa') {
+      userEditedCodeRef.current = value.trim().toLowerCase() !== String(suggestedCodeRef.current || '').trim().toLowerCase();
+      setCodeCollision(null);
+    }
     setFormData((prev) => {
       const val = type === 'number'
         ? (value === '' ? '' : Math.max(0, Number(value)))
         : value;
       return { ...prev, [name]: val };
     });
+  };
+
+  const handleCodeCollision = async ({ existingCode, nextAvailableCode = '' }) => {
+    const cleanExisting = String(existingCode || '').trim();
+    let resolvedNext = String(nextAvailableCode || '').trim();
+    if (!resolvedNext) {
+      try {
+        const parsed = extractCodePrefixAndPadding(
+          cleanExisting,
+          MODULE_CODE_DEFAULTS.activos.prefix,
+          MODULE_CODE_DEFAULTS.activos.minPadding
+        );
+        resolvedNext = await inventoryApi.getNextAvailableCode('activos', 'placa', parsed.prefix, {
+          minPadding: Math.max(MODULE_CODE_DEFAULTS.activos.minPadding, parsed.padding),
+          existingCode: cleanExisting,
+        });
+      } catch (_) {}
+    }
+
+    const resolution = buildCollisionResolution({
+      existingCode: cleanExisting,
+      nextAvailableCode: resolvedNext,
+      suggestedCode: suggestedCodeRef.current,
+      userEdited: userEditedCodeRef.current,
+    });
+
+    if (resolution.shouldAutoApply && resolution.nextAvailableCode) {
+      suggestedCodeRef.current = resolution.nextAvailableCode;
+      userEditedCodeRef.current = false;
+      setFormData((prev) => ({
+        ...prev,
+        placa: resolution.nextAvailableCode,
+      }));
+    }
+
+    setCodeCollision(resolution);
+    showInfo(resolution.toastTitle, resolution.toastMessage, {
+      type: 'warning',
+      iconType: 'alert',
+      duration: 8000,
+    });
+
+    if (typeof onCollisionRefresh === 'function') {
+      Promise.resolve(onCollisionRefresh()).catch(() => {});
+    }
   };
 
   const validarPaso = (paso) => {
@@ -281,20 +352,22 @@ export default function ModalRegistroEquipoTecnologico({
       return;
     }
 
-    // Verificar placa duplicada solo en modo creación
+    // Verificar placa duplicada solo en modo creación (sin borrar datos si colisiona)
     if (!isEditing && Array.isArray(equiposExistentes)) {
       const existe = equiposExistentes.some(
         (u) => String(u.placa || u.code || u.id || '').trim().toUpperCase() === placaLimpia
       );
       if (existe) {
-        showError('Placa Duplicada', `La placa "${placaLimpia}" ya está registrada en otro activo tecnológico.`);
-        setPasoActual(1);
+        setSubmitting(true);
+        await handleCodeCollision({ existingCode: placaLimpia });
+        setSubmitting(false);
         return;
       }
     }
 
     try {
       setSubmitting(true);
+      setCodeCollision(null);
 
       const payload = {
         placa: placaLimpia,
@@ -371,7 +444,18 @@ export default function ModalRegistroEquipoTecnologico({
       onClose();
     } catch (err) {
       console.error('Error al guardar equipo tecnológico:', err);
-      showError('Error al guardar', err.message || 'No fue posible guardar el equipo.');
+      if (!isEditing && isDuplicateCodeError(err)) {
+        const info = extractDuplicateCodeInfo(err);
+        await handleCodeCollision({
+          existingCode: info?.existingCode || placaLimpia,
+          nextAvailableCode: info?.nextAvailableCode || '',
+        });
+      } else if (String(err?.code || err?.response?.data?.code || '') === 'DUPLICATE_SERIAL') {
+        showError('Serial Duplicado', err.message || 'Ya existe un activo registrado con ese número de serial.');
+        setPasoActual(2);
+      } else {
+        showError('Error al guardar', err.message || 'No fue posible guardar el equipo.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -603,6 +687,20 @@ export default function ModalRegistroEquipoTecnologico({
               gap: '14px',
             }}
           >
+            {!isEditing && codeCollision && (
+              <CodeCollisionBanner
+                collision={codeCollision}
+                currentStep={pasoActual}
+                onApplySuggested={(nextCode) => {
+                  suggestedCodeRef.current = nextCode;
+                  userEditedCodeRef.current = false;
+                  setFormData((prev) => ({ ...prev, placa: nextCode }));
+                  setCodeCollision(null);
+                }}
+                onGoToStep1={() => setPasoActual(1)}
+                onDismiss={() => setCodeCollision(null)}
+              />
+            )}
             {/* PASO 1: DATOS OPERATIVOS */}
             {pasoActual === 1 && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>

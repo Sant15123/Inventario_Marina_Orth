@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
@@ -12,7 +12,9 @@ import {
   Wrench,
   DollarSign,
 } from 'lucide-react';
-import { inventoryApi, pickElectronicaPayload } from '../../services/inventoryApi';
+import { inventoryApi, pickElectronicaPayload, isDuplicateCodeError, extractDuplicateCodeInfo } from '../../services/inventoryApi';
+import { MODULE_CODE_DEFAULTS, extractCodePrefixAndPadding } from '../../utils/codeSequenceUtils';
+import CodeCollisionBanner, { buildCollisionResolution } from '../common/CodeCollisionBanner';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
@@ -50,14 +52,18 @@ export default function ModalRegistroElectronica({
   onEquipoSaved,
   equipoAEditar = null,
   sedes = SEDES_DEFAULT,
+  onCollisionRefresh,
 }) {
-  const { showNewItemSuccess, showEditSuccess, showError } = useToast();
+  const { showNewItemSuccess, showEditSuccess, showError, showInfo } = useToast();
   const isEditing = Boolean(equipoAEditar);
 
   const [submitting, setSubmitting] = useState(false);
   const [loadingPlaca, setLoadingPlaca] = useState(false);
   const [btnHover, setBtnHover] = useState(false);
   const [pasoActual, setPasoActual] = useState(1);
+  const [codeCollision, setCodeCollision] = useState(null);
+  const suggestedCodeRef = useRef('');
+  const userEditedCodeRef = useRef(false);
 
   const initialForm = {
     id: '',
@@ -87,10 +93,15 @@ export default function ModalRegistroElectronica({
     if (!isOpen) {
       setFormData(initialForm);
       setPasoActual(1);
+      setCodeCollision(null);
+      suggestedCodeRef.current = '';
+      userEditedCodeRef.current = false;
       return;
     }
 
     setPasoActual(1);
+    setCodeCollision(null);
+    userEditedCodeRef.current = false;
 
     if (equipoAEditar) {
       const placaReal = equipoAEditar.placa || equipoAEditar.codigo || equipoAEditar.id || '';
@@ -120,16 +131,18 @@ export default function ModalRegistroElectronica({
       return;
     }
 
-    // Modo creación: consultar consecutivo oficial ELE-FMO-XXX
+    // Modo creación: consultar consecutivo oficial ELE-FMO-XXX desde BD (sin caché)
     let isMounted = true;
     const fetchSiguientePlaca = async () => {
       setLoadingPlaca(true);
       try {
         const res = await inventoryApi.getSiguientePlacaElectronica();
-        if (isMounted && res && res.placa) {
+        const placaDb = String(res?.placa || res?.code || '').trim();
+        if (isMounted && placaDb && !userEditedCodeRef.current) {
+          suggestedCodeRef.current = placaDb;
           setFormData((prev) => ({
             ...prev,
-            placa: res.placa,
+            placa: placaDb,
           }));
         }
       } catch (err) {
@@ -150,12 +163,61 @@ export default function ModalRegistroElectronica({
 
   const handleChange = (e) => {
     const { name, value, type } = e.target;
+    if (name === 'placa') {
+      userEditedCodeRef.current = value.trim().toLowerCase() !== String(suggestedCodeRef.current || '').trim().toLowerCase();
+      setCodeCollision(null);
+    }
     setFormData((prev) => {
       const val = type === 'number'
         ? (value === '' ? '' : Math.max(0, Number(value)))
         : value;
       return { ...prev, [name]: val };
     });
+  };
+
+  const handleCodeCollision = async ({ existingCode, nextAvailableCode = '' }) => {
+    const cleanExisting = String(existingCode || '').trim();
+    let resolvedNext = String(nextAvailableCode || '').trim();
+    if (!resolvedNext) {
+      try {
+        const parsed = extractCodePrefixAndPadding(
+          cleanExisting,
+          MODULE_CODE_DEFAULTS.equipos_electronica.prefix,
+          MODULE_CODE_DEFAULTS.equipos_electronica.minPadding
+        );
+        resolvedNext = await inventoryApi.getNextAvailableCode('equipos_electronica', 'placa', parsed.prefix, {
+          minPadding: Math.max(MODULE_CODE_DEFAULTS.equipos_electronica.minPadding, parsed.padding),
+          existingCode: cleanExisting,
+        });
+      } catch (_) {}
+    }
+
+    const resolution = buildCollisionResolution({
+      existingCode: cleanExisting,
+      nextAvailableCode: resolvedNext,
+      suggestedCode: suggestedCodeRef.current,
+      userEdited: userEditedCodeRef.current,
+    });
+
+    if (resolution.shouldAutoApply && resolution.nextAvailableCode) {
+      suggestedCodeRef.current = resolution.nextAvailableCode;
+      userEditedCodeRef.current = false;
+      setFormData((prev) => ({
+        ...prev,
+        placa: resolution.nextAvailableCode,
+      }));
+    }
+
+    setCodeCollision(resolution);
+    showInfo(resolution.toastTitle, resolution.toastMessage, {
+      type: 'warning',
+      iconType: 'alert',
+      duration: 8000,
+    });
+
+    if (typeof onCollisionRefresh === 'function') {
+      Promise.resolve(onCollisionRefresh()).catch(() => {});
+    }
   };
 
   const validarPaso = (paso) => {
@@ -234,6 +296,7 @@ export default function ModalRegistroElectronica({
     }
 
     setSubmitting(true);
+    setCodeCollision(null);
     try {
       const areaAsignada = (typeof formData.area_asignada === 'string' && formData.area_asignada)
         ? formData.area_asignada
@@ -281,7 +344,15 @@ export default function ModalRegistroElectronica({
       onClose();
     } catch (err) {
       console.error('Error al guardar equipo de electrónica:', err);
-      showError('Error al guardar', err.message || 'No fue posible registrar o actualizar el equipo.');
+      if (!isEditing && isDuplicateCodeError(err)) {
+        const info = extractDuplicateCodeInfo(err);
+        await handleCodeCollision({
+          existingCode: info?.existingCode || placaLimpia,
+          nextAvailableCode: info?.nextAvailableCode || '',
+        });
+      } else {
+        showError('Error al guardar', err.message || 'No fue posible registrar o actualizar el equipo.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -512,6 +583,20 @@ export default function ModalRegistroElectronica({
               gap: '14px',
             }}
           >
+            {!isEditing && codeCollision && (
+              <CodeCollisionBanner
+                collision={codeCollision}
+                currentStep={pasoActual}
+                onApplySuggested={(nextCode) => {
+                  suggestedCodeRef.current = nextCode;
+                  userEditedCodeRef.current = false;
+                  setFormData((prev) => ({ ...prev, placa: nextCode }));
+                  setCodeCollision(null);
+                }}
+                onGoToStep1={() => setPasoActual(1)}
+                onDismiss={() => setCodeCollision(null)}
+              />
+            )}
             {/* PASO 1: DATOS OPERATIVOS */}
             {pasoActual === 1 && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>

@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
   Loader2,
 } from 'lucide-react';
-import { inventoryApi, pickMobiliarioPayload } from '../../services/inventoryApi';
+import { inventoryApi, pickMobiliarioPayload, isDuplicateCodeError, extractDuplicateCodeInfo } from '../../services/inventoryApi';
+import { MODULE_CODE_DEFAULTS, extractCodePrefixAndPadding } from '../../utils/codeSequenceUtils';
+import CodeCollisionBanner, { buildCollisionResolution } from '../common/CodeCollisionBanner';
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
@@ -50,8 +52,9 @@ export default function ModalRegistroMobiliario({
   onMobiliarioSaved,
   muebleAEditar = null,
   sedes = SEDES_DEFAULT,
+  onCollisionRefresh,
 }) {
-  const { showNewItemSuccess, showEditSuccess, showError } = useToast();
+  const { showNewItemSuccess, showEditSuccess, showError, showInfo } = useToast();
 
   const isEditing = Boolean(muebleAEditar);
 
@@ -59,6 +62,9 @@ export default function ModalRegistroMobiliario({
   const [submitting, setSubmitting] = useState(false);
   const [loadingPlaca, setLoadingPlaca] = useState(false);
   const [btnHover, setBtnHover] = useState(false);
+  const [codeCollision, setCodeCollision] = useState(null);
+  const suggestedCodeRef = useRef('');
+  const userEditedCodeRef = useRef(false);
 
   // Form State
   const initialForm = {
@@ -92,8 +98,14 @@ export default function ModalRegistroMobiliario({
     if (!isOpen) {
       setPaso(1);
       setFormData(initialForm);
+      setCodeCollision(null);
+      suggestedCodeRef.current = '';
+      userEditedCodeRef.current = false;
       return;
     }
+
+    setCodeCollision(null);
+    userEditedCodeRef.current = false;
 
     if (muebleAEditar) {
       setPaso(1);
@@ -124,17 +136,19 @@ export default function ModalRegistroMobiliario({
       return;
     }
 
-    // Si es creación, buscar consecutivo
+    // Si es creación, buscar consecutivo oficial desde BD (sin caché)
     let isMounted = true;
     const fetchSiguientePlaca = async () => {
       setLoadingPlaca(true);
       try {
         const res = await inventoryApi.getSiguientePlacaMobiliario();
-        if (isMounted && res && res.placa) {
+        const placaDb = String(res?.placa || res?.code || '').trim();
+        if (isMounted && placaDb && !userEditedCodeRef.current) {
+          suggestedCodeRef.current = placaDb;
           setFormData((prev) => ({
             ...prev,
-            codigo: res.placa,
-            placa: res.placa,
+            codigo: placaDb,
+            placa: placaDb,
           }));
         }
       } catch (err) {
@@ -155,6 +169,10 @@ export default function ModalRegistroMobiliario({
 
   const handleChange = (e) => {
     const { name, value, type } = e.target;
+    if (name === 'codigo' || name === 'placa') {
+      userEditedCodeRef.current = value.trim().toLowerCase() !== String(suggestedCodeRef.current || '').trim().toLowerCase();
+      setCodeCollision(null);
+    }
     setFormData((prev) => {
       const val = type === 'number' ? (value === '' ? '' : Math.max(1, Math.min(9999, Number(value)))) : value;
       const updated = { ...prev, [name]: val };
@@ -164,6 +182,52 @@ export default function ModalRegistroMobiliario({
       if (name === 'placa') updated.codigo = val;
       return updated;
     });
+  };
+
+  const handleCodeCollision = async ({ existingCode, nextAvailableCode = '' }) => {
+    const cleanExisting = String(existingCode || '').trim();
+    let resolvedNext = String(nextAvailableCode || '').trim();
+    if (!resolvedNext) {
+      try {
+        const parsed = extractCodePrefixAndPadding(
+          cleanExisting,
+          MODULE_CODE_DEFAULTS.mobiliario.prefix,
+          MODULE_CODE_DEFAULTS.mobiliario.minPadding
+        );
+        resolvedNext = await inventoryApi.getNextAvailableCode('mobiliario', 'placa', parsed.prefix, {
+          minPadding: Math.max(MODULE_CODE_DEFAULTS.mobiliario.minPadding, parsed.padding),
+          existingCode: cleanExisting,
+        });
+      } catch (_) {}
+    }
+
+    const resolution = buildCollisionResolution({
+      existingCode: cleanExisting,
+      nextAvailableCode: resolvedNext,
+      suggestedCode: suggestedCodeRef.current,
+      userEdited: userEditedCodeRef.current,
+    });
+
+    if (resolution.shouldAutoApply && resolution.nextAvailableCode) {
+      suggestedCodeRef.current = resolution.nextAvailableCode;
+      userEditedCodeRef.current = false;
+      setFormData((prev) => ({
+        ...prev,
+        codigo: resolution.nextAvailableCode,
+        placa: resolution.nextAvailableCode,
+      }));
+    }
+
+    setCodeCollision(resolution);
+    showInfo(resolution.toastTitle, resolution.toastMessage, {
+      type: 'warning',
+      iconType: 'alert',
+      duration: 8000,
+    });
+
+    if (typeof onCollisionRefresh === 'function') {
+      Promise.resolve(onCollisionRefresh()).catch(() => {});
+    }
   };
 
   const handleValidarPaso1 = () => {
@@ -221,8 +285,9 @@ export default function ModalRegistroMobiliario({
     }
 
     setSubmitting(true);
+    setCodeCollision(null);
+    const placaFinal = (formData.codigo || formData.placa || '').trim().toUpperCase();
     try {
-      const placaFinal = (formData.codigo || formData.placa || '').trim().toUpperCase();
       const cantFinal = Math.max(1, parseInt(formData.disponible ?? formData.cantidad, 10) || 1);
 
       const payload = pickMobiliarioPayload({
@@ -282,7 +347,15 @@ export default function ModalRegistroMobiliario({
       onClose();
     } catch (err) {
       console.error('Error al procesar mobiliario:', err);
-      showError(isEditing ? 'Error al Actualizar' : 'Error al Registrar', err.message || 'No fue posible guardar los cambios del mobiliario.');
+      if (!isEditing && isDuplicateCodeError(err)) {
+        const info = extractDuplicateCodeInfo(err);
+        await handleCodeCollision({
+          existingCode: info?.existingCode || placaFinal,
+          nextAvailableCode: info?.nextAvailableCode || '',
+        });
+      } else {
+        showError(isEditing ? 'Error al Actualizar' : 'Error al Registrar', err.message || 'No fue posible guardar los cambios del mobiliario.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -542,6 +615,20 @@ export default function ModalRegistroMobiliario({
               minHeight: 0,
             }}
           >
+            {!isEditing && codeCollision && (
+              <CodeCollisionBanner
+                collision={codeCollision}
+                currentStep={paso}
+                onApplySuggested={(nextCode) => {
+                  suggestedCodeRef.current = nextCode;
+                  userEditedCodeRef.current = false;
+                  setFormData((prev) => ({ ...prev, codigo: nextCode, placa: nextCode }));
+                  setCodeCollision(null);
+                }}
+                onGoToStep1={() => setPaso(1)}
+                onDismiss={() => setCodeCollision(null)}
+              />
+            )}
             {/* PESTAÑA 1: IDENTIFICACIÓN Y CLASIFICACIÓN */}
             {paso === 1 && (
               <div className="animate-fade-in">

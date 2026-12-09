@@ -6,6 +6,13 @@ import {
   CAMPOS_CONFIG_MOBILIARIO,
 } from './historyAuditService';
 import { validateActiveSession, forceLogout, recordActivity } from './sessionManager';
+import {
+  MODULE_CODE_DEFAULTS,
+  extractCodePrefixAndPadding,
+  computeNextAvailableCodeFromList,
+  isDuplicateKeyPgError,
+  isDuplicateSerialPgError,
+} from '../utils/codeSequenceUtils';
 
 export const getBaseUrl = () => {
   if (import.meta.env.VITE_API_URL) {
@@ -201,6 +208,191 @@ export function assertApiDeleteConfirmed(json, refLabel = '', entityLabel = 'ít
     throw err;
   }
   return json?.data ?? json;
+}
+
+const SEQUENCE_ENDPOINTS_BY_TABLE = {
+  activos: '/activos/siguiente-placa',
+  equipos_electronica: '/equipos-electronica/siguiente-placa',
+  consumibles: '/consumibles/siguiente-codigo',
+  papeleria: '/papeleria/siguiente-codigo',
+  mobiliario: '/mobiliario/siguiente-placa',
+};
+
+const CODE_COLUMNS_BY_TABLE = {
+  activos: 'placa',
+  equipos_electronica: 'placa',
+  consumibles: 'id',
+  papeleria: 'id',
+  mobiliario: 'placa',
+};
+
+export function isDuplicateCodeError(err) {
+  if (!err) return false;
+  const code = String(err.code || err?.response?.data?.code || '').trim();
+  const status = Number(err.status || err?.response?.status || 0);
+  if (code === 'DUPLICATE_SERIAL') return false;
+  if (code === 'DUPLICATE_CODE' || (status === 409 && !isDuplicateSerialPgError(err))) return true;
+  return isDuplicateKeyPgError(err) && !isDuplicateSerialPgError(err);
+}
+
+export function extractDuplicateCodeInfo(err) {
+  if (!isDuplicateCodeError(err)) return null;
+  const data = err?.response?.data || {};
+  const existingCode = String(err.existingCode || data.existingCode || '').trim();
+  const nextAvailableCode = String(err.nextAvailableCode || data.nextAvailableCode || '').trim();
+  const message = String(err.message || data.message || '').trim();
+  return {
+    code: 'DUPLICATE_CODE',
+    existingCode,
+    nextAvailableCode,
+    message: message || (existingCode ? `El código ${existingCode} ya fue asignado por otro usuario.` : 'El código ya existe.'),
+  };
+}
+
+export function buildDuplicateCodeError({ existingCode, nextAvailableCode, message }) {
+  const cleanExisting = String(existingCode || '').trim();
+  const cleanNext = String(nextAvailableCode || '').trim();
+  const finalMsg =
+    message ||
+    (cleanExisting
+      ? `El código ${cleanExisting} ya fue asignado por otro usuario.`
+      : 'El código ingresado ya fue asignado por otro usuario.');
+  const err = new Error(finalMsg);
+  err.status = 409;
+  err.code = 'DUPLICATE_CODE';
+  err.existingCode = cleanExisting;
+  err.nextAvailableCode = cleanNext;
+  err.response = {
+    status: 409,
+    data: {
+      success: false,
+      code: 'DUPLICATE_CODE',
+      existingCode: cleanExisting,
+      nextAvailableCode: cleanNext,
+      message: finalMsg,
+    },
+  };
+  return err;
+}
+
+/**
+ * Consulta directamente en Supabase / Express (sin caché del frontend) los códigos actuales
+ * y calcula el siguiente código libre respetando prefijo, relleno de ceros y orden numérico natural.
+ */
+export async function getNextAvailableCode(tabla, columnaCodigo, prefijo = '', { minPadding, existingCode } = {}) {
+  const safeColumn = CODE_COLUMNS_BY_TABLE[tabla] || columnaCodigo;
+  const defaults = MODULE_CODE_DEFAULTS[tabla] || { prefix: '', minPadding: 4 };
+  const parsed = extractCodePrefixAndPadding(
+    existingCode || '',
+    prefijo || defaults.prefix,
+    minPadding ?? defaults.minPadding
+  );
+  const resolvedPrefix = (prefijo !== undefined && prefijo !== null && String(prefijo) !== '')
+    ? String(prefijo)
+    : parsed.prefix;
+  const resolvedPadding = Number(minPadding ?? parsed.padding ?? defaults.minPadding) || 4;
+
+  // 1. Priorizar lectura directa y fresca desde Supabase (evita caché viejo del frontend)
+  try {
+    const { supabase } = await import('./supabase');
+    if (supabase) {
+      const PAGE_SIZE = 1000;
+      const codes = [];
+      let from = 0;
+      let queryFailed = false;
+      while (true) {
+        const { data, error } = await supabase
+          .from(tabla)
+          .select(safeColumn)
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) {
+          queryFailed = true;
+          break;
+        }
+        const rows = Array.isArray(data) ? data : [];
+        for (const row of rows) {
+          if (row && row[safeColumn] !== undefined && row[safeColumn] !== null) {
+            codes.push(String(row[safeColumn]).trim());
+          }
+        }
+        if (rows.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+      if (!queryFailed) {
+        return computeNextAvailableCodeFromList(codes, resolvedPrefix, {
+          minPadding: resolvedPadding,
+          extraOccupied: existingCode ? [existingCode] : [],
+        });
+      }
+    }
+  } catch (_) {
+    // Continuar hacia endpoint Express si el cliente directo de Supabase no está disponible
+  }
+
+  // 2. Fallback al endpoint dedicado del servidor Express (con cache: 'no-store')
+  const endpoint = SEQUENCE_ENDPOINTS_BY_TABLE[tabla];
+  if (endpoint) {
+    try {
+      const qs = resolvedPrefix ? `?prefix=${encodeURIComponent(resolvedPrefix)}` : '';
+      const json = await request(`${endpoint}${qs}`);
+      const d = json?.data !== undefined ? json.data : json;
+      const apiCode = String(d?.code || d?.placa || d?.id || '').trim();
+      if (apiCode && (!existingCode || apiCode.toLowerCase() !== String(existingCode).trim().toLowerCase())) {
+        return apiCode;
+      }
+    } catch (_) {
+      // Fallback determinístico si tampoco hay backend
+    }
+  }
+
+  return computeNextAvailableCodeFromList([], resolvedPrefix, {
+    minPadding: resolvedPadding,
+    extraOccupied: existingCode ? [existingCode] : [],
+  });
+}
+
+async function resolveDuplicateOnSupabaseInsert({
+  tabla,
+  columnaCodigo,
+  error,
+  submittedCode,
+  apiErr,
+  allowSerialCheck = false,
+}) {
+  if (allowSerialCheck && isDuplicateSerialPgError(error)) {
+    const serialErr = new Error('Ya existe un equipo tecnológico registrado con ese número de serial.');
+    serialErr.status = 409;
+    serialErr.code = 'DUPLICATE_SERIAL';
+    serialErr.response = { status: 409, data: { code: 'DUPLICATE_SERIAL', message: serialErr.message } };
+    throw serialErr;
+  }
+
+  if (isDuplicateKeyPgError(error)) {
+    const defaults = MODULE_CODE_DEFAULTS[tabla] || { prefix: '', minPadding: 4 };
+    const parsed = extractCodePrefixAndPadding(submittedCode, defaults.prefix, defaults.minPadding);
+    const nextAvailableCode = await getNextAvailableCode(tabla, columnaCodigo, parsed.prefix, {
+      minPadding: Math.max(defaults.minPadding, parsed.padding),
+      existingCode: submittedCode,
+    });
+    throw buildDuplicateCodeError({
+      existingCode: submittedCode,
+      nextAvailableCode,
+    });
+  }
+
+  throw new Error(error?.message || apiErr?.message || 'No fue posible guardar el registro.');
+}
+
+function rethrowConfirmedApiConflict(apiErr) {
+  const errCode = String(apiErr?.code || apiErr?.response?.data?.code || '').trim();
+  if (
+    isDuplicateCodeError(apiErr) ||
+    errCode === 'DUPLICATE_SERIAL' ||
+    apiErr?.status === 401 ||
+    apiErr?.status === 403
+  ) {
+    throw apiErr;
+  }
 }
 
 export async function supabaseWriteSafe(supabaseClient, table, mode, payload, applyMatch = null) {
@@ -457,6 +649,9 @@ async function request(path, options = {}) {
     const message = json?.message || json?.error || `Error HTTP ${res.status} al consultar ${path}`;
     const error = new Error(message);
     error.status = res.status;
+    if (json?.code) error.code = json.code;
+    if (json?.existingCode) error.existingCode = json.existingCode;
+    if (json?.nextAvailableCode) error.nextAvailableCode = json.nextAvailableCode;
     error.response = { data: json, status: res.status };
     throw error;
   }
@@ -518,6 +713,29 @@ export const inventoryApi = {
     return data;
   },
 
+  getNextAvailableCode,
+
+  getSiguienteCodigoActivo: async (prefix = MODULE_CODE_DEFAULTS.activos.prefix) => {
+    const placa = await getNextAvailableCode('activos', 'placa', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.activos.minPadding,
+    });
+    return { code: placa, placa };
+  },
+
+  getSiguienteCodigoConsumible: async (prefix = MODULE_CODE_DEFAULTS.consumibles.prefix) => {
+    const id = await getNextAvailableCode('consumibles', 'id', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.consumibles.minPadding,
+    });
+    return { code: id, id };
+  },
+
+  getSiguienteCodigoPapeleria: async (prefix = MODULE_CODE_DEFAULTS.papeleria.prefix) => {
+    const id = await getNextAvailableCode('papeleria', 'id', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.papeleria.minPadding,
+    });
+    return { code: id, id };
+  },
+
   createActivo: async (data) => {
     const cleanPayload = pickActivoPayload(data);
     let apiSuccess = null;
@@ -528,11 +746,21 @@ export const inventoryApi = {
       });
       apiSuccess = json?.data !== undefined ? json.data : json;
     } catch (err) {
+      rethrowConfirmedApiConflict(err);
       console.warn('Aviso API POST /activos, intentando Supabase:', err?.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: supaData, error } = await supabaseWriteSafe(supabase, 'activos', 'insert', cleanPayload);
-        if (error) throw new Error(error.message || err.message);
+        if (error) {
+          await resolveDuplicateOnSupabaseInsert({
+            tabla: 'activos',
+            columnaCodigo: 'placa',
+            error,
+            submittedCode: cleanPayload.placa,
+            apiErr: err,
+            allowSerialCheck: true,
+          });
+        }
         if (supaData) return supaData;
       }
       throw err;
@@ -1173,11 +1401,20 @@ export const inventoryApi = {
       });
       savedRow = json?.data !== undefined ? json.data : json;
     } catch (apiErr) {
+      rethrowConfirmedApiConflict(apiErr);
       console.warn('Aviso createPapeleria Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: supaData, error } = await supabaseWriteSafe(supabase, 'papeleria', 'insert', payload);
-        if (error) throw new Error(error.message || apiErr.message);
+        if (error) {
+          await resolveDuplicateOnSupabaseInsert({
+            tabla: 'papeleria',
+            columnaCodigo: 'id',
+            error,
+            submittedCode: payload.id,
+            apiErr,
+          });
+        }
         savedRow = supaData;
       } else {
         throw apiErr;
@@ -1231,11 +1468,20 @@ export const inventoryApi = {
       });
       savedRow = json?.data !== undefined ? json.data : json;
     } catch (apiErr) {
+      rethrowConfirmedApiConflict(apiErr);
       console.warn('Aviso createConsumible Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: supaData, error } = await supabaseWriteSafe(supabase, 'consumibles', 'insert', cleanConsumible);
-        if (error) throw new Error(error.message || apiErr.message);
+        if (error) {
+          await resolveDuplicateOnSupabaseInsert({
+            tabla: 'consumibles',
+            columnaCodigo: 'id',
+            error,
+            submittedCode: cleanConsumible.id,
+            apiErr,
+          });
+        }
         savedRow = supaData;
       } else {
         throw apiErr;
@@ -1342,15 +1588,11 @@ export const inventoryApi = {
     return { ok: true, id: targetId };
   },
 
-  getSiguientePlacaMobiliario: async () => {
-    try {
-      const json = await request('/mobiliario/siguiente-placa');
-      return json?.data !== undefined ? json.data : json;
-    } catch {
-      // Fallback consecutivo seguro si el endpoint backend aún está arrancando
-      const randomSuffix = String(Math.floor(1 + Math.random() * 9999)).padStart(4, '0');
-      return { placa: `MOB-${randomSuffix}` };
-    }
+  getSiguientePlacaMobiliario: async (prefix = MODULE_CODE_DEFAULTS.mobiliario.prefix) => {
+    const placa = await getNextAvailableCode('mobiliario', 'placa', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.mobiliario.minPadding,
+    });
+    return { code: placa, placa };
   },
 
   createMobiliario: async (data) => {
@@ -1364,11 +1606,20 @@ export const inventoryApi = {
       const resData = json?.data !== undefined ? json.data : json;
       if (resData) savedRow = resData;
     } catch (apiErr) {
+      rethrowConfirmedApiConflict(apiErr);
       console.warn('Aviso createMobiliario Express, intentando Supabase:', apiErr?.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: supaData, error } = await supabaseWriteSafe(supabase, 'mobiliario', 'insert', payload);
-        if (error) throw new Error(error.message || apiErr.message);
+        if (error) {
+          await resolveDuplicateOnSupabaseInsert({
+            tabla: 'mobiliario',
+            columnaCodigo: 'placa',
+            error,
+            submittedCode: payload.placa,
+            apiErr,
+          });
+        }
         if (supaData) savedRow = supaData;
       } else {
         throw apiErr;
@@ -1536,35 +1787,11 @@ export const inventoryApi = {
     return [];
   },
 
-  getSiguientePlacaElectronica: async () => {
-    try {
-      const json = await request('/equipos-electronica/siguiente-placa');
-      const d = json?.data !== undefined ? json.data : json;
-      if (d?.placa) return d;
-    } catch (_) {}
-
-    let maxNum = 0;
-    try {
-      const { supabase } = await import('./supabase');
-      if (supabase) {
-        const { data, error } = await supabase
-          .from('equipos_electronica')
-          .select('placa');
-        if (!error && Array.isArray(data) && data.length > 0) {
-          data.forEach((it) => {
-            const m = String(it.placa || '').match(/ELE-FMO-(\d+)/i);
-            if (m && m[1]) {
-              const n = parseInt(m[1], 10);
-              if (n > maxNum) maxNum = n;
-            }
-          });
-        }
-      }
-    } catch (_) { }
-
-    const nextNum = maxNum + 1;
-    const formattedNum = String(nextNum).padStart(3, '0');
-    return { placa: `ELE-FMO-${formattedNum}`, numero: nextNum };
+  getSiguientePlacaElectronica: async (prefix = MODULE_CODE_DEFAULTS.equipos_electronica.prefix) => {
+    const placa = await getNextAvailableCode('equipos_electronica', 'placa', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.equipos_electronica.minPadding,
+    });
+    return { code: placa, placa };
   },
 
   createEquipoElectronica: async (data) => {
@@ -1578,11 +1805,20 @@ export const inventoryApi = {
       });
       result = json?.data !== undefined ? json.data : json;
     } catch (apiErr) {
+      rethrowConfirmedApiConflict(apiErr);
       console.warn('Aviso insert equipos_electronica API, intentando Supabase:', apiErr.message);
       const { supabase } = await import('./supabase');
       if (supabase) {
         const { data: inserted, error } = await supabaseWriteSafe(supabase, 'equipos_electronica', 'insert', payload);
-        if (error) throw new Error(error.message || apiErr.message);
+        if (error) {
+          await resolveDuplicateOnSupabaseInsert({
+            tabla: 'equipos_electronica',
+            columnaCodigo: 'placa',
+            error,
+            submittedCode: payload.placa,
+            apiErr,
+          });
+        }
         result = inserted;
       } else {
         throw apiErr;

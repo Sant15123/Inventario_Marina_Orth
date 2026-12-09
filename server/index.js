@@ -5,6 +5,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
 import { pool, initDb } from './db.js';
+import {
+  MODULE_CODE_DEFAULTS,
+  extractCodePrefixAndPadding,
+  computeNextAvailableCodeFromList,
+  isDuplicateKeyPgError,
+  isDuplicateSerialPgError,
+} from '../src/utils/codeSequenceUtils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +29,103 @@ const supabaseAdmin = (SUPABASE_ADMIN_URL && SUPABASE_SERVICE_KEY)
       auth: { persistSession: false, autoRefreshToken: false },
     })
   : null;
+
+const ALLOWED_CODE_COLUMNS = {
+  activos: 'placa',
+  equipos_electronica: 'placa',
+  consumibles: 'id',
+  papeleria: 'id',
+  mobiliario: 'placa',
+};
+
+/**
+ * Consulta los códigos actuales directamente en Supabase/PostgreSQL (sin caché)
+ * y calcula el siguiente código libre respetando prefijo, relleno y orden numérico natural.
+ */
+async function getNextAvailableCode(tabla, columnaCodigo, prefijo, { minPadding, existingCode } = {}) {
+  const safeColumn = ALLOWED_CODE_COLUMNS[tabla];
+  if (!safeColumn || safeColumn !== columnaCodigo) {
+    throw new Error(`Tabla o columna no permitida para cálculo consecutivo: ${tabla}.${columnaCodigo}`);
+  }
+
+  const defaults = MODULE_CODE_DEFAULTS[tabla] || { prefix: '', minPadding: 4 };
+  const extracted = extractCodePrefixAndPadding(existingCode || '', prefijo || defaults.prefix, minPadding ?? defaults.minPadding);
+  const resolvedPrefix = (prefijo !== undefined && prefijo !== null && String(prefijo) !== '')
+    ? String(prefijo)
+    : extracted.prefix;
+  const resolvedPadding = Number(minPadding ?? extracted.padding ?? defaults.minPadding) || 4;
+
+  const codes = [];
+  let loadedFromSupabase = false;
+
+  if (supabaseAdmin) {
+    try {
+      const PAGE_SIZE = 1000;
+      let from = 0;
+      while (true) {
+        const { data, error } = await supabaseAdmin
+          .from(tabla)
+          .select(safeColumn)
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        const rows = Array.isArray(data) ? data : [];
+        for (const r of rows) {
+          if (r && r[safeColumn] !== undefined && r[safeColumn] !== null) {
+            codes.push(String(r[safeColumn]).trim());
+          }
+        }
+        if (rows.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+      loadedFromSupabase = true;
+    } catch (supaErr) {
+      console.warn(`[getNextAvailableCode] Fallback a pool PostgreSQL en ${tabla}:`, supaErr?.message);
+    }
+  }
+
+  if (!loadedFromSupabase) {
+    const result = await pool.query(`SELECT ${safeColumn} FROM ${tabla}`);
+    for (const r of result.rows || []) {
+      if (r && r[safeColumn] !== undefined && r[safeColumn] !== null) {
+        codes.push(String(r[safeColumn]).trim());
+      }
+    }
+  }
+
+  return computeNextAvailableCodeFromList(codes, resolvedPrefix, {
+    minPadding: resolvedPadding,
+    extraOccupied: existingCode ? [existingCode] : [],
+  });
+}
+
+async function existsCodeInDb(tabla, columnaCodigo, codeValue) {
+  const safeColumn = ALLOWED_CODE_COLUMNS[tabla];
+  const cleanCode = String(codeValue || '').trim();
+  if (!safeColumn || safeColumn !== columnaCodigo || !cleanCode) return false;
+
+  const result = await pool.query(
+    `SELECT ${safeColumn} FROM ${tabla} WHERE LOWER(${safeColumn}) = LOWER($1) LIMIT 1`,
+    [cleanCode]
+  );
+  return (result.rows || []).length > 0;
+}
+
+async function sendDuplicateCodeConflict(res, { tabla, columnaCodigo, existingCode, defaultPrefix, defaultPadding }) {
+  const cleanExisting = String(existingCode || '').trim();
+  const parsed = extractCodePrefixAndPadding(cleanExisting, defaultPrefix, defaultPadding);
+  const nextAvailableCode = await getNextAvailableCode(tabla, columnaCodigo, parsed.prefix, {
+    minPadding: Math.max(Number(defaultPadding) || 3, parsed.padding),
+    existingCode: cleanExisting,
+  });
+
+  return res.status(409).json({
+    success: false,
+    code: 'DUPLICATE_CODE',
+    existingCode: cleanExisting,
+    nextAvailableCode,
+    message: `El código ${cleanExisting} ya fue asignado por otro usuario.`,
+  });
+}
 
 app.set('etag', false);
 app.use(cors());
@@ -146,6 +250,19 @@ app.get('/api/activos', async (req, res) => {
   }
 });
 
+// 1.1 GET /api/activos/siguiente-placa - Calcula siguiente placa libre desde BD (sin caché)
+app.get('/api/activos/siguiente-placa', async (req, res) => {
+  try {
+    const prefix = req.query?.prefix ? String(req.query.prefix).trim() : MODULE_CODE_DEFAULTS.activos.prefix;
+    const placa = await getNextAvailableCode('activos', 'placa', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.activos.minPadding,
+    });
+    res.json({ success: true, data: { code: placa, placa } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // 2. GET /api/activos/:placa - Retorna un activo específico por su placa (para QR o detalle)
 app.get('/api/activos/:placa', async (req, res) => {
   try {
@@ -168,13 +285,23 @@ app.get('/api/activos/:placa', async (req, res) => {
 
 // 3. POST /api/activos - Registra un nuevo activo tecnológico
 app.post('/api/activos', async (req, res) => {
-  try {
-    const cleanBody = pickWhitelistedFields(req.body, ACTIVOS_COLUMNS);
-    const placa = String(cleanBody.placa || '').trim();
-    const nombre = String(cleanBody.nombre || '').trim();
+  const cleanBody = pickWhitelistedFields(req.body, ACTIVOS_COLUMNS);
+  const placa = String(cleanBody.placa || '').trim();
+  const nombre = String(cleanBody.nombre || '').trim();
 
-    if (!placa || !nombre) {
-      return res.status(400).json({ success: false, message: 'La placa y el nombre son obligatorios.' });
+  if (!placa || !nombre) {
+    return res.status(400).json({ success: false, message: 'La placa y el nombre son obligatorios.' });
+  }
+
+  try {
+    if (await existsCodeInDb('activos', 'placa', placa)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'activos',
+        columnaCodigo: 'placa',
+        existingCode: placa,
+        defaultPrefix: MODULE_CODE_DEFAULTS.activos.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.activos.minPadding,
+      });
     }
 
     const fieldMap = {
@@ -196,8 +323,21 @@ app.post('/api/activos', async (req, res) => {
     res.status(201).json({ success: true, message: 'Activo registrado exitosamente', data: inserted });
   } catch (err) {
     console.error('Error al registrar activo:', err);
-    if (err.code === '23505') {
-      return res.status(400).json({ success: false, message: 'Ya existe un activo con esa placa o número serial.' });
+    if (isDuplicateSerialPgError(err)) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_SERIAL',
+        message: 'Ya existe un equipo tecnológico registrado con ese número de serial.',
+      });
+    }
+    if (isDuplicateKeyPgError(err)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'activos',
+        columnaCodigo: 'placa',
+        existingCode: placa,
+        defaultPrefix: MODULE_CODE_DEFAULTS.activos.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.activos.minPadding,
+      });
     }
     res.status(500).json({ success: false, error: 'Error al guardar el activo' });
   }
@@ -248,6 +388,19 @@ app.get('/api/consumibles', async (req, res) => {
   } catch (err) {
     console.error('Error al listar consumibles:', err);
     res.status(500).json({ success: false, error: 'Error al obtener consumibles' });
+  }
+});
+
+// 4.0.0 GET /api/consumibles/siguiente-codigo - Calcula siguiente código libre desde BD (sin caché)
+app.get('/api/consumibles/siguiente-codigo', async (req, res) => {
+  try {
+    const prefix = req.query?.prefix ? String(req.query.prefix).trim() : MODULE_CODE_DEFAULTS.consumibles.prefix;
+    const codigo = await getNextAvailableCode('consumibles', 'id', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.consumibles.minPadding,
+    });
+    res.json({ success: true, data: { code: codigo, id: codigo } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 
@@ -394,13 +547,23 @@ const pickWhitelistedFields = (source, allowedColumns) => {
 
 // 4.1 POST /api/consumibles - Registra un nuevo consumible / insumo
 app.post('/api/consumibles', async (req, res) => {
-  try {
-    const cleanBody = pickWhitelistedFields(req.body, CONSUMIBLES_COLUMNS);
-    const id = String(cleanBody.id || '').trim();
-    const material = String(cleanBody.material || '').trim();
+  const cleanBody = pickWhitelistedFields(req.body, CONSUMIBLES_COLUMNS);
+  const id = String(cleanBody.id || '').trim();
+  const material = String(cleanBody.material || '').trim();
 
-    if (!id || !material) {
-      return res.status(400).json({ success: false, message: 'El id/código y el nombre del material son obligatorios.' });
+  if (!id || !material) {
+    return res.status(400).json({ success: false, message: 'El id/código y el nombre del material son obligatorios.' });
+  }
+
+  try {
+    if (await existsCodeInDb('consumibles', 'id', id)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'consumibles',
+        columnaCodigo: 'id',
+        existingCode: id,
+        defaultPrefix: MODULE_CODE_DEFAULTS.consumibles.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.consumibles.minPadding,
+      });
     }
 
     const fieldMap = {
@@ -418,8 +581,14 @@ app.post('/api/consumibles', async (req, res) => {
     res.status(201).json({ success: true, message: 'Consumible registrado exitosamente', data: inserted });
   } catch (err) {
     console.error('Error al registrar consumible:', err);
-    if (err.code === '23505') {
-      return res.status(400).json({ success: false, message: 'Ya existe un consumible con ese código.' });
+    if (isDuplicateKeyPgError(err)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'consumibles',
+        columnaCodigo: 'id',
+        existingCode: id,
+        defaultPrefix: MODULE_CODE_DEFAULTS.consumibles.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.consumibles.minPadding,
+      });
     }
     res.status(500).json({ success: false, error: 'Error al guardar el consumible' });
   }
@@ -668,17 +837,11 @@ app.get('/api/equipos-electronica', async (req, res) => {
 
 app.get('/api/equipos-electronica/siguiente-placa', async (req, res) => {
   try {
-    const result = await pool.query('SELECT placa FROM equipos_electronica');
-    let maxNum = 0;
-    for (const row of result.rows || []) {
-      const m = String(row.placa || '').match(/ELE-FMO-(\d+)/i);
-      if (m && m[1]) {
-        const n = parseInt(m[1], 10);
-        if (n > maxNum) maxNum = n;
-      }
-    }
-    const nextNum = maxNum + 1;
-    res.json({ success: true, data: { placa: `ELE-FMO-${String(nextNum).padStart(3, '0')}`, numero: nextNum } });
+    const prefix = req.query?.prefix ? String(req.query.prefix).trim() : MODULE_CODE_DEFAULTS.equipos_electronica.prefix;
+    const placa = await getNextAvailableCode('equipos_electronica', 'placa', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.equipos_electronica.minPadding,
+    });
+    res.json({ success: true, data: { code: placa, placa } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -702,13 +865,24 @@ app.get('/api/equipos-electronica/:placa', async (req, res) => {
 });
 
 app.post('/api/equipos-electronica', async (req, res) => {
+  const cleanBody = pickWhitelistedFields(req.body, ELECTRONICA_COLUMNS);
+  const placa = String(cleanBody.placa || '').trim().toUpperCase();
+  const nombre = String(cleanBody.nombre || '').trim();
+  if (!placa || !nombre) {
+    return res.status(400).json({ success: false, message: 'La placa y el nombre del equipo son obligatorios.' });
+  }
+
   try {
-    const cleanBody = pickWhitelistedFields(req.body, ELECTRONICA_COLUMNS);
-    const placa = String(cleanBody.placa || '').trim().toUpperCase();
-    const nombre = String(cleanBody.nombre || '').trim();
-    if (!placa || !nombre) {
-      return res.status(400).json({ success: false, message: 'La placa y el nombre del equipo son obligatorios.' });
+    if (await existsCodeInDb('equipos_electronica', 'placa', placa)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'equipos_electronica',
+        columnaCodigo: 'placa',
+        existingCode: placa,
+        defaultPrefix: MODULE_CODE_DEFAULTS.equipos_electronica.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.equipos_electronica.minPadding,
+      });
     }
+
     const fieldMap = {
       ...cleanBody,
       placa,
@@ -727,8 +901,14 @@ app.post('/api/equipos-electronica', async (req, res) => {
     res.status(201).json({ success: true, data: inserted });
   } catch (err) {
     console.error('Error al crear equipo de electrónica:', err);
-    if (err.code === '23505') {
-      return res.status(400).json({ success: false, message: 'Ya existe un equipo de electrónica con esa placa.' });
+    if (isDuplicateKeyPgError(err)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'equipos_electronica',
+        columnaCodigo: 'placa',
+        existingCode: placa,
+        defaultPrefix: MODULE_CODE_DEFAULTS.equipos_electronica.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.equipos_electronica.minPadding,
+      });
     }
     res.status(500).json({ success: false, error: err.message || 'Error al registrar equipo de electrónica' });
   }
@@ -789,14 +969,36 @@ app.get('/api/papeleria', async (req, res) => {
   }
 });
 
-app.post('/api/papeleria', async (req, res) => {
+app.get('/api/papeleria/siguiente-codigo', async (req, res) => {
   try {
-    const cleanBody = pickWhitelistedFields(req.body, PAPELERIA_COLUMNS);
-    const id = String(cleanBody.id || '').trim();
-    const material = String(cleanBody.material || '').trim();
+    const prefix = req.query?.prefix ? String(req.query.prefix).trim() : MODULE_CODE_DEFAULTS.papeleria.prefix;
+    const codigo = await getNextAvailableCode('papeleria', 'id', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.papeleria.minPadding,
+    });
+    res.json({ success: true, data: { code: codigo, id: codigo } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
 
-    if (!id || !material) {
-      return res.status(400).json({ success: false, message: 'El código (id) y el nombre del material son obligatorios.' });
+app.post('/api/papeleria', async (req, res) => {
+  const cleanBody = pickWhitelistedFields(req.body, PAPELERIA_COLUMNS);
+  const id = String(cleanBody.id || '').trim();
+  const material = String(cleanBody.material || '').trim();
+
+  if (!id || !material) {
+    return res.status(400).json({ success: false, message: 'El código (id) y el nombre del material son obligatorios.' });
+  }
+
+  try {
+    if (await existsCodeInDb('papeleria', 'id', id)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'papeleria',
+        columnaCodigo: 'id',
+        existingCode: id,
+        defaultPrefix: MODULE_CODE_DEFAULTS.papeleria.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.papeleria.minPadding,
+      });
     }
 
     const sedeVal = cleanBody.sede || cleanBody.ubicacion || 'Oficina FMO';
@@ -819,8 +1021,14 @@ app.post('/api/papeleria', async (req, res) => {
     res.status(201).json({ success: true, message: 'Insumo de papelería registrado exitosamente', data: inserted });
   } catch (err) {
     console.error('Error al registrar papeleria:', err);
-    if (err.code === '23505') {
-      return res.status(400).json({ success: false, message: 'Ya existe un insumo de papelería con ese código.' });
+    if (isDuplicateKeyPgError(err)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'papeleria',
+        columnaCodigo: 'id',
+        existingCode: id,
+        defaultPrefix: MODULE_CODE_DEFAULTS.papeleria.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.papeleria.minPadding,
+      });
     }
     res.status(500).json({ success: false, error: err.message || 'Error al guardar el insumo de papelería' });
   }
@@ -883,13 +1091,24 @@ app.get('/api/mobiliario', async (req, res) => {
 });
 
 app.post('/api/mobiliario', async (req, res) => {
+  const cleanBody = pickWhitelistedFields(req.body, MOBILIARIO_COLUMNS);
+  const placa = String(cleanBody.placa || '').trim().toUpperCase();
+  const nombre = String(cleanBody.nombre || '').trim();
+  if (!placa || !nombre) {
+    return res.status(400).json({ success: false, message: 'La placa y el nombre del mobiliario son obligatorios.' });
+  }
+
   try {
-    const cleanBody = pickWhitelistedFields(req.body, MOBILIARIO_COLUMNS);
-    const placa = String(cleanBody.placa || '').trim().toUpperCase();
-    const nombre = String(cleanBody.nombre || '').trim();
-    if (!placa || !nombre) {
-      return res.status(400).json({ success: false, message: 'La placa y el nombre del mobiliario son obligatorios.' });
+    if (await existsCodeInDb('mobiliario', 'placa', placa)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'mobiliario',
+        columnaCodigo: 'placa',
+        existingCode: placa,
+        defaultPrefix: MODULE_CODE_DEFAULTS.mobiliario.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.mobiliario.minPadding,
+      });
     }
+
     const fieldMap = {
       ...cleanBody,
       placa,
@@ -905,8 +1124,14 @@ app.post('/api/mobiliario', async (req, res) => {
     res.status(201).json({ success: true, data: inserted });
   } catch (err) {
     console.error('Error al crear mobiliario:', err);
-    if (err.code === '23505') {
-      return res.status(400).json({ success: false, message: 'Ya existe un registro de mobiliario con esa placa.' });
+    if (isDuplicateKeyPgError(err)) {
+      return await sendDuplicateCodeConflict(res, {
+        tabla: 'mobiliario',
+        columnaCodigo: 'placa',
+        existingCode: placa,
+        defaultPrefix: MODULE_CODE_DEFAULTS.mobiliario.prefix,
+        defaultPadding: MODULE_CODE_DEFAULTS.mobiliario.minPadding,
+      });
     }
     res.status(500).json({ success: false, error: err.message || 'Error al registrar mobiliario' });
   }
@@ -959,22 +1184,11 @@ app.delete('/api/mobiliario/:placa', async (req, res) => {
 
 app.get('/api/mobiliario/siguiente-placa', async (req, res) => {
   try {
-    const colSet = await getTableColumnSet(pool, 'mobiliario');
-    const selectCols = ['placa'].filter((c) => colSet.has(c));
-    let maxNum = 0;
-    if (selectCols.length > 0) {
-      const result = await pool.query(`SELECT ${selectCols.join(', ')} FROM mobiliario`);
-      for (const row of result.rows || []) {
-        const raw = row.placa || '';
-        const m = String(raw).match(/MOB[-_]?(\d+)/i);
-        if (m && m[1]) {
-          const n = parseInt(m[1], 10);
-          if (n > maxNum) maxNum = n;
-        }
-      }
-    }
-    const nextNum = maxNum + 1;
-    res.json({ success: true, data: { placa: `MOB-${String(nextNum).padStart(4, '0')}`, numero: nextNum } });
+    const prefix = req.query?.prefix ? String(req.query.prefix).trim() : MODULE_CODE_DEFAULTS.mobiliario.prefix;
+    const placa = await getNextAvailableCode('mobiliario', 'placa', prefix, {
+      minPadding: MODULE_CODE_DEFAULTS.mobiliario.minPadding,
+    });
+    res.json({ success: true, data: { code: placa, placa } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }

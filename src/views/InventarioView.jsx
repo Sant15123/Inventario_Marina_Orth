@@ -36,10 +36,18 @@ import ModalRegistroMobiliario from '../components/modals/ModalRegistroMobiliari
 import ModalRegistroElectronica from '../components/modals/ModalRegistroElectronica';
 import ModalRegistroEquipoTecnologico from '../components/modals/ModalRegistroEquipoTecnologico';
 import ModalBajaConsumible from '../components/modals/ModalBajaConsumible';
+import CodeCollisionBanner, { buildCollisionResolution } from '../components/common/CodeCollisionBanner';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { available, SEDES, EMPLOYEES, PROYECTOS, today } from '../services/mockData';
-import inventoryApi, { API_BASE_URL, pickConsumiblePayload, pickPapeleriaPayload } from '../services/inventoryApi';
+import inventoryApi, {
+  API_BASE_URL,
+  pickConsumiblePayload,
+  pickPapeleriaPayload,
+  isDuplicateCodeError,
+  extractDuplicateCodeInfo,
+} from '../services/inventoryApi';
+import { MODULE_CODE_DEFAULTS, extractCodePrefixAndPadding } from '../utils/codeSequenceUtils';
 import {
   registrarAuditoria,
   buildChangeSummary,
@@ -1041,7 +1049,7 @@ export default function InventarioView({
 
   // Handlers para Nuevo Insumo de Papelería y Mobiliario
   const handleOpenCreatePapeleria = () => {
-    // Autogenerar código sugerido con formato PapeXXXX según el consecutivo o correlativo
+    // Autogenerar código sugerido con formato PapeXXXX y sincronizar con BD en segundo plano
     const papeNumbers = (rawPapeleria || [])
       .map((p) => {
         const m = String(p.id || '').match(/pape(\d+)/i);
@@ -1049,7 +1057,12 @@ export default function InventarioView({
       })
       .filter((n) => !isNaN(n) && n > 0);
     const maxNum = papeNumbers.length > 0 ? Math.max(...papeNumbers) : 2011;
-    const siguienteCodigo = `Pape${maxNum + 1}`;
+    const siguienteCodigo = `Pape${String(maxNum + 1).padStart(4, '0')}`;
+
+    suggestedCodeNuevoRef.current = siguienteCodigo;
+    userEditedCodeNuevoRef.current = false;
+    modalNuevoOpenRef.current = true;
+    setCodeCollisionNuevo(null);
 
     setFormDataNuevo({
       ...initialFormNuevo,
@@ -1068,6 +1081,21 @@ export default function InventarioView({
     });
     setPasoActualNuevo(1);
     setModalNuevoOpen(true);
+
+    setLoadingCodigoNuevo(true);
+    inventoryApi
+      .getSiguienteCodigoPapeleria(MODULE_CODE_DEFAULTS.papeleria.prefix)
+      .then((res) => {
+        const dbCode = String(res?.id || res?.code || '').trim();
+        if (dbCode && modalNuevoOpenRef.current && !userEditedCodeNuevoRef.current) {
+          suggestedCodeNuevoRef.current = dbCode;
+          setFormDataNuevo((prev) => ({ ...prev, id: dbCode }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        setLoadingCodigoNuevo(false);
+      });
   };
 
   // Estado para el modal dedicado de Mobiliario (Creación y Edición)
@@ -1394,6 +1422,21 @@ export default function InventarioView({
   };
   const [formDataNuevo, setFormDataNuevo] = useState(initialFormNuevo);
   const [pasoActualNuevo, setPasoActualNuevo] = useState(1);
+  const [codeCollisionNuevo, setCodeCollisionNuevo] = useState(null);
+  const [loadingCodigoNuevo, setLoadingCodigoNuevo] = useState(false);
+  const suggestedCodeNuevoRef = useRef('');
+  const userEditedCodeNuevoRef = useRef(false);
+  const modalNuevoOpenRef = useRef(false);
+
+  useEffect(() => {
+    modalNuevoOpenRef.current = modalNuevoOpen;
+    if (!modalNuevoOpen) {
+      setCodeCollisionNuevo(null);
+      setLoadingCodigoNuevo(false);
+      userEditedCodeNuevoRef.current = false;
+      suggestedCodeNuevoRef.current = '';
+    }
+  }, [modalNuevoOpen]);
 
   // Estados para Wizard Form de Nuevo Equipo Tecnológico (21 campos organizados en 3 pasos)
   const initialFormNuevoEquipo = {
@@ -1736,12 +1779,32 @@ export default function InventarioView({
   const handleOpenCreate = (type) => {
     if (type === 'consumible') {
       const siguienteCodigoRob = calcularSiguienteCodigoRob(rawConsumibles);
+      suggestedCodeNuevoRef.current = siguienteCodigoRob;
+      userEditedCodeNuevoRef.current = false;
+      modalNuevoOpenRef.current = true;
+      setCodeCollisionNuevo(null);
+
       setFormDataNuevo({
         ...initialFormNuevo,
         id: siguienteCodigoRob,
       });
       setPasoActualNuevo(1);
       setModalNuevoOpen(true);
+
+      setLoadingCodigoNuevo(true);
+      inventoryApi
+        .getSiguienteCodigoConsumible(MODULE_CODE_DEFAULTS.consumibles.prefix)
+        .then((res) => {
+          const dbCode = String(res?.id || res?.code || '').trim();
+          if (dbCode && modalNuevoOpenRef.current && !userEditedCodeNuevoRef.current) {
+            suggestedCodeNuevoRef.current = dbCode;
+            setFormDataNuevo((prev) => ({ ...prev, id: dbCode }));
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setLoadingCodigoNuevo(false);
+        });
       return;
     }
     if (type === 'equipo') {
@@ -2853,6 +2916,54 @@ export default function InventarioView({
     setPasoActualNuevo(targetPaso);
   };
 
+  const handleCodeCollisionNuevo = async ({ existingCode, nextAvailableCode = '', esPapeleria = false }) => {
+    const cleanExisting = String(existingCode || '').trim();
+    const tabla = esPapeleria ? 'papeleria' : 'consumibles';
+    const defaults = MODULE_CODE_DEFAULTS[tabla];
+    let resolvedNext = String(nextAvailableCode || '').trim();
+
+    if (!resolvedNext) {
+      try {
+        const parsed = extractCodePrefixAndPadding(cleanExisting, defaults.prefix, defaults.minPadding);
+        resolvedNext = await inventoryApi.getNextAvailableCode(tabla, 'id', parsed.prefix, {
+          minPadding: Math.max(defaults.minPadding, parsed.padding),
+          existingCode: cleanExisting,
+        });
+      } catch (_) {}
+    }
+
+    const resolution = buildCollisionResolution({
+      existingCode: cleanExisting,
+      nextAvailableCode: resolvedNext,
+      suggestedCode: suggestedCodeNuevoRef.current,
+      userEdited: userEditedCodeNuevoRef.current,
+    });
+
+    if (resolution.shouldAutoApply && resolution.nextAvailableCode) {
+      suggestedCodeNuevoRef.current = resolution.nextAvailableCode;
+      userEditedCodeNuevoRef.current = false;
+      setFormDataNuevo((prev) => ({
+        ...prev,
+        id: resolution.nextAvailableCode,
+      }));
+    }
+
+    setCodeCollisionNuevo(resolution);
+    showInfo(resolution.toastTitle, resolution.toastMessage, {
+      type: 'warning',
+      iconType: 'alert',
+      duration: 8000,
+    });
+
+    if (esPapeleria) {
+      cargarPapeleria().catch(() => {});
+    } else if (typeof onRetry === 'function') {
+      Promise.resolve(onRetry({ silent: true })).catch(() => {});
+    } else {
+      cargarConsumibles().catch(() => {});
+    }
+  };
+
   // Manejador para el registro de Nuevo Consumible con todos los campos
   const handleSubmitNuevoConsumible = async (e) => {
     e.preventDefault();
@@ -2888,13 +2999,14 @@ export default function InventarioView({
       return;
     }
 
-    // Validación de unicidad: Verificar que el código no exista previamente en consumibles ni papelería
+    // Validación de unicidad: si el código existe localmente, resolver colisión conservando el paso actual y los datos
     const idExiste = (categoria === 'Papelería' ? rawPapeleria : rawConsumibles || []).some(
       (c) => String(c.id || c.codigo || '').trim().toLowerCase() === id.toLowerCase()
     );
     if (idExiste) {
-      showError('Código Duplicado', `El código "${id}" ya se encuentra registrado para otro insumo. Por favor ingresa un código único.`);
-      setPasoActualNuevo(1);
+      setNewConsumibleSubmitting(true);
+      await handleCodeCollisionNuevo({ existingCode: id, esPapeleria });
+      setNewConsumibleSubmitting(false);
       return;
     }
     if (!material) {
@@ -2957,14 +3069,7 @@ export default function InventarioView({
 
     try {
       setNewConsumibleSubmitting(true);
-
-      // Si es de papelería, registrar en localPapeleria manteniendo orden natural
-      if (categoria === 'Papelería') {
-        setPapeleria((prev) => {
-          const sinEste = prev.filter((p) => p.id !== id);
-          return sortItemsByCodigoNatural([payload, ...sinEste]);
-        });
-      }
+      setCodeCollisionNuevo(null);
 
       // 1. Persistir en la tabla real correspondiente (Papelería o Consumibles)
       if (esPapeleria) {
@@ -2991,6 +3096,10 @@ export default function InventarioView({
           tipo_inventario: 'papeleria',
         }, true);
         await inventoryApi.createPapeleria(payloadPapeleriaDb);
+        setPapeleria((prev) => {
+          const sinEste = prev.filter((p) => p.id !== id);
+          return sortItemsByCodigoNatural([payload, ...sinEste]);
+        });
         await cargarPapeleria();
       } else {
         const payloadConsumibleDb = pickConsumiblePayload({
@@ -3059,7 +3168,16 @@ export default function InventarioView({
         sedeOUbicacion: `${ubicacion || ''} ${ubicacion_estante || ''}`.trim() || 'Inventario Central',
       });
     } catch (err) {
-      showError('Error al registrar consumible', err.message || 'Error del servidor');
+      if (isDuplicateCodeError(err)) {
+        const info = extractDuplicateCodeInfo(err);
+        await handleCodeCollisionNuevo({
+          existingCode: info?.existingCode || id,
+          nextAvailableCode: info?.nextAvailableCode || '',
+          esPapeleria,
+        });
+      } else {
+        showError('Error al registrar consumible', err.message || 'Error del servidor');
+      }
     } finally {
       setNewConsumibleSubmitting(false);
     }
@@ -8020,6 +8138,20 @@ export default function InventarioView({
                   flex: 1,
                 }}
               >
+                {codeCollisionNuevo && (
+                  <CodeCollisionBanner
+                    collision={codeCollisionNuevo}
+                    currentStep={pasoActualNuevo}
+                    onApplySuggested={(nextCode) => {
+                      suggestedCodeNuevoRef.current = nextCode;
+                      userEditedCodeNuevoRef.current = false;
+                      setFormDataNuevo((prev) => ({ ...prev, id: nextCode }));
+                      setCodeCollisionNuevo(null);
+                    }}
+                    onGoToStep1={() => setPasoActualNuevo(1)}
+                    onDismiss={() => setCodeCollisionNuevo(null)}
+                  />
+                )}
                 {/* PASO 1: DATOS OPERATIVOS */}
                 {pasoActualNuevo === 1 && (
                   <div className="animate-fade-in">
@@ -8073,7 +8205,13 @@ export default function InventarioView({
                           readOnly={false}
                           disabled={false}
                           value={formDataNuevo.id || ''}
-                          onChange={(e) => setFormDataNuevo({ ...formDataNuevo, id: e.target.value })}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            userEditedCodeNuevoRef.current =
+                              val.trim().toLowerCase() !== String(suggestedCodeNuevoRef.current || '').trim().toLowerCase();
+                            setCodeCollisionNuevo(null);
+                            setFormDataNuevo({ ...formDataNuevo, id: val });
+                          }}
                           placeholder={isPapeleriaNuevo ? "Ej. Pape2012" : "Ej. Rob0143"}
                           className="w-full font-sans tracking-wide bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
                           style={{
@@ -8669,6 +8807,7 @@ export default function InventarioView({
           onClose={() => setModalNuevoEquipoOpen(false)}
           equiposExistentes={rawEquiposUnits}
           sedes={sedesList}
+          onCollisionRefresh={() => (typeof onRetry === 'function' ? onRetry({ silent: true }) : cargarConsumibles())}
           onEquipoCreated={async (nuevoEquipo) => {
             if (onAddItem) {
               await onAddItem({
@@ -8844,6 +8983,7 @@ export default function InventarioView({
         }}
         sedes={sedesList}
         muebleAEditar={muebleSeleccionado}
+        onCollisionRefresh={() => cargarMobiliario()}
         onMobiliarioSaved={(muebleActualizado) => {
           if (muebleActualizado) {
             setMobiliario((prev) => {
@@ -8899,6 +9039,7 @@ export default function InventarioView({
         }}
         sedes={sedesList}
         equipoAEditar={electronicaSeleccionada}
+        onCollisionRefresh={() => cargarElectronica()}
         onEquipoSaved={(equipoActualizado) => {
           if (equipoActualizado) {
             setElectronica((prev) => {

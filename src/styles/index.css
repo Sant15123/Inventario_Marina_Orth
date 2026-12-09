@@ -9199,6 +9199,208 @@ html.dark .error-boundary-btn-secondary:hover {
   border-color: #9D4EDD;
 }
 
+/* ==========================================================================
+   BANNER DE COLISIÓN DE CÓDIGO CONSECUTIVO (MODALES SIGA-FMO)
+   ========================================================================== */
+.code-collision-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1.5px solid #F59E0B;
+  background-color: #FFFBEB;
+  color: #78350F;
+  font-family: 'Poppins', sans-serif;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.12);
+}
+
+.code-collision-banner.is-auto {
+  border-color: #F59E0B;
+  border-left: 4px solid #D97706;
+}
+
+.code-collision-banner.is-manual {
+  border-color: #F97316;
+  border-left: 4px solid #EA580C;
+  background-color: #FFF7ED;
+  color: #7C2D12;
+}
+
+[data-theme="dark"] .code-collision-banner,
+html.dark .code-collision-banner {
+  background-color: rgba(120, 53, 15, 0.28);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #FDE68A;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="dark"] .code-collision-banner.is-manual,
+html.dark .code-collision-banner.is-manual {
+  background-color: rgba(124, 45, 18, 0.32);
+  border-color: rgba(249, 115, 22, 0.55);
+  color: #FED7AA;
+}
+
+.code-collision-banner-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #B45309;
+}
+
+[data-theme="dark"] .code-collision-banner-icon,
+html.dark .code-collision-banner-icon {
+  background-color: rgba(245, 158, 11, 0.22);
+  color: #FBBF24;
+}
+
+.code-collision-banner-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.code-collision-banner-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  color: #92400E;
+}
+
+[data-theme="dark"] .code-collision-banner-title,
+html.dark .code-collision-banner-title {
+  color: #FCD34D;
+}
+
+.code-collision-banner-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.code-collision-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.code-collision-chip.is-old {
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #B91C1C;
+  text-decoration: line-through;
+}
+
+.code-collision-chip.is-new {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #047857;
+}
+
+[data-theme="dark"] .code-collision-chip.is-old,
+html.dark .code-collision-chip.is-old {
+  background-color: rgba(248, 113, 113, 0.22);
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .code-collision-chip.is-new,
+html.dark .code-collision-chip.is-new {
+  background-color: rgba(171, 208, 55, 0.22);
+  color: #BEF264;
+}
+
+.code-collision-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.code-collision-btn-apply {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: none;
+  background-color: #7B2CBF;
+  color: #FFFFFF;
+  font-family: 'Poppins', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.code-collision-btn-apply:hover {
+  background-color: #5A189A;
+}
+
+.code-collision-btn-apply svg {
+  color: #FFFFFF;
+  stroke: #FFFFFF;
+}
+
+.code-collision-btn-step1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #D97706;
+  background-color: #FFFFFF;
+  color: #92400E;
+  font-family: 'Poppins', sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.code-collision-btn-step1:hover {
+  background-color: #FEF3C7;
+}
+
+[data-theme="dark"] .code-collision-btn-step1,
+html.dark .code-collision-btn-step1 {
+  background-color: rgba(15, 23, 42, 0.6);
+  border-color: rgba(251, 191, 36, 0.5);
+  color: #FDE68A;
+}
+
+.code-collision-banner-close {
+  background: transparent;
+  border: none;
+  padding: 4px;
+  border-radius: 8px;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.code-collision-banner-close:hover {
+  opacity: 1;
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .code-collision-banner-close:hover,
+html.dark .code-collision-banner-close:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
 
 
 
