@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { QrCode, Pencil, X, AlertCircle } from 'lucide-react';
+import { QrCode, Pencil, X, AlertCircle, ZoomIn } from 'lucide-react';
 import ProgramAreaBadge from '../common/ProgramAreaBadge';
 import DetailModalLoader from '../common/DetailModalLoader';
 import { inventoryApi } from '../../services/inventoryApi';
+import ImageLightbox from '../common/ImageLightbox';
+import '../ItemImageField.css';
 
 const DETAIL_LOADER_CONFIG = {
   equipo: {
@@ -60,6 +62,13 @@ export default function ModalDetalleActivo({
   const [detalle, setDetalle] = useState(() => (fetchPlaca || loading ? null : item));
   const [loadingDetalle, setLoadingDetalle] = useState(() => Boolean(fetchPlaca || loading));
   const [errorDetalle, setErrorDetalle] = useState(null);
+  const [fotoAmpliada, setFotoAmpliada] = useState(false);
+  const [fotoRota, setFotoRota] = useState(false);
+
+  useEffect(() => {
+    setFotoAmpliada(false);
+    setFotoRota(false);
+  }, [detalle]);
 
   const mapFetchedItemRef = useRef(mapFetchedItem);
   mapFetchedItemRef.current = mapFetchedItem;
@@ -131,6 +140,7 @@ export default function ModalDetalleActivo({
   if (!isOpen || (!fetchPlaca && !item && !loadingDetalle && !errorDetalle)) return null;
 
   const isReady = !loadingDetalle && Boolean(detalle);
+  const fotoUrl = !fotoRota && typeof detalle?.imagen_url === 'string' && detalle.imagen_url.trim() ? detalle.imagen_url.trim() : null;
   const loaderCfg = DETAIL_LOADER_CONFIG[fetchTipo] || DETAIL_LOADER_CONFIG.equipo;
 
   const esEquipo = Boolean(
@@ -432,6 +442,19 @@ export default function ModalDetalleActivo({
               overflowY: 'auto',
             }}
           >
+            {/* FOTO PRINCIPAL: completa (object-contain) sobre fondo neutro; clic para ampliar */}
+            {fotoUrl && (
+              <button
+                type="button"
+                className="siga-detail-photo"
+                onClick={() => setFotoAmpliada(true)}
+                title="Ver foto ampliada"
+              >
+                <img src={fotoUrl} alt={`Foto de ${headerNombre}`} loading="lazy" onError={() => setFotoRota(true)} />
+                <span className="siga-detail-photo__hint"><ZoomIn size={13} /> Ampliar</span>
+              </button>
+            )}
+
             {/* BLOQUE 1: Identificación y Clasificación */}
             <div
               className="bg-slate-50/80 dark:bg-[#131b26] p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 flex flex-col gap-3"
@@ -800,6 +823,15 @@ export default function ModalDetalleActivo({
           </button>
         </div>
       </div>
+
+      {fotoAmpliada && fotoUrl && (
+        <ImageLightbox
+          src={fotoUrl}
+          alt={`Foto de ${headerNombre}`}
+          caption={`${headerPlaca} · ${headerNombre}`}
+          onClose={() => setFotoAmpliada(false)}
+        />
+      )}
     </div>
   );
 }

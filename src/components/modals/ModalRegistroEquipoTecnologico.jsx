@@ -1,4 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import ItemImageField from '../ItemImageField';
+import {
+  MODULO_IMAGEN,
+  crearEstadoImagen,
+  prepararImagenParaGuardar,
+  descartarImagenSubida,
+} from '../../services/itemImageService';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
@@ -75,6 +82,7 @@ export default function ModalRegistroEquipoTecnologico({
   const [btnHover, setBtnHover] = useState(false);
   const [pasoActual, setPasoActual] = useState(1);
   const [codeCollision, setCodeCollision] = useState(null);
+  const [imagen, setImagen] = useState(() => crearEstadoImagen());
   const suggestedCodeRef = useRef('');
   const userEditedCodeRef = useRef(false);
 
@@ -108,6 +116,7 @@ export default function ModalRegistroEquipoTecnologico({
       setFormData(initialForm);
       setPasoActual(1);
       setCodeCollision(null);
+      setImagen(crearEstadoImagen());
       suggestedCodeRef.current = '';
       userEditedCodeRef.current = false;
       return;
@@ -115,6 +124,7 @@ export default function ModalRegistroEquipoTecnologico({
 
     setPasoActual(1);
     setCodeCollision(null);
+    setImagen(crearEstadoImagen(equipoAEditar?.imagen_url));
     userEditedCodeRef.current = false;
 
     if (equipoAEditar) {
@@ -371,11 +381,17 @@ export default function ModalRegistroEquipoTecnologico({
       }
     }
 
+    let imagenPreparada = null;
+    let guardado = false;
     try {
       setSubmitting(true);
       setCodeCollision(null);
 
+      // Foto principal: se sube ahora (al Guardar), nunca antes
+      imagenPreparada = await prepararImagenParaGuardar(imagen, { modulo: MODULO_IMAGEN.activos, codigo: placaLimpia });
+
       const payload = {
+        ...(imagenPreparada.cambio ? { imagen_url: imagenPreparada.imagenUrl } : {}),
         placa: placaLimpia,
         nombre: nombreLimpio,
         categoria: formData.categoria,
@@ -409,6 +425,7 @@ export default function ModalRegistroEquipoTecnologico({
       } else {
         await inventoryApi.createActivo(payload);
       }
+      guardado = true;
 
       // 2. Registrar auditoría una sola vez e invocar callbacks según el modo
       if (isEditing) {
@@ -450,6 +467,7 @@ export default function ModalRegistroEquipoTecnologico({
 
       onClose();
     } catch (err) {
+      if (!guardado) descartarImagenSubida(imagenPreparada);
       console.error('Error al guardar equipo tecnológico:', err);
       if (!isEditing && isDuplicateCodeError(err)) {
         const info = extractDuplicateCodeInfo(err);
@@ -909,6 +927,14 @@ export default function ModalRegistroEquipoTecnologico({
                     required
                   />
                 </div>
+
+                {/* FILA 4: Foto principal del ítem (se sube solo al Guardar) */}
+                <ItemImageField
+                  value={imagen}
+                  onChange={setImagen}
+                  disabled={submitting}
+                  itemName={formData.nombre}
+                />
               </div>
             )}
 

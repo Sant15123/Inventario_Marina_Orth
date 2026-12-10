@@ -12,6 +12,7 @@ import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge'
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import ContenedorEstanteSelect from '../common/ContenedorEstanteSelect';
+import ItemImageField from '../ItemImageField';
 import { normalizeUbicacionEstante } from '../../utils/ubicacionEstante';
 
 const CATEGORIAS_TECNOLOGICAS = [
@@ -55,6 +56,9 @@ export default function ModalEditarActivo({
   sedes: propSedes,
   contenedores = [],
   onOpenGestionContenedores,
+  // Foto principal (opcional): el padre guarda el estado y la sube al Guardar
+  imagen = null,
+  onImagenChange = null,
 }) {
   const { showEditSuccess, showError } = useToast();
   const itemActivo = activo || equipo;
@@ -704,6 +708,15 @@ export default function ModalEditarActivo({
                     required
                   />
                 </div>
+
+                {typeof onImagenChange === 'function' && (
+                  <ItemImageField
+                    value={imagen}
+                    onChange={onImagenChange}
+                    disabled={isSubmitting}
+                    itemName={formData.nombre}
+                  />
+                )}
               </div>
             )}
 

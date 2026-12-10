@@ -44,6 +44,14 @@ import ModalRegistroMobiliario from '../components/modals/ModalRegistroMobiliari
 import ModalRegistroElectronica from '../components/modals/ModalRegistroElectronica';
 import ModalRegistroEquipoTecnologico from '../components/modals/ModalRegistroEquipoTecnologico';
 import ModalBajaConsumible from '../components/modals/ModalBajaConsumible';
+import ItemImageField from '../components/ItemImageField';
+import ItemThumbnail from '../components/common/ItemThumbnail';
+import {
+  MODULO_IMAGEN,
+  crearEstadoImagen,
+  prepararImagenParaGuardar,
+  descartarImagenSubida,
+} from '../services/itemImageService';
 import ContenedoresModal from '../components/modals/ContenedoresModal';
 import ContenedorEstanteSelect from '../components/common/ContenedorEstanteSelect';
 import CodeCollisionBanner, { buildCollisionResolution } from '../components/common/CodeCollisionBanner';
@@ -118,6 +126,7 @@ const mapConsumibleItem = (c) => {
     // Notas
     notas: c.notas || c.observaciones || c.notes || '',
     observaciones: c.observaciones || c.notas || '',
+    imagen_url: c.imagen_url || null,
     dateAdded: c.created_at ? c.created_at.split('T')[0] : today(),
   };
 };
@@ -182,6 +191,7 @@ const mapEquipoItem = (a) => {
     descripcion: a.descripcion || '',
     notes: a.observaciones || a.descripcion || '',
     notas: a.observaciones || a.descripcion || '',
+    imagen_url: a.imagen_url || null,
     dateAdded: a.created_at ? a.created_at.split('T')[0] : today(),
     units: [
       {
@@ -197,6 +207,7 @@ const mapEquipoItem = (a) => {
         ubicacion_estante: ubicacion_estante,
         area: areaAsignada,
         area_asignada: areaAsignada,
+        imagen_url: a.imagen_url || null,
       },
     ],
   };
@@ -1296,6 +1307,7 @@ export default function InventarioView({
           responsable: eq.responsable || eq.custodio || '—',
           area_asignada: eqArea,
           area: eqArea,
+          imagen_url: eq.imagen_url || null,
         });
       }
     });
@@ -1422,6 +1434,10 @@ export default function InventarioView({
   const [editConsumibleSubmitting, setEditConsumibleSubmitting] = useState(false);
   const [formDataEditar, setFormDataEditar] = useState({});
   const [pasoActual, setPasoActual] = useState(1);
+  // Foto principal (solo en memoria hasta pulsar Guardar)
+  const [imagenEditar, setImagenEditar] = useState(() => crearEstadoImagen());
+  const [imagenNuevo, setImagenNuevo] = useState(() => crearEstadoImagen());
+  const [imagenEditarEquipo, setImagenEditarEquipo] = useState(() => crearEstadoImagen());
 
   // Estados para Wizard Form de Nuevo Consumible
   const initialFormNuevo = {
@@ -1504,6 +1520,17 @@ export default function InventarioView({
   const [formDataEditarEquipo, setFormDataEditarEquipo] = useState(initialFormNuevoEquipo);
   const [pasoActualEditarEquipo, setPasoActualEditarEquipo] = useState(1);
   const [editEquipoSubmitting, setEditEquipoSubmitting] = useState(false);
+
+  // Reiniciar la foto pendiente cada vez que se abre o cierra un modal (cancelar = no se sube nada)
+  useEffect(() => {
+    setImagenNuevo(crearEstadoImagen());
+  }, [modalNuevoOpen]);
+  useEffect(() => {
+    setImagenEditar(crearEstadoImagen(modalEditarOpen ? itemParaEditar?.imagen_url : null));
+  }, [modalEditarOpen, itemParaEditar]);
+  useEffect(() => {
+    setImagenEditarEquipo(crearEstadoImagen(modalEditarEquipoOpen ? equipoParaEditar?.imagen_url : null));
+  }, [modalEditarEquipoOpen, equipoParaEditar]);
 
   const [consumibleSeleccionado, setConsumibleSeleccionado] = useState(null);
   const itemSeleccionado = consumibleSeleccionado;
@@ -2244,11 +2271,17 @@ export default function InventarioView({
       return;
     }
 
+    let imagenPreparada = null;
+    let guardado = false;
     try {
       setEditEquipoSubmitting(true);
 
+      // Foto principal: se sube ahora (al Guardar), nunca antes
+      imagenPreparada = await prepararImagenParaGuardar(imagenEditarEquipo, { modulo: MODULO_IMAGEN.activos, codigo: placaNueva });
+
       const obsTexto = formDataEditarEquipo.observaciones?.trim() || '';
       const payload = {
+        ...(imagenPreparada.cambio ? { imagen_url: imagenPreparada.imagenUrl } : {}),
         nombre,
         equipo: nombre,
         marca: formDataEditarEquipo.marca?.trim() || formDataEditarEquipo.categoria || 'Estándar',
@@ -2286,6 +2319,7 @@ export default function InventarioView({
         ...payload,
         ...(targetDbId ? { id: targetDbId } : {}),
       });
+      guardado = true;
       // Sync selected item state after successful update con formato unificado
       const equipoActualizado = rawActualizado ? mapEquipoItem(rawActualizado) : null;
       if (equipoActualizado) {
@@ -2349,6 +2383,7 @@ export default function InventarioView({
                 status: payload.estado === 'En campo' ? 'prestado' : payload.estado.toLowerCase(),
                 area_asignada: areaAsignada,
                 area: areaAsignada,
+                ...(payload.imagen_url !== undefined ? { imagen_url: payload.imagen_url } : {}),
               };
             });
 
@@ -2413,6 +2448,7 @@ export default function InventarioView({
       // Notificación Toast de Edición Exitosa Institucional
       showEditSuccess(String(formDataEditarEquipo.nombre || formDataEditarEquipo.placa || placaNueva || 'Equipo'));
     } catch (err) {
+      if (!guardado) descartarImagenSubida(imagenPreparada);
       showError('Error al guardar cambios', err.message || 'Error del servidor');
     } finally {
       setEditEquipoSubmitting(false);
@@ -2580,11 +2616,21 @@ export default function InventarioView({
       }
     }
 
+    let imagenPreparada = null;
+    let guardado = false;
     try {
       setEditConsumibleSubmitting(true);
       const categoriaFinal = esPapeleria ? 'Papelería' : (formDataEditar.categoria?.trim() || 'Robótica');
       const finalId = nuevoId || idOriginal;
+
+      // Foto principal: se sube ahora (al Guardar), nunca antes
+      imagenPreparada = await prepararImagenParaGuardar(imagenEditar, {
+        modulo: esPapeleria ? MODULO_IMAGEN.papeleria : MODULO_IMAGEN.consumibles,
+        codigo: finalId,
+      });
+
       const payloadConsumibleDb = pickConsumiblePayload({
+        ...(imagenPreparada.cambio ? { imagen_url: imagenPreparada.imagenUrl } : {}),
         material: formDataEditar.material?.trim(),
         categoria: categoriaFinal,
         area: areaAsignada,
@@ -2675,9 +2721,11 @@ export default function InventarioView({
           area_asignada: areaAsignada,
         }, false);
         await inventoryApi.updatePapeleria(idOriginal, payloadPapeleriaDb);
+        guardado = true;
         await cargarPapeleria();
       } else {
         await inventoryApi.update(idOriginal, payloadConsumibleDb);
+        guardado = true;
       }
 
       // 5. Notificar al gestor superior onEditItem para refrescar catálogo maestro
@@ -2739,6 +2787,7 @@ export default function InventarioView({
       // Notificación Toast de Edición Exitosa Institucional
       showEditSuccess(formDataEditar.material || finalId);
     } catch (err) {
+      if (!guardado) descartarImagenSubida(imagenPreparada);
       showError('Error al guardar cambios', err.message || 'Error del servidor');
     } finally {
       setEditConsumibleSubmitting(false);
@@ -3091,13 +3140,24 @@ export default function InventarioView({
       subtipo: categoria === 'Papelería' ? 'papeleria' : 'robotica',
     };
 
+    let imagenPreparada = null;
+    let guardado = false;
     try {
       setNewConsumibleSubmitting(true);
       setCodeCollisionNuevo(null);
 
+      // Foto principal: se sube ahora (al Guardar), nunca antes
+      imagenPreparada = await prepararImagenParaGuardar(imagenNuevo, {
+        modulo: esPapeleria ? MODULO_IMAGEN.papeleria : MODULO_IMAGEN.consumibles,
+        codigo: id,
+      });
+      const imagen_url = imagenPreparada.imagenUrl || undefined;
+      if (imagen_url) payload.imagen_url = imagen_url;
+
       // 1. Persistir en la tabla real correspondiente (Papelería o Consumibles)
       if (esPapeleria) {
         const payloadPapeleriaDb = pickPapeleriaPayload({
+          imagen_url,
           id,
           material,
           categoria,
@@ -3120,6 +3180,7 @@ export default function InventarioView({
           tipo_inventario: 'papeleria',
         }, true);
         await inventoryApi.createPapeleria(payloadPapeleriaDb);
+        guardado = true;
         setPapeleria((prev) => {
           const sinEste = prev.filter((p) => p.id !== id);
           return sortItemsByCodigoNatural([payload, ...sinEste]);
@@ -3127,6 +3188,7 @@ export default function InventarioView({
         await cargarPapeleria();
       } else {
         const payloadConsumibleDb = pickConsumiblePayload({
+          imagen_url,
           id,
           material,
           categoria,
@@ -3146,6 +3208,7 @@ export default function InventarioView({
           tipo_inventario: 'consumible',
         });
         await inventoryApi.createConsumible(payloadConsumibleDb);
+        guardado = true;
         await cargarConsumibles();
       }
 
@@ -3192,6 +3255,7 @@ export default function InventarioView({
         sedeOUbicacion: `${ubicacion || ''} ${ubicacion_estante || ''}`.trim() || 'Inventario Central',
       });
     } catch (err) {
+      if (!guardado) descartarImagenSubida(imagenPreparada);
       if (isDuplicateCodeError(err)) {
         const info = extractDuplicateCodeInfo(err);
         await handleCodeCollisionNuevo({
@@ -3989,7 +4053,9 @@ export default function InventarioView({
 
                         {/* 2. EQUIPO & MODELO */}
                         <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
+                          <div className="siga-item-cell">
+                            <ItemThumbnail src={u.imagen_url} alt={u.parentName || placa} caption={`${placa} · ${u.parentName || ''}`} />
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
                             <strong
                               className="item-title"
                               title={u.parentName}
@@ -4014,6 +4080,7 @@ export default function InventarioView({
                                 defaultProgram="tecnologia"
                                 iconSize={14}
                               />
+                            </div>
                             </div>
                           </div>
                         </td>
@@ -4611,7 +4678,9 @@ export default function InventarioView({
 
                         {/* Equipo y Modelo + Programa FMO */}
                         <td style={{ padding: '8px 10px', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
+                          <div className="siga-item-cell">
+                            <ItemThumbnail src={e.imagen_url} alt={nombre} caption={`${code} · ${nombre}`} />
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
                             <strong
                               className="item-title truncate block"
                               title={nombre}
@@ -4648,6 +4717,7 @@ export default function InventarioView({
                             </span>
                             <div className="mt-1.5" style={{ marginTop: '6px' }}>
                               <ProgramBadge program={resolveProgramaFMOLabel(e, 'equipos_electronica')} variant="line" size={14} />
+                            </div>
                             </div>
                           </div>
                         </td>
@@ -5157,7 +5227,9 @@ export default function InventarioView({
 
                         {/* 1. CÓDIGO / MATERIAL: Badge con código y a debajo nombre en negrita */}
                         <td className="py-2.5" style={{ paddingLeft: '14px', paddingRight: '14px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden', gap: '3px' }}>
+                          <div className="siga-item-cell">
+                            <ItemThumbnail src={it.imagen_url} alt={matName} caption={`${it.id} · ${matName}`} />
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden', gap: '3px' }}>
                             <button
                               type="button"
                               onClick={() => abrirModalDetalle(it.id || it.codigo, { nombre: matName }, 'consumible')}
@@ -5196,6 +5268,7 @@ export default function InventarioView({
                                 {it.descripcion}
                               </span>
                             )}
+                            </div>
                           </div>
                         </td>
 
@@ -5678,7 +5751,9 @@ export default function InventarioView({
 
                         {/* 2. MATERIAL / NOMBRE: En negrita con descripción breve debajo */}
                         <td className="py-2.5" style={{ paddingLeft: '14px', paddingRight: '14px', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, gap: '2px' }}>
+                          <div className="siga-item-cell">
+                            <ItemThumbnail src={it.imagen_url} alt={matName} caption={`${code} · ${matName}`} />
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, gap: '2px' }}>
                             <strong
                               className="item-title truncate max-w-xs"
                               title={matName}
@@ -5713,6 +5788,7 @@ export default function InventarioView({
                                 Sin descripción adicional
                               </span>
                             )}
+                            </div>
                           </div>
                         </td>
 
@@ -6142,14 +6218,19 @@ export default function InventarioView({
 
                         {/* 2. Nombre & Descripción con max-w y truncate */}
                         <td className="py-2.5" style={{ paddingLeft: '12px', paddingRight: '12px', verticalAlign: 'middle' }}>
-                          <strong style={{ fontSize: '13px', color: 'var(--text-h)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                            {nombre}
-                          </strong>
-                          {(m.descripcion || m.observaciones) && (
-                            <span style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                              {m.descripcion || m.observaciones}
-                            </span>
-                          )}
+                          <div className="siga-item-cell">
+                            <ItemThumbnail src={m.imagen_url} alt={nombre} caption={`${code} · ${nombre}`} />
+                            <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                              <strong style={{ fontSize: '13px', color: 'var(--text-h)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                {nombre}
+                              </strong>
+                              {(m.descripcion || m.observaciones) && (
+                                <span style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'block', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                  {m.descripcion || m.observaciones}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </td>
 
                         {/* 3. Cantidad con unidad según diseño institucional */}
@@ -7533,6 +7614,16 @@ export default function InventarioView({
                         }}
                       />
                     </div>
+
+                    {/* Fila 5: Foto principal del ítem (se sube solo al Guardar) */}
+                    <div style={{ marginBottom: '4px' }}>
+                      <ItemImageField
+                        value={imagenEditar}
+                        onChange={setImagenEditar}
+                        disabled={editConsumibleSubmitting}
+                        itemName={formDataEditar.material || ''}
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -7988,6 +8079,8 @@ export default function InventarioView({
           sedes={sedesList}
           contenedores={contenedores}
           onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
+          imagen={imagenEditarEquipo}
+          onImagenChange={setImagenEditarEquipo}
         />
       )}
 
@@ -8474,6 +8567,16 @@ export default function InventarioView({
                           color: 'var(--text, #f8fafc)',
                           borderColor: 'var(--line, #334155)',
                         }}
+                      />
+                    </div>
+
+                    {/* Fila 5: Foto principal del ítem (se sube solo al Guardar) */}
+                    <div style={{ marginBottom: '4px' }}>
+                      <ItemImageField
+                        value={imagenNuevo}
+                        onChange={setImagenNuevo}
+                        disabled={newConsumibleSubmitting}
+                        itemName={formDataNuevo.material || ''}
                       />
                     </div>
                   </div>

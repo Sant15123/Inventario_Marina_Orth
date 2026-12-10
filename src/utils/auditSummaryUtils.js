@@ -163,6 +163,12 @@ const getFirstMeaningfulValue = (obj, keys) => {
 };
 
 const normalizeFieldValue = (val, type = 'text') => {
+  if (type === 'image') {
+    // Solo importa si hay o no foto y cuál es; la URL nunca se escribe en el historial
+    if (val === null || val === undefined) return '';
+    return String(val).trim();
+  }
+
   if (type === 'boolean') {
     if (val === null || val === undefined || val === '') return false;
     if (typeof val === 'string') {
@@ -199,6 +205,11 @@ const formatFieldChange = (cfg, normPrev, normNext) => {
   const type = cfg.type || 'text';
   if (type === 'longtext') {
     return cfg.updatedLabel || `${cfg.label} actualizada`;
+  }
+  if (type === 'image') {
+    if (!normPrev && normNext) return `${cfg.label}: agregada`;
+    if (normPrev && !normNext) return `${cfg.label}: eliminada`;
+    return `${cfg.label}: actualizada`;
   }
   if (type === 'number') {
     return `${cfg.label}: ${normPrev ?? 0} → ${normNext ?? 0}`;
@@ -260,6 +271,7 @@ export function buildChangeSummary(anterior = {}, nuevo = {}, camposConfig = [])
 }
 
 export const CAMPOS_CONFIG_ACTIVOS = [
+  { key: 'imagen_url', label: 'Imagen', type: 'image' },
   { key: 'nombre', label: 'Nombre' },
   { key: 'marca', label: 'Marca' },
   { key: 'modelo', label: 'Modelo' },
@@ -282,6 +294,7 @@ export const CAMPOS_CONFIG_ACTIVOS = [
 ];
 
 export const CAMPOS_CONFIG_ELECTRONICA = [
+  { key: 'imagen_url', label: 'Imagen', type: 'image' },
   { key: 'nombre', label: 'Nombre' },
   { key: 'subcategoria', label: 'Subcategoría' },
   { key: 'marca', label: 'Marca' },
@@ -300,6 +313,7 @@ export const CAMPOS_CONFIG_ELECTRONICA = [
 ];
 
 export const CAMPOS_CONFIG_CONSUMIBLES = [
+  { key: 'imagen_url', label: 'Imagen', type: 'image' },
   { key: 'material', keys: ['material', 'name'], label: 'Nombre' },
   { key: 'categoria', keys: ['categoria', 'category'], label: 'Categoría' },
   { key: 'disponible', keys: ['disponible', 'quantity'], label: 'Disponible', type: 'number' },
@@ -318,6 +332,7 @@ export const CAMPOS_CONFIG_CONSUMIBLES = [
 ];
 
 export const CAMPOS_CONFIG_MOBILIARIO = [
+  { key: 'imagen_url', label: 'Imagen', type: 'image' },
   { key: 'nombre', label: 'Nombre' },
   { key: 'categoria', label: 'Categoría' },
   { key: 'sede', label: 'Sede' },

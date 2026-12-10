@@ -1,4 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import ItemImageField from '../ItemImageField';
+import {
+  MODULO_IMAGEN,
+  crearEstadoImagen,
+  prepararImagenParaGuardar,
+  descartarImagenSubida,
+} from '../../services/itemImageService';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
@@ -67,6 +74,7 @@ export default function ModalRegistroMobiliario({
   const [loadingPlaca, setLoadingPlaca] = useState(false);
   const [btnHover, setBtnHover] = useState(false);
   const [codeCollision, setCodeCollision] = useState(null);
+  const [imagen, setImagen] = useState(() => crearEstadoImagen());
   const suggestedCodeRef = useRef('');
   const userEditedCodeRef = useRef(false);
 
@@ -103,12 +111,14 @@ export default function ModalRegistroMobiliario({
       setPaso(1);
       setFormData(initialForm);
       setCodeCollision(null);
+      setImagen(crearEstadoImagen());
       suggestedCodeRef.current = '';
       userEditedCodeRef.current = false;
       return;
     }
 
     setCodeCollision(null);
+    setImagen(crearEstadoImagen(muebleAEditar?.imagen_url));
     userEditedCodeRef.current = false;
 
     if (muebleAEditar) {
@@ -291,7 +301,12 @@ export default function ModalRegistroMobiliario({
     setSubmitting(true);
     setCodeCollision(null);
     const placaFinal = (formData.codigo || formData.placa || '').trim().toUpperCase();
+    let imagenPreparada = null;
+    let guardado = false;
     try {
+      // Foto principal: se sube ahora (al Guardar), nunca antes
+      imagenPreparada = await prepararImagenParaGuardar(imagen, { modulo: MODULO_IMAGEN.mobiliario, codigo: placaFinal });
+
       const cantFinal = Math.max(1, parseInt(formData.disponible ?? formData.cantidad, 10) || 1);
 
       const payload = pickMobiliarioPayload({
@@ -310,11 +325,13 @@ export default function ModalRegistroMobiliario({
         observaciones: formData.observaciones.trim(),
         descripcion: formData.observaciones.trim(),
         en_contabilidad: Boolean(formData.en_contabilidad),
+        ...(imagenPreparada.cambio ? { imagen_url: imagenPreparada.imagenUrl } : {}),
       }, !isEditing);
 
       if (isEditing) {
         // === MODO EDICIÓN (UPDATE estrictamente whitelisted) ===
         const updatedResult = await inventoryApi.updateMobiliario(muebleAEditar.id || placaFinal, payload, muebleAEditar);
+        guardado = true;
         const finalItem = updatedResult || { ...muebleAEditar, ...payload, id: muebleAEditar.id || placaFinal, placa: placaFinal };
 
         if (onMobiliarioSaved) {
@@ -335,6 +352,7 @@ export default function ModalRegistroMobiliario({
 
       // === MODO CREACIÓN (INSERT estrictamente whitelisted) ===
       const result = await inventoryApi.createMobiliario(payload);
+      guardado = true;
 
       if (onMobiliarioSaved) {
         onMobiliarioSaved(result || payload);
@@ -350,6 +368,7 @@ export default function ModalRegistroMobiliario({
 
       onClose();
     } catch (err) {
+      if (!guardado) descartarImagenSubida(imagenPreparada);
       console.error('Error al procesar mobiliario:', err);
       if (!isEditing && isDuplicateCodeError(err)) {
         const info = extractDuplicateCodeInfo(err);
@@ -850,6 +869,16 @@ export default function ModalRegistroMobiliario({
                       emptyLabel="Área General"
                     />
                   </div>
+                </div>
+
+                {/* Foto principal del ítem (se sube solo al Guardar) */}
+                <div style={{ marginTop: '14px' }}>
+                  <ItemImageField
+                    value={imagen}
+                    onChange={setImagen}
+                    disabled={submitting}
+                    itemName={formData.nombre}
+                  />
                 </div>
               </div>
             )}

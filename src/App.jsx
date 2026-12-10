@@ -431,6 +431,7 @@ function App() {
             fecha_compra: c.fecha_compra || null,
             fecha_vencimiento_garantia: c.fecha_vencimiento_garantia || null,
             tipo_inventario: c.tipo_inventario || (isPape ? 'papeleria' : 'consumible'),
+            imagen_url: c.imagen_url || null,
             itemType: 'consumible',
             dateAdded: c.created_at ? c.created_at.split('T')[0] : today(),
           });
@@ -465,6 +466,7 @@ function App() {
             fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
             fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
             en_contabilidad: Boolean(a.en_contabilidad),
+            imagen_url: a.imagen_url || null,
           };
 
           const existingEq = newItems.find(
@@ -498,6 +500,7 @@ function App() {
               fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
               fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
               en_contabilidad: Boolean(a.en_contabilidad),
+              imagen_url: a.imagen_url || null,
               minStock: 1,
               units: [unitObj],
               quantity: 0,
@@ -520,6 +523,7 @@ function App() {
             area: e.area_asignada || 'Robótica',
             area_asignada: e.area_asignada || 'Robótica',
             sede: e.sede || 'Medellín',
+            imagen_url: e.imagen_url || null,
           };
 
           newItems.push({
@@ -531,6 +535,7 @@ function App() {
             categoria: e.subcategoria || 'Instrumentación',
             subcategoria: e.subcategoria || 'Instrumentación',
             itemType: 'electronica',
+            imagen_url: e.imagen_url || null,
             location: e.ubicacion || e.sede || 'Medellín',
             sede: e.sede || 'Medellín',
             area: e.area_asignada || 'Robótica',
@@ -1057,6 +1062,7 @@ function App() {
       minStock: Number(data.minStock) || 0,
       location: data.location || '',
       notes: data.notes || '',
+      imagen_url: data.imagen_url || null,
       dateAdded: today(),
     };
 

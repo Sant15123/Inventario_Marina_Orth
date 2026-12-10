@@ -1,4 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import ItemImageField from '../ItemImageField';
+import {
+  MODULO_IMAGEN,
+  crearEstadoImagen,
+  prepararImagenParaGuardar,
+  descartarImagenSubida,
+} from '../../services/itemImageService';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
 import {
   X,
@@ -66,6 +73,7 @@ export default function ModalRegistroElectronica({
   const [btnHover, setBtnHover] = useState(false);
   const [pasoActual, setPasoActual] = useState(1);
   const [codeCollision, setCodeCollision] = useState(null);
+  const [imagen, setImagen] = useState(() => crearEstadoImagen());
   const suggestedCodeRef = useRef('');
   const userEditedCodeRef = useRef(false);
 
@@ -98,6 +106,7 @@ export default function ModalRegistroElectronica({
       setFormData(initialForm);
       setPasoActual(1);
       setCodeCollision(null);
+      setImagen(crearEstadoImagen());
       suggestedCodeRef.current = '';
       userEditedCodeRef.current = false;
       return;
@@ -105,6 +114,7 @@ export default function ModalRegistroElectronica({
 
     setPasoActual(1);
     setCodeCollision(null);
+    setImagen(crearEstadoImagen(equipoAEditar?.imagen_url));
     userEditedCodeRef.current = false;
 
     if (equipoAEditar) {
@@ -301,7 +311,12 @@ export default function ModalRegistroElectronica({
 
     setSubmitting(true);
     setCodeCollision(null);
+    let imagenPreparada = null;
+    let guardado = false;
     try {
+      // Foto principal: se sube ahora (al Guardar), nunca antes
+      imagenPreparada = await prepararImagenParaGuardar(imagen, { modulo: MODULO_IMAGEN.electronica, codigo: placaLimpia });
+
       const areaAsignada = (typeof formData.area_asignada === 'string' && formData.area_asignada)
         ? formData.area_asignada
         : ((typeof formData.area === 'string' && formData.area) ? formData.area : 'Robótica');
@@ -323,11 +338,13 @@ export default function ModalRegistroElectronica({
         valor_estimado: formData.valor_estimado === '' ? 0 : Number(formData.valor_estimado),
         observaciones: formData.observaciones?.trim() || '',
         descripcion: formData.observaciones?.trim() || '',
+        ...(imagenPreparada.cambio ? { imagen_url: imagenPreparada.imagenUrl } : {}),
       }, !isEditing);
 
       if (isEditing) {
         // Actualizar registro existente con columnas reales
         const updated = await inventoryApi.updateEquipoElectronica(placaLimpia, payload, equipoAEditar);
+        guardado = true;
         if (onEquipoSaved) {
           onEquipoSaved(updated || { ...equipoAEditar, ...payload });
         }
@@ -335,6 +352,7 @@ export default function ModalRegistroElectronica({
       } else {
         // Crear nuevo registro con columnas reales
         const nuevo = await inventoryApi.createEquipoElectronica(payload);
+        guardado = true;
         if (onEquipoCreated) {
           onEquipoCreated(nuevo || payload);
         }
@@ -347,6 +365,7 @@ export default function ModalRegistroElectronica({
 
       onClose();
     } catch (err) {
+      if (!guardado) descartarImagenSubida(imagenPreparada);
       console.error('Error al guardar equipo de electrónica:', err);
       if (!isEditing && isDuplicateCodeError(err)) {
         const info = extractDuplicateCodeInfo(err);
@@ -802,6 +821,14 @@ export default function ModalRegistroElectronica({
                     required
                   />
                 </div>
+
+                {/* FILA 4: Foto principal del ítem (se sube solo al Guardar) */}
+                <ItemImageField
+                  value={imagen}
+                  onChange={setImagen}
+                  disabled={submitting}
+                  itemName={formData.nombre}
+                />
               </div>
             )}
 

@@ -1,0 +1,423 @@
+/* ==========================================================================
+   Foto principal de ítems (SIGA-FMO)
+   ItemImageField · ItemThumbnail · ImageLightbox
+   Usa los tokens de tema de styles/index.css (--surface, --line, --text...),
+   que cambian solos entre Modo Oscuro (por defecto) y Modo Claro.
+   ========================================================================== */
+
+.siga-img-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font-family: 'Poppins', sans-serif;
+}
+
+.siga-img-field__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.siga-img-field__label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-h, #013a53);
+}
+
+.siga-img-field__hint {
+  font-size: 11px;
+  color: var(--text-muted, #6d6e71);
+}
+
+/* ---------- Sin foto: zona punteada compacta ---------- */
+.siga-img-field__drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--line-strong, #d1d5db);
+  border-radius: 12px;
+  background: var(--surface-2, #f8fafc);
+  color: var(--text, #013a53);
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.siga-img-field__drop:hover,
+.siga-img-field__drop:focus-visible,
+.siga-img-field__drop.is-drag {
+  border-color: var(--accent, #7b2cbf);
+  background: var(--surface-hover, #f5f0fa);
+}
+
+.siga-img-field__drop:focus-visible {
+  box-shadow: 0 0 0 3px var(--copper-glow, rgba(123, 44, 191, 0.2));
+}
+
+.siga-img-field__icon {
+  flex-shrink: 0;
+  color: var(--accent, #7b2cbf);
+}
+
+.siga-img-field__texts {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.siga-img-field__texts strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-h, #013a53);
+}
+
+.siga-img-field__texts span {
+  font-size: 11.5px;
+  color: var(--text-dim, #6d6e71);
+  line-height: 1.35;
+}
+
+.siga-img-field__texts small {
+  font-size: 10.5px;
+  color: var(--text-muted, #6d6e71);
+}
+
+/* ---------- Con foto: vista previa + Cambiar / Quitar ---------- */
+.siga-img-field__preview {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f8fafc);
+  transition: border-color 0.15s ease;
+}
+
+.siga-img-field__preview.is-drag {
+  border-color: var(--accent, #7b2cbf);
+  border-style: dashed;
+}
+
+.siga-img-field__frame {
+  position: relative;
+  flex-shrink: 0;
+  width: 132px;
+  height: 104px;
+  padding: 0;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: zoom-in;
+  background:
+    repeating-conic-gradient(rgba(148, 163, 184, 0.12) 0% 25%, transparent 0% 50%) 0 0 / 16px 16px,
+    var(--surface, #ffffff);
+}
+
+.siga-img-field__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.siga-img-field__zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgba(1, 58, 83, 0.72);
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.siga-img-field__frame:hover .siga-img-field__zoom,
+.siga-img-field__frame:focus-visible .siga-img-field__zoom {
+  opacity: 1;
+}
+
+.siga-img-field__busy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(1, 58, 83, 0.6);
+}
+
+.siga-img-field__side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.siga-img-field__badge {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--amber, #b45309);
+  background: var(--amber-bg, #fef6e2);
+  border: 1px solid var(--amber-border, #fcd34d);
+}
+
+.siga-img-field__badge.is-saved {
+  color: var(--green, #4d7c0f);
+  background: var(--green-bg, #f4f9e6);
+  border-color: var(--green-border, #c5e063);
+}
+
+.siga-img-field__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.siga-img-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-family: 'Poppins', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-h, #013a53);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line-strong, #d1d5db);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.siga-img-btn:hover:not(:disabled) {
+  border-color: var(--accent, #7b2cbf);
+  color: var(--accent, #7b2cbf);
+}
+
+.siga-img-btn.is-danger:hover:not(:disabled) {
+  border-color: var(--red-border, #fca5a5);
+  color: var(--red, #dc2626);
+  background: var(--red-bg, #fdece9);
+}
+
+.siga-img-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.siga-img-field__tip {
+  font-size: 10.5px;
+  color: var(--text-muted, #6d6e71);
+}
+
+.siga-img-field__error {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--red, #dc2626);
+}
+
+.siga-img-field.is-disabled .siga-img-field__drop {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 520px) {
+  .siga-img-field__preview {
+    flex-direction: column;
+  }
+  .siga-img-field__frame {
+    width: 100%;
+    height: 160px;
+  }
+}
+
+/* ---------- Miniatura 40×40 en tablas ---------- */
+.siga-item-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.siga-item-cell > :last-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.siga-thumb {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 8px; /* rounded-lg */
+  overflow: hidden;
+  background: var(--surface-2, #f8fafc);
+  cursor: zoom-in;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.siga-thumb:hover,
+.siga-thumb:focus-visible {
+  border-color: var(--accent, #7b2cbf);
+  transform: scale(1.04);
+  outline: none;
+}
+
+.siga-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.siga-thumb--empty {
+  cursor: default;
+  color: var(--text-muted, #94a3b8);
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.siga-thumb--empty:hover {
+  transform: none;
+  border-color: var(--line, #e5e7eb);
+}
+
+/* ---------- Foto en el modal Ver Detalle ---------- */
+.siga-detail-photo {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 240px;
+  padding: 10px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f8fafc);
+  cursor: zoom-in;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.siga-detail-photo img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.siga-detail-photo__hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(1, 58, 83, 0.72);
+  border-radius: 999px;
+}
+
+/* ---------- Vista ampliada (lightbox) ---------- */
+.siga-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 4, 18, 0.86);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  cursor: zoom-out;
+  animation: siga-lightbox-in 0.15s ease-out;
+}
+
+.siga-lightbox__figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  max-height: 100%;
+  cursor: default;
+}
+
+.siga-lightbox__img {
+  display: block;
+  max-width: min(92vw, 1100px);
+  max-height: 82vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.siga-lightbox__caption {
+  font-family: 'Poppins', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  text-align: center;
+}
+
+.siga-lightbox__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.siga-lightbox__close:hover,
+.siga-lightbox__close:focus-visible {
+  background: rgba(255, 255, 255, 0.26);
+  outline: none;
+}
+
+@keyframes siga-lightbox-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.siga-spin {
+  animation: siga-img-spin 0.9s linear infinite;
+}
+
+@keyframes siga-img-spin {
+  to { transform: rotate(360deg); }
+}

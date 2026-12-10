@@ -52,6 +52,7 @@ export const MOBILIARIO_COLUMNS = [
   'descripcion',
   'observaciones',
   'en_contabilidad',
+  'imagen_url',
 ];
 
 export const ELECTRONICA_COLUMNS = [
@@ -72,6 +73,7 @@ export const ELECTRONICA_COLUMNS = [
   'valor_estimado',
   'descripcion',
   'observaciones',
+  'imagen_url',
 ];
 
 export const CONSUMIBLES_COLUMNS = [
@@ -92,6 +94,7 @@ export const CONSUMIBLES_COLUMNS = [
   'area',
   'ubicacion_estante',
   'tipo_inventario',
+  'imagen_url',
 ];
 
 export const PAPELERIA_COLUMNS = [
@@ -116,6 +119,7 @@ export const PAPELERIA_COLUMNS = [
   'responsable',
   'subtipo',
   'tipo_inventario',
+  'imagen_url',
 ];
 
 export const ACTIVOS_COLUMNS = [
@@ -145,6 +149,7 @@ export const ACTIVOS_COLUMNS = [
   'observaciones',
   'claves_otros',
   'en_contabilidad',
+  'imagen_url',
 ];
 
 export function isForeignKeyError(error) {
@@ -475,6 +480,7 @@ export function pickMobiliarioPayload(data = {}, withDefaults = false) {
     descripcion: data.descripcion ?? data.description ?? data.observaciones,
     observaciones: data.observaciones,
     en_contabilidad: data.en_contabilidad !== undefined ? Boolean(data.en_contabilidad) : (withDefaults ? false : undefined),
+    imagen_url: data.imagen_url,
   };
   if (withDefaults) {
     mapped.categoria = mapped.categoria || 'Mobiliario';
@@ -509,6 +515,7 @@ export function pickElectronicaPayload(data = {}, withDefaults = false) {
     valor_estimado: data.valor_estimado !== undefined && data.valor_estimado !== '' ? Number(data.valor_estimado) || 0 : (withDefaults ? 0 : undefined),
     descripcion: data.descripcion ?? data.description ?? data.observaciones,
     observaciones: data.observaciones,
+    imagen_url: data.imagen_url,
   };
   if (withDefaults) {
     mapped.subcategoria = mapped.subcategoria || 'Instrumentación';
@@ -546,6 +553,7 @@ export function pickConsumiblePayload(data = {}) {
     area: data.area ?? data.area_asignada,
     ubicacion_estante: rawEstante !== undefined && rawEstante !== null && rawEstante !== '' ? normalizeUbicacionEstante(rawEstante) : rawEstante,
     tipo_inventario: data.tipo_inventario,
+    imagen_url: data.imagen_url,
   };
   const out = {};
   for (const col of CONSUMIBLES_COLUMNS) {
@@ -580,6 +588,7 @@ export function pickPapeleriaPayload(data = {}, withDefaults = false) {
     responsable: data.responsable,
     subtipo: data.subtipo ?? (withDefaults ? 'papeleria' : undefined),
     tipo_inventario: data.tipo_inventario ?? (withDefaults ? 'papeleria' : undefined),
+    imagen_url: data.imagen_url,
   };
   const out = {};
   for (const col of PAPELERIA_COLUMNS) {
@@ -2739,16 +2748,19 @@ export const inventoryApi = {
     }
 
     const cleanConsumible = pickConsumiblePayload(patch);
+    // La foto (imagen_url) la guarda solo el backend: así puede borrar del bucket la foto anterior
+    const { imagen_url: _imagenConsumible, ...cleanConsumibleSb } = cleanConsumible;
+    const { imagen_url: _imagenPatch, ...patchSb } = patch || {};
 
     // Actualizar en Supabase de forma segura filtrando estrictamente por id único
     try {
       const { supabase } = await import('./supabase');
       if (supabase && targetId) {
         if (idLower.startsWith('rob')) {
-          await supabaseWriteSafe(supabase, 'consumibles', 'update', cleanConsumible, (q) => q.eq('id', targetId));
+          await supabaseWriteSafe(supabase, 'consumibles', 'update', cleanConsumibleSb, (q) => q.eq('id', targetId));
         } else {
-          await supabaseWriteSafe(supabase, 'equipos', 'update', patch, (q) => q.eq('id', targetId));
-          await supabaseWriteSafe(supabase, 'activos', 'update', patch, (q) => q.eq('id', targetId));
+          await supabaseWriteSafe(supabase, 'equipos', 'update', patchSb, (q) => q.eq('id', targetId));
+          await supabaseWriteSafe(supabase, 'activos', 'update', patchSb, (q) => q.eq('id', targetId));
         }
       }
     } catch (sbE) {
