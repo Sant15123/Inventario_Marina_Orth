@@ -18,6 +18,14 @@ import {
   sortItemsByCodigoNatural,
 } from '../utils/inventorySortUtils';
 import {
+  STOCK_DEFAULTS,
+  getEstadoStock,
+  getCantidadDisponible,
+  countEstadosStock,
+  matchesStockFilter,
+  normalizeStockFilterValue,
+} from '../utils/stockStatus';
+import {
   FmoProgramBadge,
   RoboticaIcon,
   NuevasTecnologiasIcon,
@@ -285,8 +293,10 @@ export default function InventarioView({
 
   // Pestaña activa: 'equipos' | 'consumibles'
   const [activeTab, setActiveTab] = useState(initialTab);
-  // Filtro de stock para consumibles: 'todos' | 'minimo'
-  const [filterStockConsumibles, setFilterStockConsumibles] = useState(initialStockFilter);
+  // Filtro de stock para consumibles: 'todos' | 'agotado' | 'bajo' | 'optimo'
+  const [filterStockConsumibles, setFilterStockConsumibles] = useState(() =>
+    initialTab === 'consumibles' || !initialTab ? normalizeStockFilterValue(initialStockFilter) : 'todos'
+  );
   // Filtro de subcategoría para consumibles de robótica
   const [filterSubcategoriaConsumibles, setFilterSubcategoriaConsumibles] = useState('todas');
 
@@ -315,10 +325,6 @@ export default function InventarioView({
   useEffect(() => {
     if (initialTab) setActiveTab(initialTab);
   }, [initialTab]);
-
-  useEffect(() => {
-    if (initialStockFilter) setFilterStockConsumibles(initialStockFilter);
-  }, [initialStockFilter]);
 
   // Estados locales para carga directa en caso de montaje autónomo
   const [localItems, setLocalItems] = useState([]);
@@ -752,7 +758,9 @@ export default function InventarioView({
   const [electronicaSeleccionada, setElectronicaSeleccionada] = useState(null);
   const [filterSedeElectronica, setFilterSedeElectronica] = useState('todas');
   const [filterStatusElectronica, setFilterStatusElectronica] = useState('todos');
-  const [filterStockElectronica, setFilterStockElectronica] = useState('todos');
+  const [filterStockElectronica, setFilterStockElectronica] = useState(() =>
+    initialTab === 'electronica' ? normalizeStockFilterValue(initialStockFilter) : 'todos'
+  );
   const [electronicaPage, setElectronicaPage] = useState(1);
 
   const cargarElectronica = useCallback(async () => {
@@ -855,9 +863,23 @@ export default function InventarioView({
   };
 
   // Filtros y paginación para Papelería
-  const [filterStockPapeleria, setFilterStockPapeleria] = useState('todos');
+  const [filterStockPapeleria, setFilterStockPapeleria] = useState(() =>
+    initialTab === 'papeleria' ? normalizeStockFilterValue(initialStockFilter) : 'todos'
+  );
   const [filterCajaPapeleria, setFilterCajaPapeleria] = useState('todas');
   const [papeleriaPage, setPapeleriaPage] = useState(1);
+
+  useEffect(() => {
+    if (!initialStockFilter) return;
+    const normalized = normalizeStockFilterValue(initialStockFilter);
+    if (initialTab === 'papeleria') {
+      setFilterStockPapeleria(normalized);
+    } else if (initialTab === 'electronica') {
+      setFilterStockElectronica(normalized);
+    } else {
+      setFilterStockConsumibles(normalized);
+    }
+  }, [initialStockFilter, initialTab]);
 
   // Filtros y paginación para Mobiliario
   const [filterSedeMobiliario, setFilterSedeMobiliario] = useState('todas');
@@ -905,21 +927,18 @@ export default function InventarioView({
   // Función auxiliar compartida para normalizar texto sin tildes y en minúsculas
   const normalizeText = normalizeSearchText;
 
+  const stockCountsPapeleria = useMemo(
+    () => countEstadosStock(rawPapeleria, STOCK_DEFAULTS.papeleria),
+    [rawPapeleria]
+  );
+
   // Filtrado reactivo de Papelería (Stock, Contenedor / Caja y Buscador)
   const papeleriaFiltrada = useMemo(() => {
     let list = rawPapeleria;
 
-    // Filtro por Estado de Stock (Stock bajo <= 3 según catálogo oficial)
-    if (filterStockPapeleria === 'minimo') {
-      list = list.filter((c) => {
-        const disp = Number(c.disponible ?? c.quantity ?? 0);
-        return disp <= 3;
-      });
-    } else if (filterStockPapeleria === 'optimo') {
-      list = list.filter((c) => {
-        const disp = Number(c.disponible ?? c.quantity ?? 0);
-        return disp > 3;
-      });
+    // Filtro por Estado de Stock usando fuente única de verdad
+    if (filterStockPapeleria !== 'todos') {
+      list = list.filter((c) => matchesStockFilter(c, filterStockPapeleria, STOCK_DEFAULTS.papeleria));
     }
 
     // Filtro por Caja / Contenedor
@@ -974,29 +993,8 @@ export default function InventarioView({
   // Lista unificada y filtrado para EQUIPOS DE ELECTRÓNICA & INSTRUMENTACIÓN
   const rawElectronica = useMemo(() => sortItemsByCodigoNatural(electronica), [electronica]);
 
-  const isElectronicaStockBajo = (e) => {
-    const rawCant = e?.cantidad;
-    const parsedCant = Number(rawCant);
-    const cant =
-      rawCant !== undefined && rawCant !== null && rawCant !== '' && Number.isFinite(parsedCant)
-        ? Math.max(0, parsedCant)
-        : 1;
-    const rawMin = e?.minimo ?? e?.stock_minimo ?? e?.minStock;
-    const parsedMin = Number(rawMin);
-    const min =
-      rawMin !== undefined && rawMin !== null && rawMin !== '' && Number.isFinite(parsedMin)
-        ? Math.max(0, parsedMin)
-        : 3;
-    return cant <= min;
-  };
-
-  const countElectronicaTodos = rawElectronica.length;
-  const countElectronicaMinimo = useMemo(
-    () => rawElectronica.filter((e) => isElectronicaStockBajo(e)).length,
-    [rawElectronica]
-  );
-  const countElectronicaOptimo = useMemo(
-    () => rawElectronica.filter((e) => !isElectronicaStockBajo(e)).length,
+  const stockCountsElectronica = useMemo(
+    () => countEstadosStock(rawElectronica, STOCK_DEFAULTS.electronica),
     [rawElectronica]
   );
 
@@ -1027,10 +1025,10 @@ export default function InventarioView({
       }
 
       // 4. Filtro Estado de Stock
-      if (filterStockElectronica === 'minimo' && !isElectronicaStockBajo(e)) {
-        return false;
-      }
-      if (filterStockElectronica === 'optimo' && isElectronicaStockBajo(e)) {
+      if (
+        filterStockElectronica !== 'todos' &&
+        !matchesStockFilter(e, filterStockElectronica, STOCK_DEFAULTS.electronica)
+      ) {
         return false;
       }
 
@@ -1188,42 +1186,21 @@ export default function InventarioView({
     });
   };
 
-  // Conteos dinámicos para los botones de estado de stock en consumibles
-  const countConsumiblesTodos = rawConsumibles.length;
-  const countConsumiblesMinimo = useMemo(() => {
-    return rawConsumibles.filter((c) => {
-      const disp = Number(c.disponible ?? c.quantity ?? 0);
-      const min = Number(c.minimo ?? c.minStock ?? 5);
-      return disp <= min;
-    }).length;
-  }, [rawConsumibles]);
+  // Conteos dinámicos para los estados de stock en consumibles
+  const stockCountsConsumibles = useMemo(
+    () => countEstadosStock(rawConsumibles, STOCK_DEFAULTS.consumibles),
+    [rawConsumibles]
+  );
+  const countConsumiblesTodos = stockCountsConsumibles.total;
 
-  const countConsumiblesOptimo = useMemo(() => {
-    return rawConsumibles.filter((c) => {
-      const disp = Number(c.disponible ?? c.quantity ?? 0);
-      const min = Number(c.minimo ?? c.minStock ?? 5);
-      return disp > min;
-    }).length;
-  }, [rawConsumibles]);
-
-  // Consumibles filtrados por stock según el botón seleccionado ('todos' | 'minimo' | 'optimo') y buscador reactivo
+  // Consumibles filtrados por stock ('todos' | 'agotado' | 'bajo' | 'optimo') y buscador reactivo
   const consumibles = useMemo(() => {
     const safeRaw = Array.isArray(rawConsumibles) ? rawConsumibles : [];
     let list = safeRaw;
-    if (filterStockConsumibles === 'minimo') {
-      list = safeRaw.filter((c) => {
-        if (!c || typeof c !== 'object') return false;
-        const disp = Number(c.disponible ?? c.quantity ?? 0);
-        const min = Number(c.minimo ?? c.minStock ?? 5);
-        return disp <= min;
-      });
-    } else if (filterStockConsumibles === 'optimo') {
-      list = safeRaw.filter((c) => {
-        if (!c || typeof c !== 'object') return false;
-        const disp = Number(c.disponible ?? c.quantity ?? 0);
-        const min = Number(c.minimo ?? c.minStock ?? 5);
-        return disp > min;
-      });
+    if (filterStockConsumibles !== 'todos') {
+      list = safeRaw.filter(
+        (c) => c && typeof c === 'object' && matchesStockFilter(c, filterStockConsumibles, STOCK_DEFAULTS.consumibles)
+      );
     }
 
     if (filterSubcategoriaConsumibles && filterSubcategoriaConsumibles !== 'todas') {
@@ -4404,7 +4381,19 @@ export default function InventarioView({
           <div className="section-header" style={{ marginBottom: '6px', paddingBottom: '2px' }}>
             <h2 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1.25rem', color: '#013a52' }}>
               <span>Control de Equipos de Electrónica e Instrumentación</span>
-              {filterStockElectronica === 'minimo' ? (
+              {filterStockElectronica === 'agotado' ? (
+                <span
+                  className="pill vencido"
+                  style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
+                  onClick={() => {
+                    setFilterStockElectronica('todos');
+                    setElectronicaPage(1);
+                  }}
+                  title="Clic para mostrar todos los equipos de electrónica"
+                >
+                  🔴 Filtro: Agotados ({electronicaFiltrada.length}) ✕
+                </span>
+              ) : filterStockElectronica === 'bajo' ? (
                 <span
                   className="pill low"
                   style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
@@ -4499,9 +4488,10 @@ export default function InventarioView({
                   className="rounded-lg text-xs font-semibold px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[#013a52] dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[#abd037]"
                   style={{ fontFamily: "'Poppins', sans-serif" }}
                 >
-                  <option value="todos">Todos los equipos ({countElectronicaTodos})</option>
-                  <option value="minimo">⚠️ Solo Stock Bajo ({countElectronicaMinimo})</option>
-                  <option value="optimo">✓ Stock Óptimo ({countElectronicaOptimo})</option>
+                  <option value="todos">Todos los equipos ({stockCountsElectronica.total})</option>
+                  <option value="agotado">🔴 Solo Agotados ({stockCountsElectronica.agotado})</option>
+                  <option value="bajo">⚠️ Solo Stock Bajo ({stockCountsElectronica.bajo})</option>
+                  <option value="optimo">✓ Stock Óptimo ({stockCountsElectronica.optimo})</option>
                 </select>
               </div>
             </div>
@@ -4572,10 +4562,8 @@ export default function InventarioView({
                     const nombre = e.nombre || e.material || e.name || 'Equipo de Electrónica';
                     const sede = e.sede || e.ubicacion || 'Medellín';
                     const subcat = e.subcategoria || e.categoria || 'Instrumentación';
-                    const parsedQty = Number(e.cantidad);
-                    const cant = e.cantidad !== undefined && e.cantidad !== null && e.cantidad !== '' && Number.isFinite(parsedQty)
-                      ? Math.max(0, parsedQty)
-                      : 1;
+                    const cant = Math.max(0, getCantidadDisponible(e, STOCK_DEFAULTS.electronica));
+                    const estadoStock = getEstadoStock(e, STOCK_DEFAULTS.electronica);
                     const estado = e.estado || 'Disponible';
                     const estadoLower = estado.toLowerCase();
                     const isSelected = isQRSelected(code);
@@ -4666,9 +4654,34 @@ export default function InventarioView({
 
                         {/* Cantidad */}
                         <td style={{ padding: '8px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div className="font-semibold text-slate-800 dark:text-slate-100">
-                            <span>{cant}</span>{' '}
-                            <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                            <div className="font-semibold text-slate-800 dark:text-slate-100">
+                              <span>{cant}</span>{' '}
+                              <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
+                            </div>
+                            {estadoStock === 'agotado' ? (
+                              <span className="pill vencido" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
+                                Agotado
+                              </span>
+                            ) : estadoStock === 'bajo' ? (
+                              <span
+                                className="pill"
+                                style={{
+                                  background: 'var(--amber-bg)',
+                                  color: 'var(--amber)',
+                                  borderColor: 'var(--amber-border)',
+                                  fontWeight: 700,
+                                  fontSize: '10px',
+                                  padding: '1px 6px',
+                                }}
+                              >
+                                Stock Bajo
+                              </span>
+                            ) : (
+                              <span className="pill ok" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
+                                Disponible
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -4978,7 +4991,19 @@ export default function InventarioView({
           <div className="section-header" style={{ marginBottom: '4px', paddingBottom: '2px' }}>
             <h2>
               <span>Insumos y Materiales de Taller / Robótica</span>
-              {filterStockConsumibles === 'minimo' ? (
+              {filterStockConsumibles === 'agotado' ? (
+                <span
+                  className="pill vencido"
+                  style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
+                  onClick={() => {
+                    setFilterStockConsumibles('todos');
+                    setConsumiblesPage(1);
+                  }}
+                  title="Clic para mostrar todos los consumibles"
+                >
+                  🔴 Filtro: Agotados ({consumibles.length}) ✕
+                </span>
+              ) : filterStockConsumibles === 'bajo' ? (
                 <span
                   className="pill low"
                   style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
@@ -4988,7 +5013,7 @@ export default function InventarioView({
                   }}
                   title="Clic para mostrar todos los consumibles"
                 >
-                  ⚠️ Filtro: Stock mínimo ({consumibles.length}) ✕
+                  ⚠️ Filtro: Stock bajo ({consumibles.length}) ✕
                 </span>
               ) : filterStockConsumibles === 'optimo' ? (
                 <span
@@ -5025,9 +5050,10 @@ export default function InventarioView({
                 }}
                 className="bg-white text-[#013a52] font-semibold text-sm border border-slate-300 focus:ring-2 focus:ring-[#abd037] focus:border-[#013a52] rounded-md px-3 py-1.5 outline-none shadow-xs"
               >
-                <option value="todos">Todos los materiales ({countConsumiblesTodos})</option>
-                <option value="minimo">⚠️ Solo Stock Bajo ({countConsumiblesMinimo})</option>
-                <option value="optimo">✓ Stock Óptimo ({countConsumiblesOptimo})</option>
+                <option value="todos">Todos los materiales ({stockCountsConsumibles.total})</option>
+                <option value="agotado">🔴 Solo Agotados ({stockCountsConsumibles.agotado})</option>
+                <option value="bajo">⚠️ Solo Stock Bajo ({stockCountsConsumibles.bajo})</option>
+                <option value="optimo">✓ Stock Óptimo ({stockCountsConsumibles.optimo})</option>
               </select>
             </div>
 
@@ -5105,10 +5131,10 @@ export default function InventarioView({
                 </thead>
                 <tbody>
                   {(paginatedConsumibles || []).map((it) => {
-                    const disp = Number(it.disponible ?? it.quantity ?? 0);
-                    const min = Number(it.minimo ?? it.minStock ?? 5);
-                    const isZero = disp <= 0;
-                    const isLow = !isZero && disp <= min;
+                    const disp = Math.max(0, getCantidadDisponible(it, STOCK_DEFAULTS.consumibles));
+                    const estadoStock = getEstadoStock(it, STOCK_DEFAULTS.consumibles);
+                    const isZero = estadoStock === 'agotado';
+                    const isLow = estadoStock === 'bajo';
                     const matName = it.material || it.name || 'Sin nombre';
                     const ubi = it.ubicacion || it.location || 'Oficina FMO';
                     const isChecked = isQRSelected(it.id || it.code || 'S-COD');
@@ -5224,7 +5250,7 @@ export default function InventarioView({
                                 padding: '2px 8px',
                               }}
                             >
-                              Stock bajo
+                              Stock Bajo
                             </span>
                           ) : (
                             <span className="pill ok" style={{ fontWeight: 700, fontSize: '11px', padding: '2px 8px' }}>
@@ -5476,7 +5502,19 @@ export default function InventarioView({
           <div className="section-header" style={{ marginBottom: '4px', paddingBottom: '2px' }}>
             <h2>
               <span>Control de Papelería y Guías STEAM</span>
-              {filterStockPapeleria === 'minimo' ? (
+              {filterStockPapeleria === 'agotado' ? (
+                <span
+                  className="pill vencido"
+                  style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
+                  onClick={() => {
+                    setFilterStockPapeleria('todos');
+                    setPapeleriaPage(1);
+                  }}
+                  title="Clic para mostrar todos los insumos"
+                >
+                  🔴 Filtro: Agotados ({papeleriaFiltrada.length}) ✕
+                </span>
+              ) : filterStockPapeleria === 'bajo' ? (
                 <span
                   className="pill low"
                   style={{ fontSize: '11px', padding: '2px 8px', cursor: 'pointer' }}
@@ -5549,9 +5587,10 @@ export default function InventarioView({
                 }}
                 className="bg-white text-[#013a52] font-semibold text-sm border border-slate-300 focus:ring-2 focus:ring-[#abd037] focus:border-[#013a52] rounded-md px-3 py-1.5 outline-none shadow-xs"
               >
-                <option value="todos">Todos los Insumos ({rawPapeleria.length})</option>
-                <option value="minimo">⚠️ Solo Stock Bajo (≤ 3 unid.)</option>
-                <option value="optimo">✓ Stock Óptimo (&gt; 3 unid.)</option>
+                <option value="todos">Todos los insumos ({stockCountsPapeleria.total})</option>
+                <option value="agotado">🔴 Solo Agotados ({stockCountsPapeleria.agotado})</option>
+                <option value="bajo">⚠️ Solo Stock Bajo ({stockCountsPapeleria.bajo})</option>
+                <option value="optimo">✓ Stock Óptimo ({stockCountsPapeleria.optimo})</option>
               </select>
             </div>
 
@@ -5597,9 +5636,10 @@ export default function InventarioView({
                 </thead>
                 <tbody>
                   {(paginatedPapeleria || []).map((it) => {
-                    const disp = Number(it.disponible ?? it.quantity ?? 0);
-                    const isZero = disp <= 0;
-                    const isLow = disp > 0 && disp <= 3;
+                    const disp = Math.max(0, getCantidadDisponible(it, STOCK_DEFAULTS.papeleria));
+                    const estadoStock = getEstadoStock(it, STOCK_DEFAULTS.papeleria);
+                    const isZero = estadoStock === 'agotado';
+                    const isLow = estadoStock === 'bajo';
                     const matName = it.material || it.name || 'Sin nombre';
                     const ubi = it.ubicacion || it.location || 'Oficina FMO';
                     const estante = normalizeUbicacionEstante(it.ubicacion_estante || it.caja || '') || 'Fuera de cajas';
@@ -5683,11 +5723,11 @@ export default function InventarioView({
                               <span>{disp}</span>{' '}
                               <span className="text-xs text-slate-500 font-normal">{disp === 1 ? 'ud.' : 'uds.'}</span>
                             </div>
-                            {isZero ? (
+                            {estadoStock === 'agotado' ? (
                               <span className="pill vencido" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
                                 Agotado
                               </span>
-                            ) : isLow ? (
+                            ) : estadoStock === 'bajo' ? (
                               <span
                                 className="pill"
                                 style={{
@@ -5701,7 +5741,11 @@ export default function InventarioView({
                               >
                                 Stock Bajo
                               </span>
-                            ) : null}
+                            ) : (
+                              <span className="pill ok" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
+                                Disponible
+                              </span>
+                            )}
                           </div>
                         </td>
 

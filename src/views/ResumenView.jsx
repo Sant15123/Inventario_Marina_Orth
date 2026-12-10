@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import CoordinadorMisSolicitudesSection from '../components/coordinador/CoordinadorMisSolicitudesSection';
 import ModuleConnectionState from '../components/common/ModuleConnectionState';
 import InventoryDistributionCard from '../components/dashboard/InventoryDistributionCard';
+import { STOCK_DEFAULTS, countEstadosStock } from '../utils/stockStatus';
 
 export default function ResumenView({
   items = [],
@@ -473,6 +474,12 @@ export default function ResumenView({
     },
   ];
 
+  const consumiblesResumenStock = effectiveItems.filter(
+    (it) => it && it.itemType === 'consumible' && it.categoria !== 'Papelería' && it.categoria !== 'Mobiliario'
+  );
+  const resumenStockCounts = countEstadosStock(consumiblesResumenStock, STOCK_DEFAULTS.consumibles);
+  const resumenStockAlertFilter = resumenStockCounts.agotado > 0 ? 'agotado' : 'bajo';
+
   const metricCards = isCoordinador
     ? [
       {
@@ -513,7 +520,7 @@ export default function ResumenView({
         icon: <AlertTriangle size={22} />,
         iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
         iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
-        onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
+        onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: resumenStockAlertFilter }),
       },
     ]
     : [
@@ -535,7 +542,7 @@ export default function ResumenView({
         icon: <AlertTriangle size={22} />,
         iconBg: stockCriticoCount > 0 ? '#EF4625' : '#ABD037',
         iconColor: stockCriticoCount > 0 ? '#FFFFFF' : '#013A53',
-        onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: 'minimo' }),
+        onClick: () => onNavigate && onNavigate('inventario', { tab: 'consumibles', stockFilter: resumenStockAlertFilter }),
       },
       {
         key: 'activos',
