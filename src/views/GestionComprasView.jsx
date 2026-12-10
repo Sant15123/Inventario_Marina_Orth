@@ -39,6 +39,7 @@ import { normalizeProyectoNombre } from '../constants/proyectos';
 import { getProveedoresRecomendados } from '../services/proveedoresService';
 import ModalProveedoresRecomendados from '../components/modals/ModalProveedoresRecomendados';
 import ModalIngresarCompraInventario from '../components/modals/ModalIngresarCompraInventario';
+import ModalSolicitudMaterial from '../components/modals/ModalSolicitudMaterial';
 import { registrarAuditoria } from '../services/historyAuditService';
 import { exportarGestionComprasExcel } from '../services/comprasExcelExportService';
 import {
@@ -367,6 +368,9 @@ export default function GestionComprasView({
 
   const [modalDetalleOpen, setModalDetalleOpen] = useState(false);
   const [solicitudDetalle, setSolicitudDetalle] = useState(null);
+
+  // Modal para que el Administrador registre una sugerencia de compra desde este módulo
+  const [modalSugerenciaOpen, setModalSugerenciaOpen] = useState(false);
 
   // Modal Directorio de Proveedores Recomendados
   const [modalProveedoresOpen, setModalProveedoresOpen] = useState(false);
@@ -1222,6 +1226,45 @@ export default function GestionComprasView({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {/* Botón Registrar Sugerencia de Compra (solo Administrador) */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setModalSugerenciaOpen(true)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '9px 18px',
+                borderRadius: '12px',
+                backgroundColor: '#5b2a86',
+                color: '#ffffff',
+                border: '1.5px solid rgba(171, 208, 55, 0.45)',
+                fontFamily: "'Poppins', sans-serif",
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '0 3px 10px rgba(91, 42, 134, 0.25)',
+                transition: 'all 0.15s ease',
+                whiteSpace: 'nowrap',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = '#6d34a0';
+                e.currentTarget.style.borderColor = '#abd037';
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#5b2a86';
+                e.currentTarget.style.borderColor = 'rgba(171, 208, 55, 0.45)';
+                e.currentTarget.style.transform = 'translateY(0)';
+              }}
+              title="Registrar una sugerencia de compra de un producto que no hay en bodega"
+            >
+              <ShoppingCart size={16} strokeWidth={2.4} style={{ color: '#abd037' }} />
+              <span>Registrar Sugerencia de Compra</span>
+            </button>
+          )}
+
           {/* Botón Directorio de Proveedores Recomendados */}
           <button
             type="button"
@@ -4060,6 +4103,23 @@ export default function GestionComprasView({
       })()}
 
       {/* Modal de Proveedores Recomendados (Admin y Coordinador) */}
+      {modalSugerenciaOpen && (
+        <ModalSolicitudMaterial
+          isOpen={modalSugerenciaOpen}
+          onClose={() => setModalSugerenciaOpen(false)}
+          currentUser={currentUser}
+          items={itemsInventario}
+          sedes={sedes}
+          soloSugerenciaCompra
+          onSolicitudCreated={() => {
+            setModalSugerenciaOpen(false);
+            cargarSolicitudes({ silent: true });
+          }}
+          showSuccess={showSuccess}
+          showError={showError}
+        />
+      )}
+
       <ModalProveedoresRecomendados
         isOpen={modalProveedoresOpen}
         onClose={() => setModalProveedoresOpen(false)}

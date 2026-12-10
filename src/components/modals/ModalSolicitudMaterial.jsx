@@ -46,6 +46,9 @@ export default function ModalSolicitudMaterial({
   onSolicitudCreated,
   showSuccess,
   showError,
+  // soloSugerenciaCompra: abre directo en "Sugerencia de compra" sin las otras pestañas
+  // (lo usa el Administrador desde Gestión de Compras)
+  soloSugerenciaCompra = false,
 }) {
   const toast = useToast();
   const [cantidadError, setCantidadError] = useState(false);
@@ -59,7 +62,7 @@ export default function ModalSolicitudMaterial({
   };
 
   // 1. Estados principales del formulario (declarados al inicio)
-  const [tipoSolicitud, setTipoSolicitud] = useState('PRESTAMO_EQUIPO'); // 'PRESTAMO_EQUIPO' | 'CONSUMIBLES' | 'SUGERENCIA_COMPRA'
+  const [tipoSolicitud, setTipoSolicitud] = useState(soloSugerenciaCompra ? 'SUGERENCIA_COMPRA' : 'PRESTAMO_EQUIPO'); // 'PRESTAMO_EQUIPO' | 'CONSUMIBLES' | 'SUGERENCIA_COMPRA'
   const [sede, setSede] = useState(() => currentUser?.sede || sedes[0] || 'Medellín');
   const [proyectoId, setProyectoId] = useState('');
   const [fechaEstimada, setFechaEstimada] = useState('');
@@ -644,8 +647,10 @@ export default function ModalSolicitudMaterial({
 
         if (showSuccess) {
           showSuccess(
-            '¡Solicitud radicada con éxito!',
-            'El equipo administrativo la revisará pronto.'
+            soloSugerenciaCompra ? '¡Sugerencia de compra registrada!' : '¡Solicitud radicada con éxito!',
+            soloSugerenciaCompra
+              ? 'Quedó en Pendientes por evaluar (Etapa 1).'
+              : 'El equipo administrativo la revisará pronto.'
           );
         }
 
@@ -875,13 +880,15 @@ export default function ModalSolicitudMaterial({
                 className="text-xl font-bold flex items-center gap-2.5"
                 style={{ color: '#FFFFFF', margin: 0 }}
               >
-                Solicitud de Equipos e Insumos
+                {soloSugerenciaCompra ? 'Registrar Sugerencia de Compra' : 'Solicitud de Equipos e Insumos'}
               </h2>
               <p
                 className="text-xs font-normal mt-0.5"
                 style={{ color: 'rgba(255, 255, 255, 0.85)', margin: 0 }}
               >
-                Radica requerimientos de materiales tecnológicos para tus actividades pedagógicas
+                {soloSugerenciaCompra
+                  ? 'Registra un producto que no hay en bodega; quedará en Pendientes por evaluar'
+                  : 'Radica requerimientos de materiales tecnológicos para tus actividades pedagógicas'}
               </p>
             </div>
           </div>
@@ -921,6 +928,7 @@ export default function ModalSolicitudMaterial({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden" style={{ margin: 0 }}>
           <div className="overflow-y-auto px-6 py-5 space-y-5 flex-1">
             {/* 3. Tipo de Solicitud (Segmented Control / Tabs de 3 columnas fijas en una fila) */}
+            {!soloSugerenciaCompra && (
             <div>
               <label
                 className="text-xs font-semibold uppercase tracking-wider flex items-center gap-2 mb-1.5"
@@ -1083,6 +1091,7 @@ export default function ModalSolicitudMaterial({
                 </button>
               </div>
             </div>
+            )}
 
             {/* 4. Tarjeta de Selección / Formulario de Sugerencia */}
             {esCompra ? (
