@@ -25,6 +25,8 @@ import {
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
+import ContenedorEstanteSelect from '../common/ContenedorEstanteSelect';
+import { normalizeUbicacionEstante } from '../../utils/ubicacionEstante';
 
 const CATEGORIAS_TECNOLOGICAS = [
   'Portátiles',
@@ -62,6 +64,8 @@ export default function ModalRegistroEquipoTecnologico({
   sedes = SEDES_DEFAULT,
   equiposExistentes = [],
   onCollisionRefresh,
+  contenedores = [],
+  onOpenGestionContenedores,
 }) {
   const { showNewItemSuccess, showEditSuccess, showError, showInfo } = useToast();
   const isEditing = Boolean(equipoAEditar);
@@ -87,7 +91,8 @@ export default function ModalRegistroEquipoTecnologico({
     estado: 'Disponible',
     area_asignada: 'Nuevas Tecnologías',
     sede: resolveNormalizedSede(sedes[0] || 'Medellín', sedes, 'Medellín'),
-    ubicacion: 'Sala de Sistemas / Oficina Medellín',
+    ubicacion: '',
+    ubicacion_estante: '',
     responsable: 'Bodega Central',
     fecha_adquisicion: new Date().toISOString().split('T')[0],
     valor_estimado: '',
@@ -127,7 +132,8 @@ export default function ModalRegistroEquipoTecnologico({
         estado: equipoAEditar.estado_operativo || equipoAEditar.estado || 'Disponible',
         area_asignada: equipoAEditar.area_asignada || equipoAEditar.area_proceso || equipoAEditar.area || 'Nuevas Tecnologías',
         sede: resolveNormalizedSede(equipoAEditar, sedes, sedes[0] || 'Medellín'),
-        ubicacion: equipoAEditar.ubicacion || equipoAEditar.ubicacion_estante || 'Sala de Sistemas / Oficina Medellín',
+        ubicacion: normalizeUbicacionEstante(equipoAEditar.ubicacion || equipoAEditar.ubicacion_estante || 'Sala de Sistemas / Oficina Medellín'),
+        ubicacion_estante: normalizeUbicacionEstante(equipoAEditar.ubicacion_estante || ''),
         responsable: equipoAEditar.responsable || equipoAEditar.custodio || 'Bodega Central',
         fecha_adquisicion: equipoAEditar.fecha_compra
           ? String(equipoAEditar.fecha_compra).split('T')[0]
@@ -382,7 +388,8 @@ export default function ModalRegistroEquipoTecnologico({
         area_asignada: (typeof formData.area_asignada === 'string' && formData.area_asignada) ? formData.area_asignada : 'Nuevas Tecnologías',
         area: (typeof formData.area_asignada === 'string' && formData.area_asignada) ? formData.area_asignada : 'Nuevas Tecnologías',
         sede: formData.sede || 'Medellín',
-        ubicacion: formData.ubicacion?.trim() || 'Oficina Medellín',
+        ubicacion: normalizeUbicacionEstante(formData.ubicacion || formData.ubicacion_estante || '') || 'Oficina Medellín',
+        ubicacion_estante: normalizeUbicacionEstante(formData.ubicacion_estante || '') || null,
         responsable: formData.responsable?.trim() || 'Bodega Central',
         custodio: formData.responsable?.trim() !== 'Bodega Central' ? formData.responsable?.trim() : null,
         fecha_compra: formData.fecha_adquisicion || null,
@@ -1027,26 +1034,21 @@ export default function ModalRegistroEquipoTecnologico({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Ubicación física
+                      Contenedor / Ubicación física
                     </label>
-                    <input
-                      type="text"
-                      name="ubicacion"
-                      placeholder="Ej. Sala de Innovación"
-                      value={formData.ubicacion}
-                      onChange={handleChange}
-                      style={{
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: '9px',
-                        border: '1.5px solid var(--line, #cbd5e1)',
-                        backgroundColor: 'var(--surface, #ffffff)',
-                        color: 'var(--text, #0f172a)',
-                        fontSize: '13px',
-                        fontFamily: "'Poppins', sans-serif",
-                        fontWeight: 500,
-                        outline: 'none',
-                      }}
+                    <ContenedorEstanteSelect
+                      value={formData.ubicacion_estante || formData.ubicacion || ''}
+                      contenedores={contenedores}
+                      onOpenGestionContenedores={onOpenGestionContenedores}
+                      onChange={(nextVal) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          ubicacion_estante: nextVal,
+                          ubicacion: nextVal,
+                        }))
+                      }
+                      placeholder="Ej. D3-4.3 o Sala de Sistemas..."
+                      emptyLabel="Oficina / Bodega estándar"
                     />
                   </div>
                 </div>

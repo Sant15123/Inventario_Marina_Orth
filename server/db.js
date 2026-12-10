@@ -138,6 +138,22 @@ export const initDb = async () => {
       );
     `);
 
+    // 6. Catálogo reutilizable de Contenedores de Estante (SIGA-FMO)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS contenedores_estante (
+        id BIGSERIAL PRIMARY KEY,
+        codigo TEXT UNIQUE NOT NULL,
+        estante TEXT,
+        fila INTEGER,
+        columna INTEGER,
+        caja INTEGER,
+        etiqueta TEXT,
+        sede TEXT DEFAULT 'Medellín',
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+      );
+    `);
+
     // Datos iniciales de demostración si las tablas están vacías
     const countActivos = await client.query('SELECT COUNT(*) FROM activos');
     if (parseInt(countActivos.rows[0].count, 10) === 0) {

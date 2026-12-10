@@ -13,6 +13,7 @@ import {
   isDuplicateKeyPgError,
   isDuplicateSerialPgError,
 } from '../utils/codeSequenceUtils';
+import { normalizeUbicacionEstante } from '../utils/ubicacionEstante';
 
 export const getBaseUrl = () => {
   if (import.meta.env.VITE_API_URL) {
@@ -443,6 +444,12 @@ export function pickActivoPayload(data = {}) {
       out[col] = data[col];
     }
   }
+  if (out.ubicacion_estante !== undefined && out.ubicacion_estante !== null && out.ubicacion_estante !== '') {
+    out.ubicacion_estante = normalizeUbicacionEstante(out.ubicacion_estante);
+  }
+  if (out.ubicacion !== undefined && out.ubicacion !== null && out.ubicacion !== '') {
+    out.ubicacion = normalizeUbicacionEstante(out.ubicacion);
+  }
   if (out.fecha_compra === '') out.fecha_compra = null;
   if (out.fecha_adquisicion === '') out.fecha_adquisicion = null;
   if (out.fecha_vencimiento_garantia === '') out.fecha_vencimiento_garantia = null;
@@ -451,12 +458,13 @@ export function pickActivoPayload(data = {}) {
 }
 
 export function pickMobiliarioPayload(data = {}, withDefaults = false) {
+  const rawUbiMob = data.ubicacion_especifica ?? data.ubicacion_estante ?? data.espacio ?? data.ubicacion;
   const mapped = {
     placa: data.placa ?? data.codigo ?? data.id_referencia,
     nombre: data.nombre ?? data.elemento ?? data.material ?? data.name,
     categoria: data.categoria ?? data.subcategoria,
     sede: data.sede ?? data.ubicacion_fisica,
-    ubicacion_especifica: data.ubicacion_especifica ?? data.ubicacion_estante ?? data.espacio ?? data.ubicacion,
+    ubicacion_especifica: rawUbiMob !== undefined && rawUbiMob !== null && rawUbiMob !== '' ? normalizeUbicacionEstante(rawUbiMob) : rawUbiMob,
     material: data.material ?? data.material_fabricacion,
     color: data.color,
     dimensiones: data.dimensiones,
@@ -495,7 +503,7 @@ export function pickElectronicaPayload(data = {}, withDefaults = false) {
     estado: data.estado,
     area_asignada: data.area_asignada ?? data.area,
     sede: data.sede,
-    ubicacion: data.ubicacion,
+    ubicacion: data.ubicacion !== undefined && data.ubicacion !== null && data.ubicacion !== '' ? normalizeUbicacionEstante(data.ubicacion) : data.ubicacion,
     responsable: data.responsable === '' ? null : data.responsable,
     fecha_adquisicion: data.fecha_adquisicion === '' ? null : data.fecha_adquisicion,
     valor_estimado: data.valor_estimado !== undefined && data.valor_estimado !== '' ? Number(data.valor_estimado) || 0 : (withDefaults ? 0 : undefined),
@@ -519,6 +527,7 @@ export function pickElectronicaPayload(data = {}, withDefaults = false) {
 }
 
 export function pickConsumiblePayload(data = {}) {
+  const rawEstante = data.ubicacion_estante ?? data.caja;
   const mapped = {
     id: data.id,
     material: data.material ?? data.name,
@@ -535,7 +544,7 @@ export function pickConsumiblePayload(data = {}) {
     fecha_compra: data.fecha_compra === '' ? null : data.fecha_compra,
     fecha_vencimiento_garantia: data.fecha_vencimiento_garantia === '' ? null : data.fecha_vencimiento_garantia,
     area: data.area ?? data.area_asignada,
-    ubicacion_estante: data.ubicacion_estante ?? data.caja,
+    ubicacion_estante: rawEstante !== undefined && rawEstante !== null && rawEstante !== '' ? normalizeUbicacionEstante(rawEstante) : rawEstante,
     tipo_inventario: data.tipo_inventario,
   };
   const out = {};
@@ -548,6 +557,7 @@ export function pickConsumiblePayload(data = {}) {
 export function pickPapeleriaPayload(data = {}, withDefaults = false) {
   const ubicacionVal = data.ubicacion ?? data.sede ?? data.location;
   const sedeVal = data.sede ?? data.ubicacion ?? data.location;
+  const rawEstante = data.ubicacion_estante ?? data.caja;
   const mapped = {
     id: data.id,
     material: data.material ?? data.name,
@@ -558,7 +568,7 @@ export function pickPapeleriaPayload(data = {}, withDefaults = false) {
     minimo: data.minimo !== undefined && data.minimo !== '' ? (parseInt(data.minimo, 10) || 0) : (withDefaults ? 3 : undefined),
     sede: sedeVal ?? (withDefaults ? 'Oficina FMO' : undefined),
     ubicacion: ubicacionVal ?? (withDefaults ? 'Oficina FMO' : undefined),
-    ubicacion_estante: data.ubicacion_estante ?? data.caja,
+    ubicacion_estante: rawEstante !== undefined && rawEstante !== null && rawEstante !== '' ? normalizeUbicacionEstante(rawEstante) : rawEstante,
     estado: data.estado ?? (withDefaults ? 'Bueno' : undefined),
     condicion: data.condicion ?? (withDefaults ? 'Nuevo' : undefined),
     observaciones: data.observaciones ?? data.notas,

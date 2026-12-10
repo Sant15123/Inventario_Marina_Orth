@@ -4,12 +4,27 @@
  * de Inventario (Equipos Tecnológicos, Electrónica, Consumibles, Papelería, Mobiliario).
  */
 
+import { normalizeUbicacionEstante } from './ubicacionEstante';
+
 export function normalizeSearchText(value) {
   return String(value ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
+}
+
+export function matchesLocationField(rawValue, normalizedTerm) {
+  if (!normalizedTerm) return true;
+  if (rawValue === undefined || rawValue === null || rawValue === '') return false;
+  const direct = normalizeSearchText(rawValue);
+  const compactValue = normalizeSearchText(normalizeUbicacionEstante(rawValue));
+  const compactTerm = normalizeSearchText(normalizeUbicacionEstante(normalizedTerm));
+  return (
+    direct.includes(normalizedTerm) ||
+    compactValue.includes(normalizedTerm) ||
+    (compactTerm !== '' && compactValue.includes(compactTerm))
+  );
 }
 
 export function matchesEquipoSearch(u, normalizedTerm) {
@@ -27,8 +42,8 @@ export function matchesEquipoSearch(u, normalizedTerm) {
     normalizeSearchText(u.serial).includes(normalizedTerm) ||
     normalizeSearchText(u.responsable).includes(normalizedTerm) ||
     normalizeSearchText(u.custodio).includes(normalizedTerm) ||
-    normalizeSearchText(u.ubicacion_estante).includes(normalizedTerm) ||
-    normalizeSearchText(u.ubicacion).includes(normalizedTerm) ||
+    matchesLocationField(u.ubicacion_estante, normalizedTerm) ||
+    matchesLocationField(u.ubicacion, normalizedTerm) ||
     normalizeSearchText(u.sede).includes(normalizedTerm) ||
     normalizeSearchText(u.parentCategory).includes(normalizedTerm)
   );
@@ -44,7 +59,8 @@ export function matchesElectronicaSearch(e, normalizedTerm) {
     normalizeSearchText(e.marca).includes(normalizedTerm) ||
     normalizeSearchText(e.modelo).includes(normalizedTerm) ||
     normalizeSearchText(e.serial).includes(normalizedTerm) ||
-    normalizeSearchText(e.sede || e.ubicacion).includes(normalizedTerm) ||
+    matchesLocationField(e.ubicacion || e.sede, normalizedTerm) ||
+    normalizeSearchText(e.sede).includes(normalizedTerm) ||
     normalizeSearchText(e.area_asignada || e.area).includes(normalizedTerm) ||
     normalizeSearchText(e.responsable).includes(normalizedTerm)
   );
@@ -58,7 +74,7 @@ export function matchesConsumibleSearch(c, normalizedTerm) {
     normalizeSearchText(c.material || c.name).includes(normalizedTerm) ||
     normalizeSearchText(c.categoria || c.category || c.subcategoria).includes(normalizedTerm) ||
     normalizeSearchText(c.ubicacion || c.location).includes(normalizedTerm) ||
-    normalizeSearchText(c.ubicacion_estante).includes(normalizedTerm) ||
+    matchesLocationField(c.ubicacion_estante, normalizedTerm) ||
     normalizeSearchText(c.descripcion).includes(normalizedTerm)
   );
 }
@@ -72,7 +88,7 @@ export function matchesPapeleriaSearch(p, normalizedTerm) {
     normalizeSearchText(p.descripcion).includes(normalizedTerm) ||
     normalizeSearchText(p.condicion).includes(normalizedTerm) ||
     normalizeSearchText(p.ubicacion || p.location).includes(normalizedTerm) ||
-    normalizeSearchText(p.ubicacion_estante || p.caja).includes(normalizedTerm) ||
+    matchesLocationField(p.ubicacion_estante || p.caja, normalizedTerm) ||
     normalizeSearchText(p.area || p.area_asignada).includes(normalizedTerm)
   );
 }
@@ -85,7 +101,7 @@ export function matchesMobiliarioSearch(m, normalizedTerm) {
     normalizeSearchText(m.nombre || m.material || m.name).includes(normalizedTerm) ||
     normalizeSearchText(m.categoria).includes(normalizedTerm) ||
     normalizeSearchText(m.sede || m.ubicacion).includes(normalizedTerm) ||
-    normalizeSearchText(m.ubicacion_especifica || m.ubicacion_estante).includes(normalizedTerm) ||
+    matchesLocationField(m.ubicacion_especifica || m.ubicacion_estante, normalizedTerm) ||
     normalizeSearchText(m.responsable).includes(normalizedTerm) ||
     normalizeSearchText(m.color).includes(normalizedTerm)
   );

@@ -10,6 +10,8 @@ import CodeCollisionBanner, { buildCollisionResolution } from '../common/CodeCol
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
+import ContenedorEstanteSelect from '../common/ContenedorEstanteSelect';
+import { normalizeUbicacionEstante } from '../../utils/ubicacionEstante';
 
 const CATEGORIAS_MOBILIARIO = [
   'Mesas y Escritorios',
@@ -53,6 +55,8 @@ export default function ModalRegistroMobiliario({
   muebleAEditar = null,
   sedes = SEDES_DEFAULT,
   onCollisionRefresh,
+  contenedores = [],
+  onOpenGestionContenedores,
 }) {
   const { showNewItemSuccess, showEditSuccess, showError, showInfo } = useToast();
 
@@ -121,7 +125,7 @@ export default function ModalRegistroMobiliario({
         color: muebleAEditar.color || '',
         dimensiones: muebleAEditar.dimensiones || '',
         sede: resolveNormalizedSede(muebleAEditar, sedes, sedes[0] || 'Medellín'),
-        ubicacion: muebleAEditar.ubicacion_especifica || muebleAEditar.ubicacion_estante || muebleAEditar.espacio || '',
+        ubicacion: normalizeUbicacionEstante(muebleAEditar.ubicacion_especifica || muebleAEditar.ubicacion_estante || muebleAEditar.espacio || ''),
         condicion_fisica: muebleAEditar.estado_conservacion || muebleAEditar.condicion_fisica || muebleAEditar.estado || muebleAEditar.condicion || 'Bueno',
         disponible: cantReal,
         cantidad: cantReal,
@@ -295,7 +299,7 @@ export default function ModalRegistroMobiliario({
         nombre: formData.nombre.trim(),
         categoria: formData.categoria || 'Mobiliario',
         sede: formData.sede,
-        ubicacion_especifica: formData.ubicacion.trim() || 'Área General',
+        ubicacion_especifica: normalizeUbicacionEstante(formData.ubicacion || '') || 'Área General',
         material: formData.material,
         color: formData.color.trim(),
         dimensiones: formData.dimensiones.trim(),
@@ -830,21 +834,20 @@ export default function ModalRegistroMobiliario({
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                      Espacio o área específica
+                      Contenedor / Espacio específico
                     </label>
-                    <input
-                      type="text"
-                      name="ubicacion"
-                      maxLength={70}
+                    <ContenedorEstanteSelect
                       value={formData.ubicacion}
-                      onChange={handleChange}
-                      placeholder="Ej. Sala Robótica, Oficina 2, Bodega"
-                      className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#abd037]/50 focus:border-[#abd037] transition-colors"
-                      style={{
-                        backgroundColor: 'var(--bg, #0f172a)',
-                        color: 'var(--text, #f8fafc)',
-                        borderColor: 'var(--line, #334155)',
-                      }}
+                      contenedores={contenedores}
+                      onOpenGestionContenedores={onOpenGestionContenedores}
+                      onChange={(nextVal) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          ubicacion: nextVal,
+                        }))
+                      }
+                      placeholder="Ej. D3-4.3 o Sala Robótica, Bodega..."
+                      emptyLabel="Área General"
                     />
                   </div>
                 </div>

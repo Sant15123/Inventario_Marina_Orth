@@ -12,6 +12,13 @@ import {
   isDuplicateKeyPgError,
   isDuplicateSerialPgError,
 } from '../src/utils/codeSequenceUtils.js';
+import {
+  parseUbicacionEstante,
+  normalizeUbicacionEstante,
+  needsUbicacionNormalization,
+  sortContenedoresNatural,
+  MAX_LOTE_CONTENEDORES,
+} from '../src/utils/ubicacionEstante.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -310,7 +317,8 @@ app.post('/api/activos', async (req, res) => {
       nombre,
       sede: cleanBody.sede || 'Medellín',
       estado: cleanBody.estado || 'Disponible',
-      ubicacion_estante: cleanBody.ubicacion_estante ? String(cleanBody.ubicacion_estante).trim() : null,
+      ubicacion_estante: cleanBody.ubicacion_estante ? normalizeUbicacionEstante(cleanBody.ubicacion_estante) : null,
+      ...(cleanBody.ubicacion ? { ubicacion: normalizeUbicacionEstante(cleanBody.ubicacion) } : {}),
       serial: cleanBody.serial ? String(cleanBody.serial).trim() : null,
       fecha_compra: cleanBody.fecha_compra === '' ? null : cleanBody.fecha_compra,
       fecha_adquisicion: cleanBody.fecha_adquisicion === '' ? null : cleanBody.fecha_adquisicion,
@@ -351,7 +359,10 @@ app.put('/api/activos/:placa', async (req, res) => {
     delete cleanBody.placa;
 
     if (cleanBody.ubicacion_estante !== undefined && cleanBody.ubicacion_estante !== null) {
-      cleanBody.ubicacion_estante = String(cleanBody.ubicacion_estante).trim();
+      cleanBody.ubicacion_estante = cleanBody.ubicacion_estante === '' ? null : normalizeUbicacionEstante(cleanBody.ubicacion_estante);
+    }
+    if (cleanBody.ubicacion !== undefined && cleanBody.ubicacion !== null && cleanBody.ubicacion !== '') {
+      cleanBody.ubicacion = normalizeUbicacionEstante(cleanBody.ubicacion);
     }
     if (cleanBody.en_contabilidad !== undefined) {
       cleanBody.en_contabilidad = Boolean(cleanBody.en_contabilidad);
@@ -574,7 +585,7 @@ app.post('/api/consumibles', async (req, res) => {
       disponible: cleanBody.disponible !== undefined ? (parseInt(cleanBody.disponible, 10) || 0) : 0,
       minimo: cleanBody.minimo !== undefined ? (parseInt(cleanBody.minimo, 10) || 5) : 5,
       ubicacion: cleanBody.ubicacion || 'Oficina FMO',
-      ubicacion_estante: cleanBody.ubicacion_estante ? String(cleanBody.ubicacion_estante).trim() : null,
+      ubicacion_estante: cleanBody.ubicacion_estante ? normalizeUbicacionEstante(cleanBody.ubicacion_estante) : null,
     };
 
     const inserted = await insertDynamicRow(pool, 'consumibles', fieldMap);
@@ -599,6 +610,9 @@ app.put('/api/consumibles/:id', async (req, res) => {
   try {
     const targetId = String(req.params.id || '').trim();
     const cleanBody = pickWhitelistedFields(req.body, CONSUMIBLES_COLUMNS);
+    if (cleanBody.ubicacion_estante !== undefined && cleanBody.ubicacion_estante !== null) {
+      cleanBody.ubicacion_estante = cleanBody.ubicacion_estante === '' ? null : normalizeUbicacionEstante(cleanBody.ubicacion_estante);
+    }
     if (cleanBody.disponible !== undefined && cleanBody.disponible !== null && cleanBody.disponible !== '') {
       cleanBody.disponible = parseInt(cleanBody.disponible, 10);
       if (Number.isNaN(cleanBody.disponible)) delete cleanBody.disponible;
@@ -893,7 +907,7 @@ app.post('/api/equipos-electronica', async (req, res) => {
       estado: cleanBody.estado || 'Disponible',
       area_asignada: cleanBody.area_asignada || 'Robótica',
       sede: cleanBody.sede || 'Medellín',
-      ubicacion: cleanBody.ubicacion || 'Laboratorio de Robótica',
+      ubicacion: normalizeUbicacionEstante(cleanBody.ubicacion || 'Laboratorio de Robótica'),
       fecha_adquisicion: cleanBody.fecha_adquisicion || null,
       valor_estimado: Number(cleanBody.valor_estimado) || 0,
     };
@@ -920,6 +934,9 @@ app.put('/api/equipos-electronica/:placa', async (req, res) => {
     const cleanBody = pickWhitelistedFields(req.body, ELECTRONICA_COLUMNS);
     if (cleanBody.placa) {
       cleanBody.placa = String(cleanBody.placa).trim().toUpperCase();
+    }
+    if (cleanBody.ubicacion !== undefined && cleanBody.ubicacion !== null && cleanBody.ubicacion !== '') {
+      cleanBody.ubicacion = normalizeUbicacionEstante(cleanBody.ubicacion);
     }
     if (cleanBody.cantidad !== undefined && cleanBody.cantidad !== null && cleanBody.cantidad !== '') {
       cleanBody.cantidad = Math.max(1, parseInt(cleanBody.cantidad, 10) || 1);
@@ -1009,6 +1026,7 @@ app.post('/api/papeleria', async (req, res) => {
       categoria: cleanBody.categoria || 'Papelería',
       sede: sedeVal,
       ubicacion: cleanBody.ubicacion || sedeVal,
+      ubicacion_estante: cleanBody.ubicacion_estante ? normalizeUbicacionEstante(cleanBody.ubicacion_estante) : null,
       disponible: cleanBody.disponible !== undefined ? (parseInt(cleanBody.disponible, 10) || 0) : 0,
       minimo: cleanBody.minimo !== undefined ? (parseInt(cleanBody.minimo, 10) || 3) : 3,
       descripcion: cleanBody.descripcion ?? null,
@@ -1039,6 +1057,9 @@ app.put('/api/papeleria/:id', async (req, res) => {
     const targetId = String(req.params.id || '').trim();
     const cleanBody = pickWhitelistedFields(req.body, PAPELERIA_COLUMNS);
     delete cleanBody.id;
+    if (cleanBody.ubicacion_estante !== undefined && cleanBody.ubicacion_estante !== null) {
+      cleanBody.ubicacion_estante = cleanBody.ubicacion_estante === '' ? null : normalizeUbicacionEstante(cleanBody.ubicacion_estante);
+    }
 
     if (cleanBody.disponible !== undefined && cleanBody.disponible !== null && cleanBody.disponible !== '') {
       cleanBody.disponible = parseInt(cleanBody.disponible, 10);
@@ -1115,6 +1136,7 @@ app.post('/api/mobiliario', async (req, res) => {
       nombre,
       categoria: cleanBody.categoria || 'Mobiliario',
       sede: cleanBody.sede || 'Medellín',
+      ubicacion_especifica: cleanBody.ubicacion_especifica ? normalizeUbicacionEstante(cleanBody.ubicacion_especifica) : null,
       estado_conservacion: cleanBody.estado_conservacion || 'Bueno',
       cantidad: Math.max(1, parseInt(cleanBody.cantidad, 10) || 1),
       fecha_adquisicion: cleanBody.fecha_adquisicion || null,
@@ -1143,6 +1165,9 @@ app.put('/api/mobiliario/:placa', async (req, res) => {
     const cleanBody = pickWhitelistedFields(req.body, MOBILIARIO_COLUMNS);
     if (cleanBody.placa) {
       cleanBody.placa = String(cleanBody.placa).trim().toUpperCase();
+    }
+    if (cleanBody.ubicacion_especifica !== undefined && cleanBody.ubicacion_especifica !== null) {
+      cleanBody.ubicacion_especifica = cleanBody.ubicacion_especifica === '' ? null : normalizeUbicacionEstante(cleanBody.ubicacion_especifica);
     }
     if (cleanBody.cantidad !== undefined && cleanBody.cantidad !== null && cleanBody.cantidad !== '') {
       cleanBody.cantidad = Math.max(1, parseInt(cleanBody.cantidad, 10) || 1);
@@ -1208,6 +1233,397 @@ app.get('/api/mobiliario/:placa', async (req, res) => {
   } catch (err) {
     console.error('Error al consultar mobiliario:', err);
     res.status(500).json({ success: false, error: err.message || 'Error al obtener mobiliario' });
+  }
+});
+
+// =============================================================================
+// CATÁLOGO REUTILIZABLE DE CONTENEDORES DE ESTANTE (SIGA-FMO)
+// =============================================================================
+const buildContenedorRecord = (raw = {}) => {
+  const codigo = normalizeUbicacionEstante(raw.codigo || raw.ubicacion_estante || '');
+  const parsed = parseUbicacionEstante(codigo);
+  return {
+    codigo,
+    estante: parsed?.estante || (raw.estante ? String(raw.estante).trim().toUpperCase() : null),
+    fila: parsed?.fila ?? (raw.fila !== undefined && raw.fila !== null && raw.fila !== '' ? parseInt(raw.fila, 10) || null : null),
+    columna: parsed?.columna ?? (raw.columna !== undefined && raw.columna !== null && raw.columna !== '' ? parseInt(raw.columna, 10) || null : null),
+    caja: parsed?.caja ?? (raw.caja !== undefined && raw.caja !== null && raw.caja !== '' ? parseInt(raw.caja, 10) || null : null),
+    etiqueta: raw.etiqueta !== undefined && raw.etiqueta !== null ? (String(raw.etiqueta).trim() || null) : null,
+    sede: String(raw.sede || 'Medellín').trim() || 'Medellín',
+  };
+};
+
+app.get('/api/contenedores', async (req, res) => {
+  try {
+    let rows = [];
+    if (supabaseAdmin) {
+      const PAGE_SIZE = 1000;
+      let from = 0;
+      while (true) {
+        const { data, error } = await supabaseAdmin
+          .from('contenedores_estante')
+          .select('*')
+          .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        const batch = Array.isArray(data) ? data : [];
+        rows.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+    } else {
+      const result = await pool.query('SELECT * FROM contenedores_estante');
+      rows = result.rows || [];
+    }
+
+    const sorted = [...rows].sort(sortContenedoresNatural);
+    res.json({ success: true, data: sorted });
+  } catch (err) {
+    console.error('Error al listar contenedores_estante:', err);
+    res.status(500).json({ success: false, message: err.message || 'Error al obtener contenedores' });
+  }
+});
+
+app.post('/api/contenedores', async (req, res) => {
+  try {
+    const record = buildContenedorRecord(req.body);
+    if (!record.codigo) {
+      return res.status(400).json({ success: false, message: 'El código del contenedor es obligatorio.' });
+    }
+
+    if (supabaseAdmin) {
+      const { data: existing, error: dupCheckErr } = await supabaseAdmin
+        .from('contenedores_estante')
+        .select('id, codigo')
+        .ilike('codigo', record.codigo)
+        .limit(1);
+      if (dupCheckErr) throw dupCheckErr;
+      if (Array.isArray(existing) && existing.length > 0) {
+        return res.status(409).json({
+          success: false,
+          code: 'DUPLICATE_CONTAINER',
+          message: `El contenedor "${record.codigo}" ya existe en el catálogo.`,
+        });
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('contenedores_estante')
+        .insert([record])
+        .select()
+        .single();
+      if (error) {
+        if (isDuplicateKeyPgError(error)) {
+          return res.status(409).json({
+            success: false,
+            code: 'DUPLICATE_CONTAINER',
+            message: `El contenedor "${record.codigo}" ya existe en el catálogo.`,
+          });
+        }
+        throw error;
+      }
+      return res.status(201).json({ success: true, data });
+    }
+
+    const existing = await pool.query('SELECT id FROM contenedores_estante WHERE LOWER(codigo) = LOWER($1) LIMIT 1', [record.codigo]);
+    if (existing.rows.length > 0) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_CONTAINER',
+        message: `El contenedor "${record.codigo}" ya existe en el catálogo.`,
+      });
+    }
+    const inserted = await pool.query(
+      `INSERT INTO contenedores_estante (codigo, estante, fila, columna, caja, etiqueta, sede)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [record.codigo, record.estante, record.fila, record.columna, record.caja, record.etiqueta, record.sede]
+    );
+    return res.status(201).json({ success: true, data: inserted.rows[0] });
+  } catch (err) {
+    console.error('Error al crear contenedor:', err);
+    if (isDuplicateKeyPgError(err)) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_CONTAINER',
+        message: 'Ya existe un contenedor con ese código.',
+      });
+    }
+    return res.status(500).json({ success: false, message: err.message || 'Error al crear el contenedor' });
+  }
+});
+
+app.post('/api/contenedores/lote', async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body?.contenedores)
+      ? req.body.contenedores
+      : (Array.isArray(req.body) ? req.body : []);
+
+    if (rawList.length === 0) {
+      return res.status(400).json({ success: false, message: 'No se recibieron contenedores para generar en lote.' });
+    }
+    if (rawList.length > MAX_LOTE_CONTENEDORES) {
+      return res.status(400).json({
+        success: false,
+        message: `El lote excede el máximo permitido de ${MAX_LOTE_CONTENEDORES} contenedores por operación.`,
+      });
+    }
+
+    const dedupedMap = new Map();
+    for (const item of rawList) {
+      const rec = buildContenedorRecord(item);
+      if (!rec.codigo) continue;
+      const key = rec.codigo.toLowerCase();
+      if (!dedupedMap.has(key)) {
+        dedupedMap.set(key, rec);
+      }
+    }
+    const records = Array.from(dedupedMap.values());
+    if (records.length === 0) {
+      return res.status(400).json({ success: false, message: 'No hay códigos válidos en el lote.' });
+    }
+
+    if (supabaseAdmin) {
+      const { data: insertedRows, error } = await supabaseAdmin
+        .from('contenedores_estante')
+        .upsert(records, { onConflict: 'codigo', ignoreDuplicates: true })
+        .select();
+      if (error) throw error;
+      const created = [...(Array.isArray(insertedRows) ? insertedRows : [])].sort(sortContenedoresNatural);
+      const createdCount = created.length;
+      const skippedCount = Math.max(0, records.length - createdCount);
+      return res.status(201).json({
+        success: true,
+        createdCount,
+        skippedCount,
+        created,
+      });
+    }
+
+    const created = [];
+    for (const rec of records) {
+      const result = await pool.query(
+        `INSERT INTO contenedores_estante (codigo, estante, fila, columna, caja, etiqueta, sede)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (codigo) DO NOTHING
+         RETURNING *`,
+        [rec.codigo, rec.estante, rec.fila, rec.columna, rec.caja, rec.etiqueta, rec.sede]
+      );
+      if (result.rows[0]) {
+        created.push(result.rows[0]);
+      }
+    }
+    created.sort(sortContenedoresNatural);
+    const createdCount = created.length;
+    const skippedCount = Math.max(0, records.length - createdCount);
+    return res.status(201).json({
+      success: true,
+      createdCount,
+      skippedCount,
+      created,
+    });
+  } catch (err) {
+    console.error('Error al generar contenedores en lote:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Error al generar contenedores en lote' });
+  }
+});
+
+app.put('/api/contenedores/:id', async (req, res) => {
+  try {
+    const targetId = String(req.params.id || '').trim();
+    if (!targetId) {
+      return res.status(400).json({ success: false, message: 'Identificador del contenedor requerido.' });
+    }
+
+    const patch = {};
+    if (req.body.codigo !== undefined) {
+      const normalized = normalizeUbicacionEstante(req.body.codigo);
+      if (!normalized) {
+        return res.status(400).json({ success: false, message: 'El código del contenedor no puede quedar vacío.' });
+      }
+      const parsed = parseUbicacionEstante(normalized);
+      patch.codigo = normalized;
+      patch.estante = parsed?.estante ?? null;
+      patch.fila = parsed?.fila ?? null;
+      patch.columna = parsed?.columna ?? null;
+      patch.caja = parsed?.caja ?? null;
+    }
+    if (req.body.etiqueta !== undefined) {
+      patch.etiqueta = String(req.body.etiqueta || '').trim() || null;
+    }
+    if (req.body.sede !== undefined) {
+      patch.sede = String(req.body.sede || 'Medellín').trim() || 'Medellín';
+    }
+    patch.updated_at = new Date().toISOString();
+
+    if (supabaseAdmin) {
+      if (patch.codigo) {
+        const { data: conflict } = await supabaseAdmin
+          .from('contenedores_estante')
+          .select('id')
+          .ilike('codigo', patch.codigo)
+          .neq('id', targetId)
+          .limit(1);
+        if (Array.isArray(conflict) && conflict.length > 0) {
+          return res.status(409).json({
+            success: false,
+            code: 'DUPLICATE_CONTAINER',
+            message: `Ya existe otro contenedor con el código "${patch.codigo}".`,
+          });
+        }
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('contenedores_estante')
+        .update(patch)
+        .eq('id', targetId)
+        .select();
+      if (error) {
+        if (isDuplicateKeyPgError(error)) {
+          return res.status(409).json({
+            success: false,
+            code: 'DUPLICATE_CONTAINER',
+            message: 'Ya existe otro contenedor con ese código.',
+          });
+        }
+        throw error;
+      }
+      if (!Array.isArray(data) || data.length === 0) {
+        return res.status(404).json({ success: false, message: 'Contenedor no encontrado.' });
+      }
+      return res.json({ success: true, data: data[0] });
+    }
+
+    const keys = Object.keys(patch).filter((k) => k !== 'updated_at');
+    if (keys.length === 0) {
+      return res.status(400).json({ success: false, message: 'No hay cambios para actualizar.' });
+    }
+    const sets = keys.map((k, idx) => `${k} = $${idx + 1}`).join(', ');
+    const vals = [...keys.map((k) => patch[k]), targetId];
+    const updated = await pool.query(
+      `UPDATE contenedores_estante SET ${sets}, updated_at = NOW() WHERE id::text = $${vals.length} RETURNING *`,
+      vals
+    );
+    if (updated.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Contenedor no encontrado.' });
+    }
+    return res.json({ success: true, data: updated.rows[0] });
+  } catch (err) {
+    console.error('Error al actualizar contenedor:', err);
+    if (isDuplicateKeyPgError(err)) {
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_CONTAINER',
+        message: 'Ya existe otro contenedor con ese código.',
+      });
+    }
+    return res.status(500).json({ success: false, message: err.message || 'Error al actualizar contenedor' });
+  }
+});
+
+app.delete('/api/contenedores/:id', async (req, res) => {
+  if (!(await assertAdminDeleteCaller(req, res))) return;
+  try {
+    const targetId = String(req.params.id || '').trim();
+    if (!targetId) {
+      return res.status(400).json({ success: false, message: 'Identificador del contenedor requerido.' });
+    }
+
+    if (supabaseAdmin) {
+      const { data, error } = await supabaseAdmin
+        .from('contenedores_estante')
+        .delete()
+        .eq('id', targetId)
+        .select();
+      if (error) throw error;
+      if (!Array.isArray(data) || data.length === 0) {
+        const check = await supabaseAdmin
+          .from('contenedores_estante')
+          .select('*', { head: true, count: 'exact' })
+          .eq('id', targetId);
+        if (!check.error && (check.count || 0) > 0) {
+          return res.status(403).json({
+            success: false,
+            code: 'RLS_BLOCKED',
+            message: 'No se eliminó el contenedor en Supabase (bloqueo de permisos/RLS).',
+          });
+        }
+        return res.status(404).json({ success: false, message: 'Contenedor no encontrado.' });
+      }
+      return res.json({ success: true, deletedCount: data.length, data: data[0] });
+    }
+
+    const deleted = await pool.query('DELETE FROM contenedores_estante WHERE id::text = $1 RETURNING *', [targetId]);
+    if (deleted.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Contenedor no encontrado.' });
+    }
+    return res.json({ success: true, deletedCount: deleted.rows.length, data: deleted.rows[0] });
+  } catch (err) {
+    console.error('Error al eliminar contenedor:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Error al eliminar contenedor' });
+  }
+});
+
+app.post('/api/contenedores/normalizar-inventario', async (req, res) => {
+  try {
+    const configs = [
+      { table: 'consumibles', pk: 'id', field: 'ubicacion_estante' },
+      { table: 'papeleria', pk: 'id', field: 'ubicacion_estante' },
+      { table: 'activos', pk: 'id', field: 'ubicacion_estante' },
+      { table: 'equipos_electronica', pk: 'id', field: 'ubicacion' },
+      { table: 'mobiliario', pk: 'id', field: 'ubicacion_especifica' },
+    ];
+
+    let updatedCount = 0;
+    let failedCount = 0;
+
+    for (const cfg of configs) {
+      let rows = [];
+      if (supabaseAdmin) {
+        const { data, error } = await supabaseAdmin.from(cfg.table).select(`${cfg.pk}, ${cfg.field}`);
+        if (error) {
+          failedCount += 1;
+          continue;
+        }
+        rows = Array.isArray(data) ? data : [];
+      } else {
+        try {
+          const result = await pool.query(`SELECT ${cfg.pk}, ${cfg.field} FROM ${cfg.table}`);
+          rows = result.rows || [];
+        } catch {
+          failedCount += 1;
+          continue;
+        }
+      }
+
+      for (const row of rows) {
+        const currentVal = row?.[cfg.field];
+        if (!needsUbicacionNormalization(currentVal)) continue;
+        const normalizedVal = normalizeUbicacionEstante(currentVal);
+        if (!normalizedVal || normalizedVal === currentVal) continue;
+
+        if (supabaseAdmin) {
+          const { error: updErr } = await supabaseAdmin
+            .from(cfg.table)
+            .update({ [cfg.field]: normalizedVal })
+            .eq(cfg.pk, row[cfg.pk]);
+          if (updErr) failedCount += 1;
+          else updatedCount += 1;
+        } else {
+          try {
+            await pool.query(`UPDATE ${cfg.table} SET ${cfg.field} = $1 WHERE ${cfg.pk} = $2`, [
+              normalizedVal,
+              row[cfg.pk],
+            ]);
+            updatedCount += 1;
+          } catch {
+            failedCount += 1;
+          }
+        }
+      }
+    }
+
+    return res.json({ success: true, updatedCount, failedCount });
+  } catch (err) {
+    console.error('Error al normalizar ubicaciones en inventario:', err);
+    return res.status(500).json({ success: false, message: err.message || 'Error al normalizar ubicaciones' });
   }
 });
 

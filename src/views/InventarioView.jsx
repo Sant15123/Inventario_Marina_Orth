@@ -36,7 +36,11 @@ import ModalRegistroMobiliario from '../components/modals/ModalRegistroMobiliari
 import ModalRegistroElectronica from '../components/modals/ModalRegistroElectronica';
 import ModalRegistroEquipoTecnologico from '../components/modals/ModalRegistroEquipoTecnologico';
 import ModalBajaConsumible from '../components/modals/ModalBajaConsumible';
+import ContenedoresModal from '../components/modals/ContenedoresModal';
+import ContenedorEstanteSelect from '../components/common/ContenedorEstanteSelect';
 import CodeCollisionBanner, { buildCollisionResolution } from '../components/common/CodeCollisionBanner';
+import { getContenedores } from '../services/contenedoresService';
+import { normalizeUbicacionEstante, describeUbicacionEstante } from '../utils/ubicacionEstante';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { available, SEDES, EMPLOYEES, PROYECTOS, today } from '../services/mockData';
@@ -920,9 +924,9 @@ export default function InventarioView({
 
     // Filtro por Caja / Contenedor
     if (filterCajaPapeleria !== 'todas') {
-      const targetCaja = normalizeText(filterCajaPapeleria);
+      const targetCaja = normalizeText(normalizeUbicacionEstante(filterCajaPapeleria));
       list = list.filter((c) => {
-        const estante = normalizeText(c.ubicacion_estante || c.caja);
+        const estante = normalizeText(normalizeUbicacionEstante(c.ubicacion_estante || c.caja || ''));
         if (targetCaja.includes('fuera')) {
           return estante.includes('fuera');
         }
@@ -1323,6 +1327,49 @@ export default function InventarioView({
 
   // Total de equipos registrados sin filtrar
   const totalEquiposRegistrados = rawEquiposUnits.length;
+
+  // Catálogo reutilizable de Contenedores de Estante (SIGA-FMO)
+  const [contenedores, setContenedores] = useState([]);
+  const [contenedoresModalOpen, setContenedoresModalOpen] = useState(false);
+
+  const cargarContenedores = useCallback(async () => {
+    try {
+      const list = await getContenedores();
+      setContenedores(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.warn('Error al cargar contenedores_estante:', err?.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    cargarContenedores();
+  }, [cargarContenedores]);
+
+  const allInventoryItemsForContainers = useMemo(
+    () => [
+      ...(Array.isArray(rawEquiposUnits) ? rawEquiposUnits : []).map((it) => ({
+        ...it,
+        _ubicacionEstanteRaw: it?.ubicacion_estante || '',
+      })),
+      ...(Array.isArray(rawElectronica) ? rawElectronica : []).map((it) => ({
+        ...it,
+        _ubicacionEstanteRaw: it?.ubicacion || '',
+      })),
+      ...(Array.isArray(rawConsumibles) ? rawConsumibles : []).map((it) => ({
+        ...it,
+        _ubicacionEstanteRaw: it?.ubicacion_estante || '',
+      })),
+      ...(Array.isArray(rawPapeleria) ? rawPapeleria : []).map((it) => ({
+        ...it,
+        _ubicacionEstanteRaw: it?.ubicacion_estante || it?.caja || '',
+      })),
+      ...(Array.isArray(rawMobiliario) ? rawMobiliario : []).map((it) => ({
+        ...it,
+        _ubicacionEstanteRaw: it?.ubicacion_especifica || it?.ubicacion_estante || '',
+      })),
+    ],
+    [rawEquiposUnits, rawElectronica, rawConsumibles, rawPapeleria, rawMobiliario]
+  );
 
   // Render plano con filtros y buscador reactivo
   const allEquiposUnits = useMemo(() => {
@@ -2234,8 +2281,8 @@ export default function InventarioView({
         condicion: formDataEditarEquipo.condicion || 'Nuevo',
         area: areaAsignada,
         area_asignada: areaAsignada,
-        ubicacion: formDataEditarEquipo.ubicacion?.trim() || formDataEditarEquipo.sede?.trim() || 'Oficina Medellín',
-        ubicacion_estante: formDataEditarEquipo.ubicacion_estante?.trim() || '',
+        ubicacion: normalizeUbicacionEstante(formDataEditarEquipo.ubicacion?.trim() || formDataEditarEquipo.sede?.trim() || '') || 'Oficina Medellín',
+        ubicacion_estante: normalizeUbicacionEstante(formDataEditarEquipo.ubicacion_estante?.trim() || ''),
         sede: (formDataEditarEquipo.sede || formDataEditarEquipo.ubicacion || 'Medellín').trim(),
         cantidad: 1,
         descripcion: obsTexto,
@@ -2416,7 +2463,7 @@ export default function InventarioView({
       area_asignada: areaInicial,
       sede: sedeConsumible,
       ubicacion: sedeConsumible,
-      ubicacion_estante: item.ubicacion_estante || '',
+      ubicacion_estante: normalizeUbicacionEstante(item.ubicacion_estante || item.caja || ''),
       disponible: item.disponible ?? item.quantity ?? 0,
       minimo: item.minimo ?? item.minStock ?? (esPapeleria ? 3 : 5),
       caracteristicas: item.caracteristicas || '',
@@ -2565,7 +2612,7 @@ export default function InventarioView({
         categoria: categoriaFinal,
         area: areaAsignada,
         ubicacion: formDataEditar.ubicacion?.trim() || 'Oficina FMO',
-        ubicacion_estante: formDataEditar.ubicacion_estante?.trim() || '',
+        ubicacion_estante: normalizeUbicacionEstante(formDataEditar.ubicacion_estante || ''),
         disponible: parseInt(formDataEditar.disponible, 10) || 0,
         minimo: parseInt(formDataEditar.minimo, 10) || (esPapeleria ? 3 : 5),
         caracteristicas: formDataEditar.caracteristicas?.trim() || null,
@@ -2988,7 +3035,7 @@ export default function InventarioView({
     const esPapeleria = activeTab === 'papeleria' || formDataNuevo.categoria === 'Papelería' || String(id || '').toLowerCase().startsWith('pape');
     const categoria = esPapeleria ? 'Papelería' : (formDataNuevo.categoria?.trim() || 'Componentes Electrónicos');
     const ubicacion = formDataNuevo.ubicacion?.trim() || 'Oficina FMO';
-    const ubicacion_estante = formDataNuevo.ubicacion_estante?.trim() || '';
+    const ubicacion_estante = normalizeUbicacionEstante(formDataNuevo.ubicacion_estante || '');
     const disponible = Number(formDataNuevo.disponible);
     const minimo = Number(formDataNuevo.minimo ?? (esPapeleria ? 3 : 5));
 
@@ -3644,6 +3691,21 @@ export default function InventarioView({
         </div>
 
         <div className="topbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {/* Botón externo Gestión de Contenedores / Estantes */}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setContenedoresModalOpen(true)}
+              className="btn-topbar-contenedores"
+              title="Gestionar catálogo reutilizable de Contenedores y Estantes (ej. D3-4.3)"
+            >
+              <span className="btn-topbar-contenedores-icon">
+                <Package size={14} strokeWidth={2.2} />
+              </span>
+              <span>Contenedores / Estantes</span>
+            </button>
+          )}
+
           {/* Botón Imprimir QRs */}
           <button
             type="button"
@@ -3999,11 +4061,11 @@ export default function InventarioView({
                             {u.ubicacion_estante ? (
                               <span
                                 className="estante-tag truncate"
-                                title={`Estante/Contenedor: ${u.ubicacion_estante}`}
+                                title={describeUbicacionEstante(u.ubicacion_estante)}
                                 style={{ maxWidth: '100%', marginTop: 0, display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '11px', padding: '1px 6px', lineHeight: '1.2' }}
                               >
                                 <span>📦</span>
-                                <span>{u.ubicacion_estante}</span>
+                                <span>{normalizeUbicacionEstante(u.ubicacion_estante)}</span>
                               </span>
                             ) : (
                               u.baseLocation &&
@@ -4658,7 +4720,7 @@ export default function InventarioView({
                             {e.ubicacion && (
                               <span
                                 className="truncate block"
-                                title={`Ubicación física: ${e.ubicacion}`}
+                                title={describeUbicacionEstante(e.ubicacion)}
                                 style={{
                                   fontSize: '11px',
                                   color: 'var(--text-dim, #6d6e71)',
@@ -4668,7 +4730,7 @@ export default function InventarioView({
                                   whiteSpace: 'nowrap',
                                 }}
                               >
-                                {e.ubicacion}
+                                {normalizeUbicacionEstante(e.ubicacion)}
                               </span>
                             )}
                           </div>
@@ -5136,9 +5198,9 @@ export default function InventarioView({
                             {it.ubicacion_estante && (
                               <span
                                 className="estante-tag"
-                                title={`Estante/Contenedor: ${it.ubicacion_estante}`}
+                                title={describeUbicacionEstante(it.ubicacion_estante)}
                               >
-                                📦 {it.ubicacion_estante}
+                                📦 {normalizeUbicacionEstante(it.ubicacion_estante)}
                               </span>
                             )}
                           </div>
@@ -5540,7 +5602,7 @@ export default function InventarioView({
                     const isLow = disp > 0 && disp <= 3;
                     const matName = it.material || it.name || 'Sin nombre';
                     const ubi = it.ubicacion || it.location || 'Oficina FMO';
-                    const estante = it.ubicacion_estante || it.caja || 'Fuera de cajas';
+                    const estante = normalizeUbicacionEstante(it.ubicacion_estante || it.caja || '') || 'Fuera de cajas';
                     const esNuevo = String(it.condicion || '').toLowerCase().includes('nuevo') && !String(it.condicion || '').toLowerCase().includes('usado');
                     const esUsado = String(it.condicion || '').toLowerCase().includes('usad') && !String(it.condicion || '').toLowerCase().includes('nuevo');
                     const code = it.id || it.placa || 'S-COD';
@@ -5671,7 +5733,10 @@ export default function InventarioView({
                             <span className="font-medium text-slate-800 dark:text-slate-200" title={ubi} style={{ fontSize: '12.5px', display: 'block' }}>
                               {ubi}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                            <span
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                              title={estante !== 'Fuera de cajas' ? describeUbicacionEstante(estante) : 'Fuera de cajas'}
+                            >
                               <span>📦</span>
                               <span className="font-semibold text-lime-700 dark:text-lime-400">{estante}</span>
                             </span>
@@ -6058,9 +6123,14 @@ export default function InventarioView({
                               {sede}
                             </span>
                             {(m.ubicacion_especifica || m.ubicacion_estante) && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                              <span
+                                className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                                title={describeUbicacionEstante(m.ubicacion_especifica || m.ubicacion_estante)}
+                              >
                                 <span>📦</span>
-                                <span className="font-semibold text-lime-700 dark:text-lime-400">{m.ubicacion_especifica || m.ubicacion_estante}</span>
+                                <span className="font-semibold text-lime-700 dark:text-lime-400">
+                                  {normalizeUbicacionEstante(m.ubicacion_especifica || m.ubicacion_estante)}
+                                </span>
                               </span>
                             )}
                           </div>
@@ -7462,21 +7532,15 @@ export default function InventarioView({
 
                       <div>
                         <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                          Estante / Caja / Gaveta
+                          Contenedor / Estante / Caja
                         </label>
-                        <input
-                          type="text"
-                          name="ubicacion_estante"
-                          maxLength={70}
+                        <ContenedorEstanteSelect
                           value={formDataEditar.ubicacion_estante || ''}
-                          onChange={(e) => setFormDataEditar({ ...formDataEditar, ubicacion_estante: e.target.value })}
-                          placeholder="Ej. Caja Rimax 12, Estantería B-1"
-                          className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
-                          style={{
-                            backgroundColor: 'var(--bg, #0f172a)',
-                            color: 'var(--text, #f8fafc)',
-                            borderColor: 'var(--line, #334155)',
-                          }}
+                          contenedores={contenedores}
+                          onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
+                          onChange={(nextVal) => setFormDataEditar({ ...formDataEditar, ubicacion_estante: nextVal })}
+                          placeholder="Seleccionar contenedor (ej. D3-4.3)..."
+                          emptyLabel="Sin contenedor específico"
                         />
                       </div>
                     </div>
@@ -7878,6 +7942,8 @@ export default function InventarioView({
           onSubmit={handleSubmitEditarEquipo}
           submitting={editEquipoSubmitting}
           sedes={sedesList}
+          contenedores={contenedores}
+          onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
         />
       )}
 
@@ -8409,21 +8475,15 @@ export default function InventarioView({
 
                       <div>
                         <label className="block text-slate-700 dark:text-slate-300 text-xs font-semibold mb-1">
-                          Estante / Caja / Gaveta
+                          Contenedor / Estante / Caja
                         </label>
-                        <input
-                          type="text"
-                          name="ubicacion_estante"
-                          maxLength={70}
+                        <ContenedorEstanteSelect
                           value={formDataNuevo.ubicacion_estante || ''}
-                          onChange={(e) => setFormDataNuevo({ ...formDataNuevo, ubicacion_estante: e.target.value })}
-                          placeholder="Ej. Caja Rimax 12, Estantería B-1"
-                          className="w-full bg-slate-50 dark:bg-[#0f172a] border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-lime-400/40 focus:border-lime-400 transition-colors"
-                          style={{
-                            backgroundColor: 'var(--bg, #0f172a)',
-                            color: 'var(--text, #f8fafc)',
-                            borderColor: 'var(--line, #334155)',
-                          }}
+                          contenedores={contenedores}
+                          onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
+                          onChange={(nextVal) => setFormDataNuevo({ ...formDataNuevo, ubicacion_estante: nextVal })}
+                          placeholder="Seleccionar contenedor (ej. D3-4.3)..."
+                          emptyLabel="Sin contenedor específico"
                         />
                       </div>
                     </div>
@@ -8807,6 +8867,8 @@ export default function InventarioView({
           onClose={() => setModalNuevoEquipoOpen(false)}
           equiposExistentes={rawEquiposUnits}
           sedes={sedesList}
+          contenedores={contenedores}
+          onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
           onCollisionRefresh={() => (typeof onRetry === 'function' ? onRetry({ silent: true }) : cargarConsumibles())}
           onEquipoCreated={async (nuevoEquipo) => {
             if (onAddItem) {
@@ -8983,6 +9045,8 @@ export default function InventarioView({
         }}
         sedes={sedesList}
         muebleAEditar={muebleSeleccionado}
+        contenedores={contenedores}
+        onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
         onCollisionRefresh={() => cargarMobiliario()}
         onMobiliarioSaved={(muebleActualizado) => {
           if (muebleActualizado) {
@@ -9039,6 +9103,8 @@ export default function InventarioView({
         }}
         sedes={sedesList}
         equipoAEditar={electronicaSeleccionada}
+        contenedores={contenedores}
+        onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
         onCollisionRefresh={() => cargarElectronica()}
         onEquipoSaved={(equipoActualizado) => {
           if (equipoActualizado) {
@@ -9082,6 +9148,27 @@ export default function InventarioView({
         isOpen={Boolean(consumibleParaBaja)}
         onClose={() => setConsumibleParaBaja(null)}
         onConfirmarBaja={handleConfirmarBajaConsumible}
+      />
+
+      {/* =========================================================================
+          MODAL: CATÁLOGO REUTILIZABLE DE CONTENEDORES Y ESTANTES (SIGA-FMO)
+          ========================================================================= */}
+      <ContenedoresModal
+        isOpen={contenedoresModalOpen}
+        onClose={() => setContenedoresModalOpen(false)}
+        contenedores={contenedores}
+        sedes={sedesList}
+        allInventoryItems={allInventoryItemsForContainers}
+        onContenedoresChanged={cargarContenedores}
+        onInventoryNormalized={async () => {
+          await Promise.allSettled([
+            typeof onRetry === 'function' ? onRetry({ silent: true }) : cargarConsumibles(),
+            cargarPapeleria(),
+            cargarElectronica(),
+            cargarMobiliario(),
+            cargarContenedores(),
+          ]);
+        }}
       />
     </div>
   );

@@ -18,6 +18,8 @@ import CodeCollisionBanner, { buildCollisionResolution } from '../common/CodeCol
 import { useToast } from '../../context/ToastContext';
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
+import ContenedorEstanteSelect from '../common/ContenedorEstanteSelect';
+import { normalizeUbicacionEstante } from '../../utils/ubicacionEstante';
 
 const SUBCATEGORIAS_ELECTRONICA = [
   'Instrumentación',
@@ -53,6 +55,8 @@ export default function ModalRegistroElectronica({
   equipoAEditar = null,
   sedes = SEDES_DEFAULT,
   onCollisionRefresh,
+  contenedores = [],
+  onOpenGestionContenedores,
 }) {
   const { showNewItemSuccess, showEditSuccess, showError, showInfo } = useToast();
   const isEditing = Boolean(equipoAEditar);
@@ -119,7 +123,7 @@ export default function ModalRegistroElectronica({
         estado: equipoAEditar.estado || 'Disponible',
         area_asignada: equipoAEditar.area_asignada || equipoAEditar.area || 'Robótica',
         sede: resolveNormalizedSede(equipoAEditar, sedes, sedes[0] || 'Medellín'),
-        ubicacion: equipoAEditar.ubicacion || 'Laboratorio de Robótica',
+        ubicacion: normalizeUbicacionEstante(equipoAEditar.ubicacion || 'Laboratorio de Robótica'),
         fecha_adquisicion: equipoAEditar.fecha_adquisicion
           ? String(equipoAEditar.fecha_adquisicion).split('T')[0]
           : new Date().toISOString().split('T')[0],
@@ -313,7 +317,7 @@ export default function ModalRegistroElectronica({
         estado: formData.estado,
         area_asignada: areaAsignada,
         sede: formData.sede,
-        ubicacion: formData.ubicacion,
+        ubicacion: normalizeUbicacionEstante(formData.ubicacion || '') || 'Laboratorio de Robótica',
         responsable: formData.responsable,
         fecha_adquisicion: formData.fecha_adquisicion,
         valor_estimado: formData.valor_estimado === '' ? 0 : Number(formData.valor_estimado),
@@ -922,26 +926,20 @@ export default function ModalRegistroElectronica({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Ubicación física
+                      Contenedor / Ubicación física
                     </label>
-                    <input
-                      type="text"
-                      name="ubicacion"
-                      placeholder="Ej. Taller de Robótica - Estante A1"
+                    <ContenedorEstanteSelect
                       value={formData.ubicacion}
-                      onChange={handleChange}
-                      style={{
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: '9px',
-                        border: '1.5px solid var(--line, #cbd5e1)',
-                        backgroundColor: 'var(--surface, #ffffff)',
-                        color: 'var(--text, #0f172a)',
-                        fontSize: '13px',
-                        fontFamily: "'Poppins', sans-serif",
-                        fontWeight: 500,
-                        outline: 'none',
-                      }}
+                      contenedores={contenedores}
+                      onOpenGestionContenedores={onOpenGestionContenedores}
+                      onChange={(nextVal) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          ubicacion: nextVal,
+                        }))
+                      }
+                      placeholder="Ej. D3-4.3 o Laboratorio de Robótica..."
+                      emptyLabel="Sin contenedor específico"
                     />
                   </div>
                 </div>

@@ -11,6 +11,8 @@ import {
 import ProgramAreaBadge, { ProgramAreaSelect } from '../common/ProgramAreaBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../../utils/programThemes';
 import { resolveNormalizedSede, buildSedeOptions } from '../../utils/sedeUtils';
+import ContenedorEstanteSelect from '../common/ContenedorEstanteSelect';
+import { normalizeUbicacionEstante } from '../../utils/ubicacionEstante';
 
 const CATEGORIAS_TECNOLOGICAS = [
   'Portátiles',
@@ -51,6 +53,8 @@ export default function ModalEditarActivo({
   onSubmit: externalOnSubmit,
   submitting: externalSubmitting,
   sedes: propSedes,
+  contenedores = [],
+  onOpenGestionContenedores,
 }) {
   const { showEditSuccess, showError } = useToast();
   const itemActivo = activo || equipo;
@@ -107,7 +111,8 @@ export default function ModalEditarActivo({
       estado: estadoReal,
       area_asignada: itemActivo.area_asignada || itemActivo.area_proceso || itemActivo.area || 'Nuevas Tecnologías',
       sede: sedeReal,
-      ubicacion: itemActivo.ubicacion || itemActivo.ubicacion_estante || sedeReal,
+      ubicacion: normalizeUbicacionEstante(itemActivo.ubicacion || itemActivo.ubicacion_estante || sedeReal),
+      ubicacion_estante: normalizeUbicacionEstante(itemActivo.ubicacion_estante || ''),
       responsable: itemActivo.responsable || itemActivo.custodio || 'Bodega Central',
       marca: itemActivo.marca || '',
       modelo: itemActivo.modelo || itemActivo.model || '',
@@ -239,7 +244,8 @@ export default function ModalEditarActivo({
         estado: formData.estado || 'Disponible',
         area_asignada: areaAsignada,
         area: areaAsignada,
-        ubicacion: formData.ubicacion?.trim() || 'Oficina Medellín',
+        ubicacion: normalizeUbicacionEstante(formData.ubicacion || formData.ubicacion_estante || '') || 'Oficina Medellín',
+        ubicacion_estante: normalizeUbicacionEstante(formData.ubicacion_estante || '') || null,
         sede: formData.sede || 'Medellín',
         responsable: formData.responsable?.trim() || 'Bodega Central',
         custodio: formData.responsable?.trim() !== 'Bodega Central' ? formData.responsable?.trim() : null,
@@ -823,26 +829,21 @@ export default function ModalEditarActivo({
 
                   <div>
                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-h, #013a52)', marginBottom: '4px' }}>
-                      Ubicación física
+                      Contenedor / Ubicación física
                     </label>
-                    <input
-                      type="text"
-                      name="ubicacion"
-                      placeholder="Ej. Sala de Sistemas / Oficina Medellín"
-                      value={formData.ubicacion || ''}
-                      onChange={handleChange}
-                      style={{
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: '9px',
-                        border: '1.5px solid var(--line, #cbd5e1)',
-                        backgroundColor: 'var(--surface, #ffffff)',
-                        color: 'var(--text, #0f172a)',
-                        fontSize: '13px',
-                        fontFamily: "'Poppins', sans-serif",
-                        fontWeight: 500,
-                        outline: 'none',
-                      }}
+                    <ContenedorEstanteSelect
+                      value={formData.ubicacion_estante || formData.ubicacion || ''}
+                      contenedores={contenedores}
+                      onOpenGestionContenedores={onOpenGestionContenedores}
+                      onChange={(nextVal) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          ubicacion_estante: nextVal,
+                          ubicacion: nextVal,
+                        }))
+                      }
+                      placeholder="Ej. D3-4.3 o Sala de Sistemas..."
+                      emptyLabel="Oficina / Bodega estándar"
                     />
                   </div>
                 </div>
