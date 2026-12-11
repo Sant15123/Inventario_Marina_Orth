@@ -28,6 +28,69 @@ export {
   CAMPOS_CONFIG_MOBILIARIO,
 };
 
+// ---------------------------------------------------------------------------
+// Movimientos que el backend YA registró en esta sesión
+// ---------------------------------------------------------------------------
+// Cuando una petición al backend escribe en historial_movimientos, la respuesta trae
+// `historial_registrado` (ver inventoryApi.request). Si luego el frontend intenta
+// registrar el mismo movimiento, NO se inserta otra fila: solo se completa el detalle
+// legible del registro del backend, que ya tiene al usuario real como responsable.
+const VENTANA_MS = 2 * 60 * 1000;
+const marcadoresServidor = [];
+
+const normalizarClave = (val) =>
+  String(val ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+export function registrarHistorialServidor(registros) {
+  const lista = Array.isArray(registros) ? registros : [registros];
+  const ahora = Date.now();
+  lista.forEach((r) => {
+    if (!r || r.id === undefined || r.id === null) return;
+    marcadoresServidor.push({ ...r, recibido: ahora, usado: false });
+  });
+  // Limpiar marcadores viejos
+  for (let i = marcadoresServidor.length - 1; i >= 0; i -= 1) {
+    if (ahora - marcadoresServidor[i].recibido > VENTANA_MS) marcadoresServidor.splice(i, 1);
+  }
+}
+
+const buscarMarcadorServidor = ({ id_referencia, elemento }) => {
+  const ahora = Date.now();
+  const ref = normalizarClave(id_referencia);
+  const nombre = normalizarClave(elemento);
+  for (let i = marcadoresServidor.length - 1; i >= 0; i -= 1) {
+    const m = marcadoresServidor[i];
+    if (m.usado || ahora - m.recibido > VENTANA_MS) continue;
+    const mismaRef = ref && normalizarClave(m.placa_o_id) === ref;
+    const mismoNombre = !ref && nombre && normalizarClave(m.elemento_nombre) === nombre;
+    if (mismaRef || mismoNombre) return m;
+  }
+  return null;
+};
+
+const completarRegistroServidor = async (marcador, { detalles, tipo, cantidad }) => {
+  if (!marcador?.firma) return;
+  try {
+    const { API_BASE, getAuthToken } = await import('./inventoryApi');
+    const token = getAuthToken();
+    await fetch(`${API_BASE}/historial/${encodeURIComponent(marcador.id)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ detalles, tipo, cantidad, exp: marcador.exp, firma: marcador.firma }),
+      cache: 'no-store',
+    });
+  } catch (err) {
+    console.warn('Aviso: no se pudo completar el detalle del movimiento en el historial:', err?.message);
+  }
+};
+
 /**
  * Registra una acción de auditoría en Supabase.
  * Resuelve automáticamente el nombre real del usuario autenticado cuando
@@ -104,6 +167,30 @@ export async function registrarAuditoria({
     fecha: fecha || new Date().toISOString(),
   };
 
+  // ¿El backend ya registró este movimiento? Entonces no duplicarlo.
+  const marcador = buscarMarcadorServidor({ id_referencia: finalRef, elemento: finalElemento });
+  if (marcador) {
+    marcador.usado = true;
+    const detallesGenericos = /^(acci[oó]n registrada en siga-fmo)$/i.test(finalMotivo);
+    await completarRegistroServidor(marcador, {
+      detalles: detallesGenericos ? '' : finalMotivo,
+      tipo: payload.tipo,
+      cantidad: payload.cantidad,
+    });
+    const registro = {
+      ...payload,
+      id: marcador.id,
+      dbId: marcador.id,
+      responsable: marcador.responsable || payload.responsable,
+      documento_responsable: marcador.documento_responsable || payload.documento_responsable,
+      fecha: marcador.fecha || payload.fecha,
+    };
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('siga:historial_nuevo', { detail: registro }));
+    }
+    return registro;
+  }
+
   try {
     if (supabase) {
       const { error } = await supabase
@@ -145,6 +232,7 @@ export async function registrarAuditoria({
 
 export default {
   registrarAuditoria,
+  registrarHistorialServidor,
   buildChangeSummary,
   resolveCurrentUserAuditoria,
   isGenericResponsable,

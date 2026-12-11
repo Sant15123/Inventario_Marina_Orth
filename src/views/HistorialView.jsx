@@ -235,7 +235,15 @@ export default function HistorialView({
               String(m.id) === String(nuevoMovimiento.id) ||
               (m.dbId && String(m.dbId) === String(nuevoMovimiento.dbId))
           );
-          if (exists) return prev;
+          if (exists) {
+            // Ya estaba (p. ej. registrado por el backend): actualizar su detalle, no duplicar
+            return prev.map((m) =>
+              String(m.id) === String(nuevoMovimiento.id) ||
+              (m.dbId && String(m.dbId) === String(nuevoMovimiento.dbId))
+                ? { ...m, ...nuevoMovimiento }
+                : m
+            );
+          }
           return [nuevoMovimiento, ...prev];
         });
       }

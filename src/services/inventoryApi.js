@@ -1,6 +1,7 @@
 // Configuración dinámica y tolerante a fallos para la URL base de la API
 import {
   registrarAuditoria,
+  registrarHistorialServidor,
   buildChangeSummary,
   CAMPOS_CONFIG_ELECTRONICA,
   CAMPOS_CONFIG_MOBILIARIO,
@@ -673,6 +674,11 @@ async function request(path, options = {}) {
     if (json?.nextAvailableCode) error.nextAvailableCode = json.nextAvailableCode;
     error.response = { data: json, status: res.status };
     throw error;
+  }
+
+  // Movimientos que el backend ya dejó en el historial: evita registrarlos dos veces
+  if (isModifying && json?.historial_registrado) {
+    registrarHistorialServidor(json.historial_registrado);
   }
 
   return json;
