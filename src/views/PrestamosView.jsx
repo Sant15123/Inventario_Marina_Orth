@@ -17,6 +17,7 @@ import ModalActaPrestamo from '../components/modals/ModalActaPrestamo';
 import ModalGestionSolicitud from '../components/modals/ModalGestionSolicitud';
 import EditarPrestamoModal from '../components/modals/EditarPrestamoModal';
 import SearchableUserSelect from '../components/common/SearchableUserSelect';
+import ItemSearchPicker from '../components/common/ItemSearchPicker';
 import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import TableLoader from '../components/common/TableLoader';
@@ -30,7 +31,6 @@ import {
   CAMPOS_CONFIG_ACTIVOS,
 } from '../services/historyAuditService';
 import { subscribeComprasRealtime } from '../services/comprasRealtimeService';
-import { formatItemOptionLabel } from '../services/prestamosCatalogService';
 
 const renderTipoSolicitud = (solicitud) => {
   const tipo = String(solicitud.tipo_solicitud || solicitud.tipo || solicitud.tipoSolicitud || '').toUpperCase();
@@ -506,6 +506,29 @@ export default function PrestamosView({
   // Listados de items disponibles (Equipos Tecnológicos y Equipos de Electrónica Retornables)
   const equipos = items.filter((it) => it.itemType === 'equipo' || it.itemType === 'electronica');
   const consumibles = items.filter((it) => it.itemType === 'consumible');
+
+  // Opciones del buscador de "Nuevo Préstamo" (busca por nombre, marca, placa o serial de las unidades)
+  const opcionesEquiposPrestamo = equipos.map((it) => {
+    const disp = available(it);
+    const unidades = Array.isArray(it.units) ? it.units : [];
+    const nombre = it.name || it.nombre || 'Equipo';
+    const marca = String(it.marca || '').trim();
+    const code = it.placa || (unidades.length === 1 ? (unidades[0].placa || unidades[0].code || '') : '');
+    return {
+      value: it.id,
+      code,
+      label: marca && !nombre.toLowerCase().includes(marca.toLowerCase()) ? `${nombre} · ${marca}` : nombre,
+      detail: it.itemType === 'electronica' ? 'Electrónica' : 'Tecnológico',
+      stock: disp,
+      stockText: `${disp} disp.`,
+      searchText: [
+        it.modelo,
+        it.category,
+        it.serial,
+        ...unidades.flatMap((u) => [u.placa, u.code, u.serial]),
+      ].filter(Boolean).join(' '),
+    };
+  });
 
   // Equipo seleccionado para el formulario
   const currentEquipo = items.find((it) => it.id === selectedEquipoId);
@@ -2425,23 +2448,18 @@ export default function PrestamosView({
               <div className="modal-body form-grid">
                 <div className="form-group full">
                   <label>Selecciona el Equipo a Prestar *</label>
-                  <select
+                  <ItemSearchPicker
                     required
                     value={selectedEquipoId}
-                    onChange={(e) => {
-                      setSelectedEquipoId(e.target.value);
+                    options={opcionesEquiposPrestamo}
+                    unidadPlural="equipos"
+                    placeholder="Buscar por nombre, marca, placa o serial…"
+                    textoVacio="Ningún equipo coincide con la búsqueda."
+                    onChange={(id) => {
+                      setSelectedEquipoId(id);
                       setSelectedUnits([]);
                     }}
-                  >
-                    <option value="">-- Elige un equipo con unidades disponibles --</option>
-                    {equipos
-                      .filter((it) => available(it) > 0)
-                      .map((it) => (
-                        <option key={it.id} value={it.id}>
-                          {formatItemOptionLabel(it, { includeStock: true })}
-                        </option>
-                      ))}
-                  </select>
+                  />
                 </div>
 
                 {selectedEquipoId && (
@@ -2761,39 +2779,42 @@ export default function PrestamosView({
                     </span>
                   </div>
 
-                  {/* Selector temporal + Cantidad + Botón Agregar */}
+                  {/* Buscador de consumibles (fila completa) + Cantidad + Botón Agregar */}
                   <div
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: 'minmax(0, 1fr) 110px auto',
+                      gridTemplateColumns: '110px auto minmax(0, 1fr)',
                       gap: '8px',
                       alignItems: 'flex-end',
                     }}
                   >
-                    <div>
+                    <div style={{ gridColumn: '1 / -1' }}>
                       <label style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)', display: 'block', marginBottom: '4px' }}>
                         Seleccionar Consumible de Bodega
                       </label>
-                      <select
+                      <ItemSearchPicker
                         value={consumibleSeleccionadoId}
-                        onChange={(e) => {
-                          setConsumibleSeleccionadoId(e.target.value);
-                          setCantidadInput(1);
-                        }}
-                        style={{ width: '100%', fontSize: '12.5px' }}
-                      >
-                        <option value="">-- Elige un insumo --</option>
-                        {consumibles.map((c) => {
+                        unidadPlural="insumos"
+                        placeholder="Buscar por código, nombre o categoría…"
+                        textoVacio="Ningún insumo coincide con la búsqueda."
+                        options={consumibles.map((c) => {
                           const enCanasta = (itemsEntrega.find((it) => it.id === c.id)?.cantidadEntrega) || 0;
                           const disponibleReal = (c.quantity ?? c.disponible ?? 0) - enCanasta;
-                          const estaAgotado = disponibleReal <= 0;
-                          return (
-                            <option key={c.id} value={c.id} disabled={estaAgotado}>
-                              {c.id} - {c.name || c.material} (Disp.: {disponibleReal} {c.unit && c.unit !== 'und' ? c.unit : (disponibleReal === 1 ? 'ud.' : 'uds.')}){estaAgotado ? ' [Agotado]' : ''}
-                            </option>
-                          );
+                          const unidad = c.unit && c.unit !== 'und' ? c.unit : (disponibleReal === 1 ? 'ud.' : 'uds.');
+                          return {
+                            value: c.id,
+                            code: c.id,
+                            label: c.name || c.material || 'Insumo',
+                            stock: disponibleReal,
+                            stockText: `${disponibleReal} ${unidad}`,
+                            searchText: [c.category, c.categoria, c.subcategoria, c.location, c.ubicacion_estante].filter(Boolean).join(' '),
+                          };
                         })}
-                      </select>
+                        onChange={(id) => {
+                          setConsumibleSeleccionadoId(id);
+                          setCantidadInput(1);
+                        }}
+                      />
                     </div>
 
                     <div>

@@ -32,9 +32,9 @@ import { registrarAuditoria } from '../../services/historyAuditService';
 import { useToast } from '../../context/ToastContext';
 import {
   getAvailableStock,
-  formatItemOptionLabel,
   fetchFreshPrestamosCatalog,
 } from '../../services/prestamosCatalogService';
+import ItemSearchPicker from '../common/ItemSearchPicker';
 
 export default function ModalSolicitudMaterial({
   isOpen,
@@ -201,18 +201,54 @@ export default function ModalSolicitudMaterial({
   }, [selectedProyectoObj]);
 
   // Catálogo disponible unificado y filtrado por disponibilidad real (> 0 unidades disponibles)
-  const catalogoDisponible = useMemo(() => {
+  // Catálogo del tipo de solicitud (con y sin stock: el buscador permite ver ambos)
+  const catalogoTipo = useMemo(() => {
     if (tipoSolicitud === 'PRESTAMO_EQUIPO') {
-      // Unifica Equipos Tecnológicos y Equipos de Electrónica (Retornables) con stock disponible > 0
-      return (activeCatalog || []).filter(
-        (it) => (it.itemType === 'equipo' || it.itemType === 'electronica') && getAvailableStock(it) > 0
-      );
+      // Unifica Equipos Tecnológicos y Equipos de Electrónica (Retornables)
+      return (activeCatalog || []).filter((it) => it.itemType === 'equipo' || it.itemType === 'electronica');
     }
-    // Consumibles / insumos de robótica / papelería con stock disponible > 0
-    return (activeCatalog || []).filter(
-      (it) => it.itemType === 'consumible' && getAvailableStock(it) > 0
-    );
+    // Consumibles / insumos de robótica / papelería
+    return (activeCatalog || []).filter((it) => it.itemType === 'consumible');
   }, [activeCatalog, tipoSolicitud]);
+
+  // Solo los que tienen stock disponible > 0 (los únicos que se pueden agregar)
+  const catalogoDisponible = useMemo(
+    () => catalogoTipo.filter((it) => getAvailableStock(it) > 0),
+    [catalogoTipo]
+  );
+
+  // Opciones del buscador. No se muestra la cantidad exacta en inventario, solo si hay disponibilidad.
+  const opcionesCatalogo = useMemo(
+    () =>
+      catalogoTipo.map((it) => {
+        const disp = getAvailableStock(it);
+        const unidades = Array.isArray(it.units) ? it.units : [];
+        const nombre = it.name || it.material || 'Artículo';
+        const marca = String(it.marca || '').trim();
+        const esEquipo = it.itemType === 'equipo' || it.itemType === 'electronica';
+        const code = esEquipo
+          ? (it.placa || (unidades.length === 1 ? (unidades[0].placa || unidades[0].code || '') : ''))
+          : (it.id || '');
+        return {
+          value: it.id,
+          code: String(code || ''),
+          label: marca && !nombre.toLowerCase().includes(marca.toLowerCase()) ? `${nombre} · ${marca}` : nombre,
+          detail: esEquipo
+            ? (it.itemType === 'electronica' ? 'Electrónica' : 'Tecnológico')
+            : (it.categoria || it.category || ''),
+          stock: disp,
+          stockText: 'Disponible',
+          searchText: [
+            it.modelo,
+            it.category,
+            it.categoria,
+            it.subcategoria,
+            ...unidades.flatMap((u) => [u.placa, u.code, u.serial]),
+          ].filter(Boolean).join(' '),
+        };
+      }),
+    [catalogoTipo]
+  );
 
   // Ítem actualmente seleccionado en el selector
   const currentItemInfo = useMemo(() => {
@@ -1682,35 +1718,28 @@ export default function ModalSolicitudMaterial({
                   Seleccionar Artículos del Catálogo
                 </label>
 
-                {/* Fila de controles */}
-                <div className="flex items-center gap-3">
-                  <select
-                    value={selectedItemId}
-                    onChange={(e) => {
-                      setSelectedItemId(e.target.value);
-                      setCantidadInput(1);
-                      if (cantidadError) setCantidadError(false);
-                      if (validationError) setValidationError('');
-                    }}
-                    className="flex-1 rounded-lg px-3 py-2 text-sm border focus:outline-none focus:ring-2 focus:ring-[#84CC16]"
-                    style={{
-                      backgroundColor: 'var(--bg, #0b1120)',
-                      borderColor: 'var(--line, #334155)',
-                      color: 'var(--text, #f8fafc)',
-                    }}
-                  >
-                    <option value="">
-                      {tipoSolicitud === 'PRESTAMO_EQUIPO'
-                        ? '-- Selecciona el equipo a prestar --'
-                        : '-- Seleccionar material o insumo --'}
-                    </option>
-                    {catalogoDisponible.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {formatItemOptionLabel(it, { includeStock: false })}
-                      </option>
-                    ))}
-                  </select>
+                {/* Buscador del catálogo (con filtro Con stock / Todos) */}
+                <ItemSearchPicker
+                  key={tipoSolicitud}
+                  value={selectedItemId}
+                  options={opcionesCatalogo}
+                  unidadPlural={tipoSolicitud === 'PRESTAMO_EQUIPO' ? 'equipos' : 'artículos'}
+                  placeholder={
+                    tipoSolicitud === 'PRESTAMO_EQUIPO'
+                      ? 'Buscar equipo por nombre, marca o placa…'
+                      : 'Buscar material por código, nombre o categoría…'
+                  }
+                  textoVacio="Ningún artículo coincide con la búsqueda."
+                  onChange={(id) => {
+                    setSelectedItemId(id);
+                    setCantidadInput(1);
+                    if (cantidadError) setCantidadError(false);
+                    if (validationError) setValidationError('');
+                  }}
+                />
 
+                {/* Cantidad + Agregar */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <input
                     type="number"
                     min="1"
