@@ -158,51 +158,46 @@ export default function ModalActaPrestamo({
 
   // Construir la lista consolidada de activos a listar en la tabla
   const equiposConsolidados = useMemo(() => {
-    const listado = [];
-    const placasVistas = new Set();
-    // Electrónica: una misma placa puede prestarse por cantidad (ej. 3 multímetros)
-    const cantidadPrestamo = (loan) => {
+    // Una fila por placa. En Electrónica la misma placa puede aparecer varias veces
+    // (una por unidad prestada): se agrupa y se indica la cantidad.
+    const porPlaca = new Map();
+    const unidadesDeLoan = (loan) => {
       const esElectronica = String(loan?.tipo_item || '').toLowerCase() === 'electronica'
-        || String(loan?.itemId || loan?.placa_activo || '').toUpperCase().startsWith('ELE');
+        || String(loan?.placa_activo || loan?.placa || '').toUpperCase().startsWith('ELE');
       return esElectronica ? Math.max(1, parseInt(loan?.cantidad ?? loan?.qty, 10) || 1) : 1;
     };
-    const conCantidad = (detalle, cantidad) => (cantidad > 1
-      ? { ...detalle, descripcion: `${detalle.descripcion} (${cantidad} unidades)` }
-      : detalle);
+    const agregarLoan = (loan) => {
+      const codes =
+        loan.unitCodes && loan.unitCodes.length > 0
+          ? loan.unitCodes
+          : [loan.placa || loan.itemId || loan.placa_activo].filter(Boolean);
+      // Préstamos antiguos de Electrónica guardaban la cantidad en una sola fila
+      const peso = codes.length === 1 ? unidadesDeLoan(loan) : 1;
+      codes.forEach((code) => {
+        const upper = String(code).toUpperCase().trim();
+        const actual = porPlaca.get(upper);
+        if (actual) {
+          actual.cantidad += peso;
+        } else {
+          porPlaca.set(upper, {
+            detalle: resolverDetalleActivo(code, loan.itemName || loan.nombre_activo),
+            cantidad: peso,
+          });
+        }
+      });
+    };
 
     if (consolidarTodo && prestamosDelMismoResponsable.length > 0) {
       // Consolidar todos los préstamos activos de este responsable
-      prestamosDelMismoResponsable.forEach((loan) => {
-        const codes =
-          loan.unitCodes && loan.unitCodes.length > 0
-            ? loan.unitCodes
-            : [loan.placa || loan.itemId || loan.placa_activo].filter(Boolean);
-
-        codes.forEach((code) => {
-          const upper = String(code).toUpperCase().trim();
-          if (!placasVistas.has(upper)) {
-            placasVistas.add(upper);
-            listado.push(conCantidad(resolverDetalleActivo(code, loan.itemName || loan.nombre_activo), cantidadPrestamo(loan)));
-          }
-        });
-      });
+      prestamosDelMismoResponsable.forEach(agregarLoan);
     } else {
       // Solo el préstamo seleccionado actualmente
-      const codes =
-        loanData.unitCodes && loanData.unitCodes.length > 0
-          ? loanData.unitCodes
-          : [loanData.placa || loanData.itemId || loanData.placa_activo].filter(Boolean);
-
-      codes.forEach((code) => {
-        const upper = String(code).toUpperCase().trim();
-        if (!placasVistas.has(upper)) {
-          placasVistas.add(upper);
-          listado.push(conCantidad(resolverDetalleActivo(code, loanData.itemName || loanData.nombre_activo), cantidadPrestamo(loanData)));
-        }
-      });
+      agregarLoan(loanData);
     }
 
-    return listado;
+    return [...porPlaca.values()].map(({ detalle, cantidad }) => (cantidad > 1
+      ? { ...detalle, cantidad, descripcion: `${detalle.descripcion} (${cantidad} unidades)` }
+      : { ...detalle, cantidad }));
   }, [consolidarTodo, prestamosDelMismoResponsable, loanData, itemsCatalog]);
 
   // Radicado / Consecutivo oficial
@@ -549,7 +544,7 @@ export default function ModalActaPrestamo({
                     TOTAL EQUIPOS RETORNABLES ENTREGADOS:
                   </td>
                   <td style={{ padding: '6px 8px', textAlign: 'center', fontFamily: "'Poppins', sans-serif", fontSize: '11.5px', fontWeight: 700, color: '#0f172a' }}>
-                    {equiposConsolidados.length} und
+                    {equiposConsolidados.reduce((acc, eq) => acc + (eq.cantidad || 1), 0)} und
                   </td>
                   <td></td>
                 </tr>

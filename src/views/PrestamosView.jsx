@@ -18,6 +18,7 @@ import ModalGestionSolicitud from '../components/modals/ModalGestionSolicitud';
 import EditarPrestamoModal from '../components/modals/EditarPrestamoModal';
 import SearchableUserSelect from '../components/common/SearchableUserSelect';
 import ItemSearchPicker from '../components/common/ItemSearchPicker';
+import SeleccionEquiposPrestamo, { totalUnidadesSeleccion, placasDeSeleccion } from '../components/prestamos/SeleccionEquiposPrestamo';
 import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import TableLoader from '../components/common/TableLoader';
@@ -450,8 +451,7 @@ export default function PrestamosView({
 
   // Estados formulario de Préstamos (Solo Equipos Tecnológicos Retornables)
   const [selectedEquipoId, setSelectedEquipoId] = useState('');
-  const [selectedUnits, setSelectedUnits] = useState([]);
-  const [loanCantidad, setLoanCantidad] = useState(1);
+  const [seleccionPrestamo, setSeleccionPrestamo] = useState([]);
   const [loanPerson, setLoanPerson] = useState('');
   const [loanPersonDocumento, setLoanPersonDocumento] = useState('');
   const [loanPersonEmail, setLoanPersonEmail] = useState('');
@@ -515,11 +515,12 @@ export default function PrestamosView({
     const nombre = it.name || it.nombre || 'Equipo';
     const marca = String(it.marca || '').trim();
     const code = it.placa || (unidades.length === 1 ? (unidades[0].placa || unidades[0].code || '') : '');
+    const enPrestamo = totalUnidadesSeleccion(seleccionPrestamo.filter((s) => s.itemId === it.id));
     return {
       value: it.id,
       code,
       label: marca && !nombre.toLowerCase().includes(marca.toLowerCase()) ? `${nombre} · ${marca}` : nombre,
-      detail: it.itemType === 'electronica' ? 'Electrónica' : 'Tecnológico',
+      detail: `${it.itemType === 'electronica' ? 'Electrónica' : 'Tecnológico'}${enPrestamo > 0 ? ` · ${enPrestamo} en este préstamo` : ''}`,
       stock: disp,
       stockText: `${disp} disp.`,
       searchText: [
@@ -533,44 +534,15 @@ export default function PrestamosView({
 
   // Equipo seleccionado para el formulario
   const currentEquipo = items.find((it) => it.id === selectedEquipoId);
-  const availableUnits = currentEquipo ? (currentEquipo.units || []).filter((u) => u.status === 'disponible') : [];
-  // Electrónica: una placa agrupa varias unidades y se presta por cantidad
-  const esElectronicaPrestamo = currentEquipo?.itemType === 'electronica';
-  const placaElectronica = esElectronicaPrestamo
-    ? (currentEquipo.placa || currentEquipo.units?.[0]?.placa || currentEquipo.units?.[0]?.code || '')
-    : '';
-  const maxElectronica = esElectronicaPrestamo ? available(currentEquipo) : 0;
-  const unidadesAPrestar = esElectronicaPrestamo
-    ? (maxElectronica > 0 ? Math.min(Math.max(1, parseInt(loanCantidad, 10) || 1), maxElectronica) : 0)
-    : selectedUnits.length;
+  // Selección de varios equipos/placas para el mismo préstamo (cada unidad queda como préstamo individual)
+  const unidadesAPrestar = totalUnidadesSeleccion(seleccionPrestamo);
 
-  // Toggle de selección de unidades en checkboxes
-  const handleToggleUnit = (code) => {
-    setSelectedUnits((prev) =>
-      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
-    );
-  };
-
-  // Manejador del Préstamo (Solo Equipos Tecnológicos Retornables)
+  // Manejador del Préstamo (Equipos Tecnológicos y de Electrónica Retornables)
   const handleSubmitLoan = async (e) => {
     e.preventDefault();
 
-    if (!selectedEquipoId) {
-      showError('Validación', 'Por favor selecciona un equipo tecnológico.');
-      return;
-    }
-    if (esElectronicaPrestamo) {
-      const pedida = parseInt(loanCantidad, 10) || 0;
-      if (maxElectronica <= 0) {
-        showError('Sin stock', 'No hay unidades disponibles de este equipo en bodega.');
-        return;
-      }
-      if (pedida < 1 || pedida > maxElectronica) {
-        showError('Validación', `La cantidad debe estar entre 1 y ${maxElectronica}.`);
-        return;
-      }
-    } else if (selectedUnits.length === 0) {
-      showError('Validación', 'Debes seleccionar al menos una unidad o placa para realizar el préstamo.');
+    if (unidadesAPrestar === 0) {
+      showError('Validación', 'Selecciona al menos una placa o unidad para realizar el préstamo.');
       return;
     }
 
@@ -589,12 +561,14 @@ export default function PrestamosView({
       return;
     }
 
+    const placasPrestamo = placasDeSeleccion(seleccionPrestamo);
+    const nombresEquipos = [...new Set(seleccionPrestamo.map((it) => it.nombre))];
+
     try {
       if (onRegisterLoan) {
         await onRegisterLoan({
-          tipo_item: esElectronicaPrestamo ? 'electronica' : 'activo',
-          cantidad: esElectronicaPrestamo ? unidadesAPrestar : 1,
-          itemId: selectedEquipoId,
+          tipo_item: 'activo',
+          itemId: seleccionPrestamo[0]?.itemId,
           person: loanPerson,
           solicitante: loanPerson,
           solicitante_documento: loanPersonDocumento,
@@ -603,7 +577,7 @@ export default function PrestamosView({
           proyecto: loanProyecto,
           expectedReturn: fechaEsperadaNormalizada,
           motive: loanMotive || 'Préstamo para formación y actividades de sede',
-          unitCodes: esElectronicaPrestamo ? [placaElectronica] : selectedUnits,
+          unitCodes: placasPrestamo,
         });
       }
 
@@ -612,9 +586,11 @@ export default function PrestamosView({
       }
 
       // Copiar valores para la notificación y generación de acta
-      const equipoObj = items.find((it) => it.id === selectedEquipoId);
-      const targetPlacas = esElectronicaPrestamo ? [placaElectronica] : [...selectedUnits];
-      const targetCantidad = esElectronicaPrestamo ? unidadesAPrestar : targetPlacas.length;
+      const targetPlacas = placasPrestamo;
+      const targetCantidad = placasPrestamo.length;
+      const placasResumen = seleccionPrestamo
+        .map((it) => (it.tipo === 'electronica' && it.cantidad > 1 ? `${it.placa} ×${it.cantidad}` : it.placa))
+        .join(', ');
       const targetCustodio = loanPerson;
       const targetDoc = loanPersonDocumento;
       const targetEmail = loanPersonEmail;
@@ -626,8 +602,7 @@ export default function PrestamosView({
       // Reset
       setShowLoanModal(false);
       setSelectedEquipoId('');
-      setSelectedUnits([]);
-      setLoanCantidad(1);
+      setSeleccionPrestamo([]);
       setLoanPerson('');
       setLoanPersonDocumento('');
       setLoanPersonEmail('');
@@ -637,9 +612,7 @@ export default function PrestamosView({
 
       // Notificación institucional FMO STEAM para Préstamo Retornable
       showLoanSuccess({
-        codigo: targetCantidad > 1 && esElectronicaPrestamo
-          ? `${targetPlacas[0]} (${targetCantidad} uds.)`
-          : targetPlacas.join(', '),
+        codigo: placasResumen,
         custodio: targetCustodio,
         fechaDevolucion: targetFecha,
       });
@@ -648,12 +621,11 @@ export default function PrestamosView({
       setPrestamoParaActa({
         id: 'prest-' + Date.now(),
         codigo_acta: `PREST-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-        itemName: equipoObj?.name || 'Equipo Tecnológico Retornable',
-        itemId: selectedEquipoId,
+        itemName: nombresEquipos.join(', ') || 'Equipo Tecnológico Retornable',
+        itemId: seleccionPrestamo[0]?.itemId,
         unitCodes: targetPlacas,
         cantidad: targetCantidad,
         qty: targetCantidad,
-        tipo_item: esElectronicaPrestamo ? 'electronica' : 'activo',
         person: targetCustodio,
         solicitante: targetCustodio,
         solicitante_documento: targetDoc,
@@ -1240,7 +1212,11 @@ export default function PrestamosView({
               <button
                 type="button"
                 className="btn-topbar-action btn-topbar-loan"
-                onClick={() => setShowLoanModal(true)}
+                onClick={() => {
+                  setSelectedEquipoId('');
+                  setSeleccionPrestamo([]);
+                  setShowLoanModal(true);
+                }}
                 title="Registrar nuevo préstamo de equipo (retornable)"
               >
                 <Plus size={16} strokeWidth={2.5} style={{ color: '#013a52' }} />
@@ -2475,84 +2451,25 @@ export default function PrestamosView({
             <form onSubmit={handleSubmitLoan}>
               <div className="modal-body form-grid">
                 <div className="form-group full">
-                  <label>Selecciona el Equipo a Prestar *</label>
+                  <label>Buscar equipo para agregar al préstamo *</label>
                   <ItemSearchPicker
-                    required
                     value={selectedEquipoId}
                     options={opcionesEquiposPrestamo}
                     unidadPlural="equipos"
                     placeholder="Buscar por nombre, marca, placa o serial…"
                     textoVacio="Ningún equipo coincide con la búsqueda."
-                    onChange={(id) => {
-                      setSelectedEquipoId(id);
-                      setSelectedUnits([]);
-                      setLoanCantidad(1);
-                    }}
+                    onChange={(id) => setSelectedEquipoId(id)}
                   />
                 </div>
 
-                {selectedEquipoId && esElectronicaPrestamo && (
-                  <div className="form-group full">
-                    <label htmlFor="loan-cantidad-electronica">Cantidad a prestar *</label>
-                    {maxElectronica <= 0 ? (
-                      <div className="alert-box-warning">
-                        ⚠️ No hay unidades disponibles de este equipo en bodega.
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                        <input
-                          id="loan-cantidad-electronica"
-                          type="number"
-                          min={1}
-                          max={maxElectronica}
-                          step={1}
-                          required
-                          value={loanCantidad}
-                          onChange={(ev) => setLoanCantidad(ev.target.value)}
-                          style={{ width: '110px' }}
-                        />
-                        <span style={{ fontSize: '13px', color: 'var(--muted, #94a3b8)' }}>
-                          Placa <strong className="mono-num">{placaElectronica}</strong> · {maxElectronica} de {currentEquipo.totalUnidades ?? maxElectronica} disponibles
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {selectedEquipoId && !esElectronicaPrestamo && (
-                  <div className="form-group full">
-                    <label>
-                      Unidades y Placas Disponibles (Selecciona al menos una) *
-                    </label>
-                    {availableUnits.length === 0 ? (
-                      <div className="alert-box-warning">
-                        ⚠️ No hay unidades disponibles de este equipo en bodega.
-                      </div>
-                    ) : (
-                      <div className="units-checkbox-grid">
-                        {availableUnits.map((u) => {
-                          const isChecked = selectedUnits.includes(u.code);
-                          return (
-                            <label
-                              key={u.code}
-                              className={`unit-checkbox-card ${isChecked ? 'checked' : ''}`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => handleToggleUnit(u.code)}
-                              />
-                              <div className="card-info">
-                                <span className="card-placa mono-num">{u.placa || u.code}</span>
-                                <span className="card-sn mono-num">SN: {u.serial || '—'}</span>
-                              </div>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
+                <div className="form-group full">
+                  <SeleccionEquiposPrestamo
+                    equipo={currentEquipo}
+                    seleccion={seleccionPrestamo}
+                    onChange={setSeleccionPrestamo}
+                    onEnfocarEquipo={setSelectedEquipoId}
+                  />
+                </div>
 
                 <div className="form-group full" style={{ marginBottom: '4px' }}>
                   <SearchableUserSelect
@@ -2660,7 +2577,7 @@ export default function PrestamosView({
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={!selectedEquipoId || unidadesAPrestar === 0}
+                  disabled={unidadesAPrestar === 0}
                 >
                   Confirmar préstamo ({unidadesAPrestar} {unidadesAPrestar === 1 ? 'ud.' : 'uds.'})
                 </button>

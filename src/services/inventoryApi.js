@@ -1206,51 +1206,14 @@ export const inventoryApi = {
       fecha_devolucion_esperada: fechaNormalizada,
     };
 
-    let res = null;
-    try {
-      const json = await request('/prestamos', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      res = json?.data !== undefined ? json.data : json;
-    } catch (e) {
-      console.warn('Endpoint /prestamos advertencia:', e?.message);
-    }
-
-    const placaRef = String(payload.placa_activo || payload.item_id || '').trim();
-    const esElectronica = placaRef.toUpperCase().startsWith('ELE-');
-
-    try {
-      const { supabase } = await import('./supabase');
-      if (supabase && esElectronica) {
-        await supabase
-          .from('equipos_electronica')
-          .update({
-            estado: 'En Préstamo',
-            area_asignada: payload.sede || 'Medellín',
-          })
-          .eq('placa', placaRef);
-      }
-    } catch (errSup) {
-      console.warn('Aviso sincronización préstamo electrónica Supabase:', errSup?.message);
-    }
-
-    if (esElectronica) {
-      try {
-        await registrarAuditoria({
-          tipo: 'Préstamo',
-          elemento: payload.elemento || payload.material_nombre || `Equipo de Electrónica (${placaRef})`,
-          id_referencia: placaRef,
-          cantidad: Number(payload.cantidad) || 1,
-          responsable: payload.solicitante || payload.responsable || 'Custodio FMO',
-          preserveResponsable: true,
-          sede: payload.sede || 'Medellín',
-          motivo: `Préstamo institucional de equipo de electrónica. Destino/Área: ${payload.sede || 'Medellín'}. Motivo: ${payload.motivo || 'Formación pedagógica STEAM'}. Devolución esperada: ${fechaNormalizada || 'Sin fecha pactada'}`,
-        });
-      } catch (audErr) {
-        console.warn('Aviso auditoria prestamo electronica:', audErr?.message);
-      }
-    }
+    // El backend valida stock, registra cada unidad como préstamo individual,
+    // actualiza el estado del equipo y escribe el historial en una sola transacción.
+    // Si falla, el error se propaga para que la pantalla no muestre un préstamo que no existe.
+    const json = await request('/prestamos', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const res = json?.data !== undefined ? json.data : json;
 
     return res || payload;
   },

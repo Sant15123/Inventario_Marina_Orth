@@ -1357,28 +1357,7 @@ function App() {
         ? String(data.expectedReturn).trim()
         : null;
 
-    if (data.tipo_item === 'electronica') {
-      // Equipos de Electrónica: una placa agrupa varias unidades, se prestan por cantidad
-      const placa = (Array.isArray(data.unitCodes) && data.unitCodes[0]) || data.placa || data.itemId;
-      try {
-        await inventoryApi.createPrestamo({
-          item_id: placa,
-          placa_activo: placa,
-          tipo_item: 'electronica',
-          cantidad: Math.max(1, parseInt(data.cantidad, 10) || 1),
-          solicitante: data.person,
-          solicitante_documento: data.solicitante_documento || null,
-          sede: data.sede || 'Medellín',
-          motivo: data.motive || 'Préstamo para formación',
-          fecha_salida: today(),
-          fecha_devolucion_esperada: fechaDevolucionFinal,
-        });
-      } catch (err) {
-        console.error(`Error al registrar préstamo de electrónica ${placa}:`, err);
-        alert(`Error al registrar préstamo para ${placa}: ${err.message}`);
-        throw err;
-      }
-    } else if (isConsumible) {
+    if (isConsumible) {
       // 1. Préstamo de consumible con cantidad
       const finalCantidad = Math.max(1, parseInt(data.cantidad, 10) || 1);
       const itemId = data.itemId || (data.unitCodes && data.unitCodes[0]) || '';
@@ -1400,26 +1379,29 @@ function App() {
         throw err;
       }
     } else {
-      // 2. Préstamo de equipo tecnológico por placas seleccionadas
-      const unitCodes = Array.isArray(data.unitCodes) && data.unitCodes.length > 0 ? data.unitCodes : [data.itemId];
-      for (const placa of unitCodes) {
-        try {
-          await inventoryApi.createPrestamo({
-            item_id: placa,
-            placa_activo: placa,
-            tipo_item: 'activo',
-            cantidad: 1,
-            solicitante: data.person,
-            sede: data.sede || 'Medellín',
-            motivo: data.motive || 'Préstamo para formación',
-            fecha_salida: today(),
-            fecha_devolucion_esperada: fechaDevolucionFinal,
-          });
-        } catch (e) {
-          console.error(`Error de persistencia para placa ${placa}:`, e.message);
-          alert(`Error al registrar préstamo para ${placa}: ${e.message}`);
-          throw e;
-        }
+      // 2. Préstamo de equipos tecnológicos y de electrónica: una sola petición con todas las placas.
+      //    El backend registra cada unidad como un préstamo individual (todo o nada).
+      //    En Electrónica la misma placa se repite una vez por unidad prestada.
+      const unitCodes = (Array.isArray(data.unitCodes) && data.unitCodes.length > 0 ? data.unitCodes : [data.itemId])
+        .map((p) => String(p || '').trim())
+        .filter(Boolean);
+      try {
+        await inventoryApi.createPrestamo({
+          item_id: unitCodes[0],
+          placa_activo: unitCodes[0],
+          unitCodes,
+          tipo_item: data.tipo_item === 'electronica' ? 'electronica' : 'activo',
+          cantidad: 1,
+          solicitante: data.person,
+          solicitante_documento: data.solicitante_documento || null,
+          sede: data.sede || 'Medellín',
+          motivo: data.motive || 'Préstamo para formación',
+          fecha_salida: today(),
+          fecha_devolucion_esperada: fechaDevolucionFinal,
+        });
+      } catch (e) {
+        console.error('Error de persistencia del préstamo:', e.message);
+        throw e;
       }
     }
 
