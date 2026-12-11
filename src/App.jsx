@@ -255,6 +255,9 @@ function App() {
   // Estado del inventario y movimientos (inicializados estrictamente con arreglos vacíos)
   const [items, setItems] = useState([]);
   const [movements, setMovements] = useState([]);
+  // Entregas de consumibles tal como están en remisiones_consumibles / entregas_consumibles
+  // (la tabla de Préstamos y Entregas se arma con estos registros, no con el historial)
+  const [entregasRegistradas, setEntregasRegistradas] = useState(null);
   const [sedesList, setSedesList] = useState([]);
 
   // Cargar datos reales desde Supabase / PostgreSQL con hasta 3 reintentos automáticos y AbortController
@@ -354,7 +357,7 @@ function App() {
             inventoryApi.getEntregas({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
           console.warn('Aviso: no se pudieron cargar entregas de consumibles:', err.message);
-          return [];
+          return null;
         }),
             inventoryApi.getRemisiones({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
@@ -752,15 +755,26 @@ function App() {
 
       // 3. Mapear remisiones agrupadas de consumibles directamente desde la base de datos
       const remisionIdsConocidos = new Set();
+      const entregasLista = [];
+      // Líneas de entrega por remisión: si se borraron todas, la remisión ya no se muestra
+      const lineasPorRemision = new Map();
+      (Array.isArray(entregasData) ? entregasData : []).forEach((ent) => {
+        const clave = String(ent.remision_id || '').trim().toLowerCase();
+        if (clave) lineasPorRemision.set(clave, (lineasPorRemision.get(clave) || 0) + 1);
+      });
       if (Array.isArray(remisionesData)) {
         remisionesData.forEach((rem) => {
           remisionIdsConocidos.add(rem.remision_id);
           const rawItems = Array.isArray(rem.items) ? rem.items : [];
           const remDate = toLocalDateKey(rem.fecha_entrega || rem.created_at) || today();
           const remKey = `entrega-${String(rem.remision_id || '').toLowerCase()}-${remDate}`;
+          const tieneMateriales = rawItems.some((it) => String(it?.material_id || it?.id || '').trim());
+          const lineasBorradas = Array.isArray(entregasData)
+            && tieneMateriales
+            && !lineasPorRemision.has(String(rem.remision_id || '').trim().toLowerCase());
 
-          if (!historialKeys.has(remKey)) {
-            newMovs.push({
+          {
+            const movRemision = {
               id: `rem-${rem.remision_id || rem.id}`,
               dbId: rem.id,
               remision_id: rem.remision_id,
@@ -783,7 +797,9 @@ function App() {
               fullDate: rem.fecha_entrega || rem.created_at || new Date().toISOString(),
               fecha_entrega: rem.fecha_entrega || rem.created_at || new Date().toISOString(),
               status: 'cerrado',
-            });
+            };
+            if (!lineasBorradas) entregasLista.push(movRemision);
+            if (!historialKeys.has(remKey)) newMovs.push(movRemision);
           }
         });
       }
@@ -797,8 +813,8 @@ function App() {
           const entDate = toLocalDateKey(ent.created_at) || today();
           const entKey = `entrega-${String(ent.material_id || '').toLowerCase()}-${entDate}`;
 
-          if (!historialKeys.has(entKey)) {
-            newMovs.push({
+          {
+            const movEntrega = {
               id: `mov-ent-${ent.id}`,
               dbId: ent.id,
               remision_id: ent.remision_id || `REM-LEGACY-${ent.id}`,
@@ -826,20 +842,26 @@ function App() {
               fullDate: ent.created_at || new Date().toISOString(),
               fecha_entrega: ent.created_at || new Date().toISOString(),
               status: 'cerrado',
-            });
+            };
+            entregasLista.push(movEntrega);
+            if (!historialKeys.has(entKey)) newMovs.push(movEntrega);
           }
         });
       }
 
       // Ordenar movimientos cronológicamente: los más recientes arriba
-      newMovs.sort((a, b) => {
+      const ordenarRecientes = (a, b) => {
         const dateA = new Date(a.fullDate || a.date).getTime() || 0;
         const dateB = new Date(b.fullDate || b.date).getTime() || 0;
         if (dateB !== dateA) return dateB - dateA;
         return (Number(b.dbId) || 0) - (Number(a.dbId) || 0);
-      });
+      };
+      newMovs.sort(ordenarRecientes);
+      entregasLista.sort(ordenarRecientes);
 
           setMovements(newMovs);
+          // Si no se pudieron leer las entregas, la tabla usa el historial como respaldo
+          setEntregasRegistradas(Array.isArray(entregasData) && Array.isArray(remisionesData) ? entregasLista : null);
           setApiError(null);
           return;
         } catch (err) {
@@ -1067,6 +1089,17 @@ function App() {
       );
     });
   }, [movements, searchTerm]);
+
+  const filteredEntregas = useMemo(() => {
+    if (!Array.isArray(entregasRegistradas)) return null;
+    const term = String(searchTerm ?? '').toLowerCase().trim();
+    if (!term) return entregasRegistradas;
+    return entregasRegistradas.filter((m) => {
+      const materiales = Array.isArray(m.items) ? m.items.map((it) => `${it.nombre || ''} ${it.material_id || ''}`).join(' ') : '';
+      return [m.itemName, m.person, m.motive, m.remision_id, m.codigo_acta, materiales]
+        .some((v) => String(v ?? '').toLowerCase().includes(term));
+    });
+  }, [entregasRegistradas, searchTerm]);
 
   // Manejadores de acciones con sincronización a la API de PostgreSQL
   const handleAddItem = async (data) => {
@@ -1647,6 +1680,7 @@ function App() {
                     <PrestamosView
                       items={filteredItems}
                       movements={filteredMovements}
+                      entregas={filteredEntregas}
                       loading={loading}
                       error={apiError}
                       isRetryingOrSlow={isRetryingOrSlow}

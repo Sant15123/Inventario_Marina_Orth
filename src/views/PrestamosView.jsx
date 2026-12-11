@@ -98,6 +98,7 @@ const renderTipoSolicitud = (solicitud) => {
 export default function PrestamosView({
   items = [],
   movements = [],
+  entregas = null,
   sedes: propSedes,
   onSedeCreated: propOnSedeCreated,
   onSedeUpdated: propOnSedeUpdated,
@@ -502,7 +503,8 @@ export default function PrestamosView({
     return rawActiveLoans;
   }, [rawActiveLoans, filterEstadoPrestamo]);
 
-  const recentDeliveries = movements.filter((m) => m.type === 'entrega');
+  // Entregas tal como están registradas en la base de datos; el historial solo como respaldo
+  const recentDeliveries = Array.isArray(entregas) ? entregas : movements.filter((m) => m.type === 'entrega');
 
   // Listados de items disponibles (Equipos Tecnológicos y Equipos de Electrónica Retornables)
   const equipos = items.filter((it) => it.itemType === 'equipo' || it.itemType === 'electronica');
