@@ -1,0 +1,351 @@
+/* ==========================================================================
+   Devolución de varios préstamos a la vez (tabla de Préstamos en Campo)
+   Usa los tokens de tema de styles/index.css: Modo Claro y Oscuro.
+   ========================================================================== */
+
+/* Casilla de selección por fila (botón accesible, no input nativo) */
+.retorno-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid var(--line-strong, var(--line));
+  border-radius: 5px;
+  background: var(--surface);
+  color: #020617;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.retorno-check:hover {
+  border-color: var(--copper, #84cc16);
+}
+
+.retorno-check:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--copper-glow, rgba(132, 204, 22, 0.4));
+}
+
+.retorno-check.is-on,
+.retorno-check.is-mixed {
+  border-color: var(--copper, #84cc16);
+  background: var(--copper, #84cc16);
+}
+
+tr.is-selected-retorno > td {
+  background: var(--green-bg, rgba(132, 204, 22, 0.08));
+}
+
+/* Barra de acciones cuando hay préstamos seleccionados */
+.retorno-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--green-border, rgba(132, 204, 22, 0.45));
+  border-radius: 10px;
+  background: var(--green-bg, rgba(132, 204, 22, 0.1));
+}
+
+.retorno-barra__info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.retorno-barra__info strong {
+  font-weight: 700;
+}
+
+.retorno-barra__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.retorno-barra__link {
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.retorno-barra__link:hover {
+  border-color: var(--copper, #84cc16);
+}
+
+.retorno-barra__primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #10b981;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.retorno-barra__primary:hover {
+  background: #059669;
+}
+
+/* Ventana de confirmación */
+.retorno-lote__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 23, 0.7);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.retorno-lote__dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 34rem;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface, #0f172a);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.retorno-lote__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 14px;
+  background: linear-gradient(135deg, #7b2cbf 0%, #5a189a 100%);
+  border-bottom: 2px solid rgba(171, 208, 55, 0.45);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.retorno-lote__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(171, 208, 55, 0.5);
+  background: rgba(171, 208, 55, 0.22);
+  color: #abd037;
+}
+
+.retorno-lote__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.retorno-lote__heading span {
+  display: block;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #abd037;
+}
+
+.retorno-lote__heading h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.retorno-lote__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.retorno-lote__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.retorno-lote__intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim, #94a3b8);
+}
+
+.retorno-lote__intro strong {
+  color: var(--text);
+}
+
+.retorno-lote__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2, rgba(148, 163, 184, 0.06));
+}
+
+.retorno-lote__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.retorno-lote__list li:last-child {
+  border-bottom: none;
+}
+
+.retorno-lote__item-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.retorno-lote__item-main strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.retorno-lote__item-main span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.retorno-lote__list code {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid rgba(132, 204, 22, 0.35);
+  border-radius: 6px;
+  background: rgba(132, 204, 22, 0.15);
+  color: var(--green, #4d7c0f);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .retorno-lote__list code {
+  color: #84cc16;
+}
+
+.retorno-lote__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(132, 204, 22, 0.35);
+  border-radius: 10px;
+  background: rgba(132, 204, 22, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim, #94a3b8);
+}
+
+.retorno-lote__note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #84cc16;
+}
+
+.retorno-lote__note strong {
+  color: #65a30d;
+}
+
+.retorno-lote__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.retorno-lote__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.retorno-lote__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.retorno-lote__btn.is-ghost {
+  border: 1px solid var(--line-strong, var(--line));
+  background: var(--surface);
+  color: var(--text);
+}
+
+.retorno-lote__btn.is-primary {
+  border: none;
+  background: #84cc16;
+  color: #0b132b;
+}
+
+.retorno-lote__btn.is-primary:hover:not(:disabled) {
+  background: #65a30d;
+}
+
+.retorno-lote__spin {
+  animation: retorno-lote-giro 0.8s linear infinite;
+}
+
+@keyframes retorno-lote-giro {
+  to {
+    transform: rotate(360deg);
+  }
+}

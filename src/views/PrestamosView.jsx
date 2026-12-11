@@ -19,6 +19,7 @@ import EditarPrestamoModal from '../components/modals/EditarPrestamoModal';
 import SearchableUserSelect from '../components/common/SearchableUserSelect';
 import ItemSearchPicker from '../components/common/ItemSearchPicker';
 import SeleccionEquiposPrestamo, { totalUnidadesSeleccion, placasDeSeleccion } from '../components/prestamos/SeleccionEquiposPrestamo';
+import ModalRetornoMultiple from '../components/prestamos/ModalRetornoMultiple';
 import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import TableLoader from '../components/common/TableLoader';
@@ -109,6 +110,7 @@ export default function PrestamosView({
   onRegisterLoan,
   onRegisterDelivery,
   onReturnLoan,
+  onReturnLoans,
   initialSection = 'all',
   initialStatusFilter = 'todos', // 'todos' | 'Activo' | 'Vencido'
   initialSolicitudId = null,
@@ -156,6 +158,10 @@ export default function PrestamosView({
   const [modalRetornoOpen, setModalRetornoOpen] = useState(false);
   const [prestamoParaRetorno, setPrestamoParaRetorno] = useState(null);
   const [cargandoRetorno, setCargandoRetorno] = useState(false);
+  // Retorno de varios equipos a la vez
+  const [seleccionRetorno, setSeleccionRetorno] = useState([]);
+  const [modalRetornoLoteOpen, setModalRetornoLoteOpen] = useState(false);
+  const [cargandoRetornoLote, setCargandoRetornoLote] = useState(false);
   const [modalMotivoRechazo, setModalMotivoRechazo] = useState(null);
 
   useEffect(() => {
@@ -788,6 +794,55 @@ export default function PrestamosView({
     currentLoanPage * LOANS_PER_PAGE
   );
 
+  // Selección para retorno múltiple: solo préstamos visibles con los filtros actuales
+  const puedeRetornarLote = !isSupervisor && typeof onReturnLoans === 'function';
+  const prestamosSeleccionados = useMemo(() => {
+    const ids = new Set(seleccionRetorno);
+    return activeLoans.filter((m) => ids.has(m.id));
+  }, [activeLoans, seleccionRetorno]);
+  const idsSeleccionados = useMemo(() => new Set(prestamosSeleccionados.map((m) => m.id)), [prestamosSeleccionados]);
+  const seleccionadosEnPagina = paginatedLoans.filter((m) => idsSeleccionados.has(m.id)).length;
+  const paginaCompleta = paginatedLoans.length > 0 && seleccionadosEnPagina === paginatedLoans.length;
+
+  const alternarSeleccionRetorno = (movId) => {
+    setSeleccionRetorno((prev) => (prev.includes(movId) ? prev.filter((id) => id !== movId) : [...prev, movId]));
+  };
+  const alternarPaginaRetorno = () => {
+    const idsPagina = paginatedLoans.map((m) => m.id);
+    setSeleccionRetorno((prev) => {
+      const sinPagina = prev.filter((id) => !idsPagina.includes(id));
+      return paginaCompleta ? sinPagina : [...sinPagina, ...idsPagina];
+    });
+  };
+
+  // Si toda la selección es de un mismo custodio, ofrecer sumar sus demás préstamos
+  const custodioSeleccion = useMemo(() => {
+    const personas = [...new Set(prestamosSeleccionados.map((m) => String(m.person || '').trim()))];
+    return personas.length === 1 && personas[0] ? personas[0] : null;
+  }, [prestamosSeleccionados]);
+  const prestamosDelCustodio = custodioSeleccion
+    ? activeLoans.filter((m) => String(m.person || '').trim() === custodioSeleccion)
+    : [];
+
+  const confirmarRetornoLote = async () => {
+    if (prestamosSeleccionados.length === 0) return;
+    setCargandoRetornoLote(true);
+    try {
+      await onReturnLoans(prestamosSeleccionados.map((m) => m.id));
+      if (onRetry) await onRetry();
+      showInfo(
+        'Retorno Confirmado',
+        `${prestamosSeleccionados.length} ${prestamosSeleccionados.length === 1 ? 'equipo reintegrado' : 'equipos reintegrados'} a bodega.`
+      );
+      setSeleccionRetorno([]);
+      setModalRetornoLoteOpen(false);
+    } catch (err) {
+      showError('Error en Devolución', err.message || 'No fue posible confirmar el retorno de los equipos.');
+    } finally {
+      setCargandoRetornoLote(false);
+    }
+  };
+
   // Paginación para entregas de consumibles realizadas
   const [deliveriesPage, setDeliveriesPage] = useState(1);
   const [deliveriesPerPage, setDeliveriesPerPage] = useState(5);
@@ -1384,12 +1439,72 @@ export default function PrestamosView({
               <span>📦</span> {movements.length === 0 ? 'No hay registros en Supabase.' : 'No hay préstamos de equipos activos en este momento. Todos los equipos están en bodega.'}
             </div>
           ) : (
+            <>
+            {puedeRetornarLote && prestamosSeleccionados.length > 0 && (
+              <div className="retorno-barra" role="region" aria-label="Retorno de varios equipos">
+                <div className="retorno-barra__info">
+                  <strong>
+                    {prestamosSeleccionados.length} {prestamosSeleccionados.length === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}
+                  </strong>
+                  {custodioSeleccion && <span>· {custodioSeleccion}</span>}
+                </div>
+                <div className="retorno-barra__actions">
+                  {custodioSeleccion && prestamosDelCustodio.length > prestamosSeleccionados.length && (
+                    <button
+                      type="button"
+                      className="retorno-barra__link"
+                      onClick={() => setSeleccionRetorno((prev) => [...new Set([...prev, ...prestamosDelCustodio.map((m) => m.id)])])}
+                    >
+                      Seleccionar sus {prestamosDelCustodio.length} préstamos
+                    </button>
+                  )}
+                  {activeLoans.length > prestamosSeleccionados.length
+                    && !(custodioSeleccion && prestamosDelCustodio.length === activeLoans.length) && (
+                    <button
+                      type="button"
+                      className="retorno-barra__link"
+                      onClick={() => setSeleccionRetorno(activeLoans.map((m) => m.id))}
+                    >
+                      Seleccionar los {activeLoans.length}
+                    </button>
+                  )}
+                  <button type="button" className="retorno-barra__link" onClick={() => setSeleccionRetorno([])}>
+                    Limpiar
+                  </button>
+                  <button type="button" className="retorno-barra__primary" onClick={() => setModalRetornoLoteOpen(true)}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    Retornar seleccionados ({prestamosSeleccionados.length})
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="panel" style={{ paddingBottom: '4px', overflow: 'hidden' }}>
               <table translate="no" className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%' }}>
                 <thead className="bg-[#131b26] border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   <tr>
-                    <th className="w-[21%] py-3 px-3 text-left truncate" style={{ width: '21%', padding: '10px 12px', textAlign: 'left' }}>EQUIPO</th>
-                    <th className="w-[10%] py-3 px-2 text-center truncate" style={{ width: '10%', padding: '10px 6px', textAlign: 'center' }}>PLACA</th>
+                    {puedeRetornarLote && (
+                      <th style={{ width: '44px', padding: '10px 0 10px 12px', textAlign: 'left' }}>
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={paginaCompleta ? 'true' : seleccionadosEnPagina > 0 ? 'mixed' : 'false'}
+                          aria-label={paginaCompleta ? 'Quitar selección de esta página' : 'Seleccionar los préstamos de esta página'}
+                          title={paginaCompleta ? 'Quitar selección de esta página' : 'Seleccionar esta página para retornar'}
+                          className={`retorno-check${paginaCompleta ? ' is-on' : seleccionadosEnPagina > 0 ? ' is-mixed' : ''}`}
+                          onClick={alternarPaginaRetorno}
+                        >
+                          {paginaCompleta ? (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                          ) : seleccionadosEnPagina > 0 ? (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                          ) : null}
+                        </button>
+                      </th>
+                    )}
+                    <th className="w-[21%] py-3 px-3 text-left truncate" style={{ width: puedeRetornarLote ? '19%' : '21%', padding: '10px 12px', textAlign: 'left' }}>EQUIPO</th>
+                    <th className="w-[10%] py-3 px-2 text-center truncate" style={{ width: puedeRetornarLote ? '12%' : '10%', padding: '10px 6px', textAlign: 'center' }}>PLACA</th>
                     <th className="w-[16%] py-3 px-3 text-left truncate" style={{ width: '16%', padding: '10px 10px', textAlign: 'left' }}>RESPONSABLE</th>
                     <th className="w-[12%] min-w-[100px] py-3 px-2 text-center truncate" style={{ width: '12%', minWidth: '100px', padding: '10px 6px', textAlign: 'center' }}>SEDE</th>
                     <th className="w-[11%] min-w-[95px] py-3 px-2 text-center truncate" style={{ width: '11%', minWidth: '95px', padding: '10px 6px', textAlign: 'center' }}>F. PRÉSTAMO</th>
@@ -1410,7 +1525,23 @@ export default function PrestamosView({
                       m.fecha_limite;
 
                     return (
-                      <tr key={m.id} className={`${overdue ? 'row-overdue' : 'row-active'} h-auto`}>
+                      <tr key={m.id} className={`${overdue ? 'row-overdue' : 'row-active'}${idsSeleccionados.has(m.id) ? ' is-selected-retorno' : ''} h-auto`}>
+                        {puedeRetornarLote && (
+                          <td style={{ padding: '0 0 0 12px', verticalAlign: 'middle' }}>
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={idsSeleccionados.has(m.id)}
+                              aria-label={`Seleccionar ${m.itemName || 'equipo'} ${firstCode || ''} para retornar`}
+                              className={`retorno-check${idsSeleccionados.has(m.id) ? ' is-on' : ''}`}
+                              onClick={() => alternarSeleccionRetorno(m.id)}
+                            >
+                              {idsSeleccionados.has(m.id) && (
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                              )}
+                            </button>
+                          </td>
+                        )}
                         {/* 1. ELEMENTO */}
                         <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
@@ -1729,7 +1860,7 @@ export default function PrestamosView({
                   {/* FILAS PLACEHOLDER PARA MANTENER LA ALTURA EXACTA SI HAY MENOS DE 5 REGISTROS */}
                   {loansPerPage <= 5 && Array.from({ length: Math.max(0, 5 - paginatedLoans.length) }).map((_, phIdx) => (
                     <tr key={`ph-loans-${phIdx}`} style={{ height: '56px', opacity: 0.25 }}>
-                      <td colSpan={7} style={{ padding: '0 8px', borderBottom: '1px solid var(--line)', textAlign: 'center' }}>
+                      <td colSpan={puedeRetornarLote ? 8 : 7} style={{ padding: '0 8px', borderBottom: '1px solid var(--line)', textAlign: 'center' }}>
                         &nbsp;
                       </td>
                     </tr>
@@ -1820,6 +1951,7 @@ export default function PrestamosView({
                 </div>
               </div>
             </div>
+            </>
           )}
         </section>
       )}
@@ -3569,6 +3701,14 @@ export default function PrestamosView({
             setCargandoRetorno(false);
           }
         }}
+      />
+
+      <ModalRetornoMultiple
+        isOpen={modalRetornoLoteOpen}
+        prestamos={prestamosSeleccionados}
+        cargando={cargandoRetornoLote}
+        onClose={() => setModalRetornoLoteOpen(false)}
+        onConfirmar={confirmarRetornoLote}
       />
 
       {/* =========================================================================

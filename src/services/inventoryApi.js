@@ -1257,53 +1257,22 @@ export const inventoryApi = {
     return json?.data !== undefined ? json.data : json;
   },
 
+  // El backend marca el préstamo como devuelto, libera el equipo y registra la devolución.
+  // Si falla, el error se propaga para no mostrar un retorno que no ocurrió.
   devolverPrestamo: async (id) => {
-    let res = null;
-    try {
-      const json = await request(`/prestamos/${id}/devolver`, {
-        method: 'PUT',
-      });
-      res = json?.data !== undefined ? json.data : json;
-    } catch (e) {
-      console.warn('Endpoint /prestamos/:id/devolver advertencia:', e?.message);
-    }
+    const json = await request(`/prestamos/${id}/devolver`, {
+      method: 'PUT',
+    });
+    return json?.data !== undefined ? json.data : json;
+  },
 
-    // Buscar si el préstamo correspondía a un equipo de electrónica (ELE-...)
-    try {
-      const { supabase } = await import('./supabase');
-      if (supabase && id) {
-        const { data: prestamo } = await supabase
-          .from('prestamos')
-          .select('*')
-          .eq('id', id)
-          .maybeSingle();
-
-        const placaRef = String(prestamo?.placa_activo || '').trim();
-        if (placaRef.toUpperCase().startsWith('ELE-')) {
-          await supabase
-            .from('equipos_electronica')
-            .update({
-              estado: 'Disponible',
-            })
-            .eq('placa', placaRef);
-
-          await registrarAuditoria({
-            tipo: 'Devolución',
-            elemento: `Equipo de Electrónica (${placaRef})`,
-            id_referencia: placaRef,
-            cantidad: 1,
-            responsable: prestamo?.solicitante || 'Custodio FMO',
-            preserveResponsable: true,
-            sede: prestamo?.sede || 'Medellín',
-            motivo: `Devolución y reincorporación a inventario de equipo de electrónica ${placaRef}. Estado: Disponible.`,
-          });
-        }
-      }
-    } catch (sbErr) {
-      console.warn('Aviso devolucion prestamo electronica:', sbErr?.message);
-    }
-
-    return res || { id, devuelto: true };
+  // Devuelve varios préstamos en una sola operación (todo o nada)
+  devolverPrestamosLote: async (ids = []) => {
+    const json = await request('/prestamos/devolver-lote', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    });
+    return json;
   },
 
   // 2.1 Entregas y Remisiones de Consumibles

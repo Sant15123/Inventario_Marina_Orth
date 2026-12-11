@@ -1486,17 +1486,35 @@ function App() {
   };
 
   // Devolver préstamo y restaurar activo en PostgreSQL
+  // Id real en la tabla prestamos (los movimientos del historial usan otros ids)
+  const idPrestamoDeMovimiento = (mov) => {
+    if (!mov) return null;
+    if (mov.prestamoId || mov.prestamo_id) return mov.prestamoId || mov.prestamo_id;
+    return String(mov.id || '').startsWith('mov-db-') ? mov.dbId : null;
+  };
+
+  // Retorno de varios préstamos a la vez (una sola operación en el backend)
+  const handleReturnLoans = async (movIds = []) => {
+    const ids = movIds
+      .map((movId) => idPrestamoDeMovimiento(movements.find((m) => m.id === movId)))
+      .filter(Boolean);
+    if (ids.length === 0) {
+      throw new Error('Los préstamos seleccionados no tienen un registro válido en la base de datos.');
+    }
+    const resultado = await inventoryApi.devolverPrestamosLote(ids);
+    await refreshFromApi();
+    return resultado;
+  };
+
   const handleReturnLoan = async (movId) => {
     const mov = movements.find((m) => m.id === movId);
     if (!mov) return;
 
     // Si tiene ID en la base de datos de PostgreSQL, llamar a PUT /api/prestamos/:id/devolver
-    if (mov.dbId) {
-      try {
-        await inventoryApi.devolverPrestamo(mov.dbId);
-      } catch (e) {
-        console.warn('Error al marcar devuelto en PostgreSQL:', e.message);
-      }
+    // (los errores se propagan para que la pantalla no confirme un retorno fallido)
+    const idPrestamo = idPrestamoDeMovimiento(mov);
+    if (idPrestamo) {
+      await inventoryApi.devolverPrestamo(idPrestamo);
     } else if (mov.unitCodes && mov.unitCodes[0]) {
       // Si fue registrado por placa
       try {
@@ -1688,6 +1706,7 @@ function App() {
                       onRegisterLoan={handleRegisterLoan}
                       onRegisterDelivery={handleRegisterDelivery}
                       onReturnLoan={handleReturnLoan}
+                      onReturnLoans={handleReturnLoans}
                       initialSection={prestamosParams.section}
                       initialStatusFilter={prestamosParams.estado}
                       initialSolicitudId={prestamosParams.solicitudId}
