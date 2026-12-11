@@ -10645,3 +10645,33 @@ html.dark .contenedor-select-footer-btn.is-primary {
 
 
 
+
+/* ==========================================================================
+   Modales con mucho contenido: la cabecera y el pie quedan fijos y el cuerpo
+   se desplaza dentro de la ventana (antes el contenido se cortaba porque
+   .modal-dialog usa overflow: hidden para redondear las esquinas).
+   ========================================================================== */
+.modal-dialog > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.modal-dialog .modal-header,
+.modal-dialog .modal-footer {
+  flex-shrink: 0;
+}
+
+.modal-dialog .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media print {
+  .modal-dialog .modal-body {
+    overflow: visible !important;
+  }
+}
