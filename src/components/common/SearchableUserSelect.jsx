@@ -397,9 +397,15 @@ export default function SearchableUserSelect({
         required={required}
         value={value}
         onChange={() => {}}
+        tabIndex={-1}
+        aria-hidden="true"
         style={{
           opacity: 0,
           height: 0,
+          width: '1px',
+          minWidth: 0,
+          padding: 0,
+          border: 0,
           position: 'absolute',
           pointerEvents: 'none',
           bottom: 0,

@@ -512,14 +512,29 @@ function App() {
 
       // Mapear equipos de electrónica reutilizables e instrumentación (SIGA-FMO)
       if (Array.isArray(electronicaData)) {
+        // Unidades prestadas por placa (préstamos sin devolver), para mostrar el stock real
+        const prestadasPorPlaca = new Map();
+        (Array.isArray(prestamosData) ? prestamosData : []).forEach((p) => {
+          const estadoPrestamo = String(p.estado || 'Activo').toLowerCase().trim();
+          if (['devuelto', 'cancelado', 'anulado', 'cerrado'].includes(estadoPrestamo)) return;
+          const clave = String(p.placa_activo || '').toUpperCase().trim();
+          if (!clave) return;
+          prestadasPorPlaca.set(clave, (prestadasPorPlaca.get(clave) || 0) + Math.max(1, Number(p.cantidad) || 1));
+        });
+
         electronicaData.forEach((e) => {
+          const totalUnidades = Math.max(1, parseInt(e.cantidad, 10) || 1);
+          const unidadesPrestadas = prestadasPorPlaca.get(String(e.placa || '').toUpperCase().trim()) || 0;
+          const estadoEquipo = String(e.estado || '').toLowerCase();
+          const fueraDeServicio = /baja|repara|mantenim|dañ|averi/.test(estadoEquipo);
+          const unidadesLibres = fueraDeServicio ? 0 : Math.max(0, totalUnidades - unidadesPrestadas);
           const unitObj = {
             code: e.placa,
             placa: e.placa,
             model: `${e.marca || ''} ${e.modelo || ''}`.trim() || e.nombre,
             serial: e.serial || '—',
-            status: String(e.estado || '').toLowerCase().includes('prest') ? 'prestado' : (e.estado || 'disponible').toLowerCase(),
-            responsable: e.responsable || (String(e.estado || '').toLowerCase().includes('prest') ? 'En Préstamo' : 'Bodega Central'),
+            status: fueraDeServicio ? estadoEquipo : (unidadesLibres > 0 ? 'disponible' : 'prestado'),
+            responsable: e.responsable || (unidadesLibres > 0 ? 'Bodega Central' : 'En Préstamo'),
             area: e.area_asignada || 'Robótica',
             area_asignada: e.area_asignada || 'Robótica',
             sede: e.sede || 'Medellín',
@@ -542,7 +557,10 @@ function App() {
             area_asignada: e.area_asignada || 'Robótica',
             minStock: 1,
             units: [unitObj],
-            quantity: 1,
+            quantity: totalUnidades,
+            totalUnidades,
+            unidadesPrestadas,
+            disponible: unidadesLibres,
             dateAdded: e.fecha_adquisicion || (e.created_at ? e.created_at.split('T')[0] : today()),
           });
         });
@@ -649,6 +667,7 @@ function App() {
 
           const existingMov = newMovs.find(
             (m) => m.type === 'prestamo' &&
+                   !m.prestamoId &&
                    String(m.itemId || '').toLowerCase() === String(p.placa_activo || '').toLowerCase() &&
                    m.date === fechaSalida
           );
@@ -1338,7 +1357,28 @@ function App() {
         ? String(data.expectedReturn).trim()
         : null;
 
-    if (isConsumible) {
+    if (data.tipo_item === 'electronica') {
+      // Equipos de Electrónica: una placa agrupa varias unidades, se prestan por cantidad
+      const placa = (Array.isArray(data.unitCodes) && data.unitCodes[0]) || data.placa || data.itemId;
+      try {
+        await inventoryApi.createPrestamo({
+          item_id: placa,
+          placa_activo: placa,
+          tipo_item: 'electronica',
+          cantidad: Math.max(1, parseInt(data.cantidad, 10) || 1),
+          solicitante: data.person,
+          solicitante_documento: data.solicitante_documento || null,
+          sede: data.sede || 'Medellín',
+          motivo: data.motive || 'Préstamo para formación',
+          fecha_salida: today(),
+          fecha_devolucion_esperada: fechaDevolucionFinal,
+        });
+      } catch (err) {
+        console.error(`Error al registrar préstamo de electrónica ${placa}:`, err);
+        alert(`Error al registrar préstamo para ${placa}: ${err.message}`);
+        throw err;
+      }
+    } else if (isConsumible) {
       // 1. Préstamo de consumible con cantidad
       const finalCantidad = Math.max(1, parseInt(data.cantidad, 10) || 1);
       const itemId = data.itemId || (data.unitCodes && data.unitCodes[0]) || '';

@@ -160,6 +160,15 @@ export default function ModalActaPrestamo({
   const equiposConsolidados = useMemo(() => {
     const listado = [];
     const placasVistas = new Set();
+    // Electrónica: una misma placa puede prestarse por cantidad (ej. 3 multímetros)
+    const cantidadPrestamo = (loan) => {
+      const esElectronica = String(loan?.tipo_item || '').toLowerCase() === 'electronica'
+        || String(loan?.itemId || loan?.placa_activo || '').toUpperCase().startsWith('ELE');
+      return esElectronica ? Math.max(1, parseInt(loan?.cantidad ?? loan?.qty, 10) || 1) : 1;
+    };
+    const conCantidad = (detalle, cantidad) => (cantidad > 1
+      ? { ...detalle, descripcion: `${detalle.descripcion} (${cantidad} unidades)` }
+      : detalle);
 
     if (consolidarTodo && prestamosDelMismoResponsable.length > 0) {
       // Consolidar todos los préstamos activos de este responsable
@@ -173,7 +182,7 @@ export default function ModalActaPrestamo({
           const upper = String(code).toUpperCase().trim();
           if (!placasVistas.has(upper)) {
             placasVistas.add(upper);
-            listado.push(resolverDetalleActivo(code, loan.itemName || loan.nombre_activo));
+            listado.push(conCantidad(resolverDetalleActivo(code, loan.itemName || loan.nombre_activo), cantidadPrestamo(loan)));
           }
         });
       });
@@ -188,7 +197,7 @@ export default function ModalActaPrestamo({
         const upper = String(code).toUpperCase().trim();
         if (!placasVistas.has(upper)) {
           placasVistas.add(upper);
-          listado.push(resolverDetalleActivo(code, loanData.itemName || loanData.nombre_activo));
+          listado.push(conCantidad(resolverDetalleActivo(code, loanData.itemName || loanData.nombre_activo), cantidadPrestamo(loanData)));
         }
       });
     }

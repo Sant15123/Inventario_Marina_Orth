@@ -18,6 +18,11 @@ import { supabase } from './supabase';
 export function getAvailableStock(item) {
   if (!item) return 0;
 
+  // Electrónica: una placa agrupa varias unidades (cantidad − préstamos activos)
+  if (item.itemType === 'electronica' && Number.isFinite(Number(item.disponible))) {
+    return Math.max(0, Number(item.disponible));
+  }
+
   // Equipos retornables (Tecnológicos y Electrónica)
   if (item.itemType === 'equipo' || item.itemType === 'electronica') {
     if (Array.isArray(item.units) && item.units.length > 0) {

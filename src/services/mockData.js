@@ -824,6 +824,10 @@ export function fmtDate(d) {
  * Calcula las unidades disponibles reales
  */
 export function available(item) {
+  // Electrónica: una placa agrupa varias unidades (cantidad − préstamos activos)
+  if (item.itemType === 'electronica' && Number.isFinite(Number(item.disponible))) {
+    return Math.max(0, Number(item.disponible));
+  }
   if (item.itemType === 'equipo' || item.itemType === 'electronica') {
     return (item.units || []).filter((u) => u.status === 'disponible').length;
   }

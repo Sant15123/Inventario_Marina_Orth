@@ -18,7 +18,7 @@ import ModalGestionSolicitud from '../components/modals/ModalGestionSolicitud';
 import EditarPrestamoModal from '../components/modals/EditarPrestamoModal';
 import SearchableUserSelect from '../components/common/SearchableUserSelect';
 import ItemSearchPicker from '../components/common/ItemSearchPicker';
-import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2 } from 'lucide-react';
+import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import TableLoader from '../components/common/TableLoader';
 import TablePagination from '../components/common/TablePagination';
@@ -451,6 +451,7 @@ export default function PrestamosView({
   // Estados formulario de Préstamos (Solo Equipos Tecnológicos Retornables)
   const [selectedEquipoId, setSelectedEquipoId] = useState('');
   const [selectedUnits, setSelectedUnits] = useState([]);
+  const [loanCantidad, setLoanCantidad] = useState(1);
   const [loanPerson, setLoanPerson] = useState('');
   const [loanPersonDocumento, setLoanPersonDocumento] = useState('');
   const [loanPersonEmail, setLoanPersonEmail] = useState('');
@@ -533,6 +534,15 @@ export default function PrestamosView({
   // Equipo seleccionado para el formulario
   const currentEquipo = items.find((it) => it.id === selectedEquipoId);
   const availableUnits = currentEquipo ? (currentEquipo.units || []).filter((u) => u.status === 'disponible') : [];
+  // Electrónica: una placa agrupa varias unidades y se presta por cantidad
+  const esElectronicaPrestamo = currentEquipo?.itemType === 'electronica';
+  const placaElectronica = esElectronicaPrestamo
+    ? (currentEquipo.placa || currentEquipo.units?.[0]?.placa || currentEquipo.units?.[0]?.code || '')
+    : '';
+  const maxElectronica = esElectronicaPrestamo ? available(currentEquipo) : 0;
+  const unidadesAPrestar = esElectronicaPrestamo
+    ? (maxElectronica > 0 ? Math.min(Math.max(1, parseInt(loanCantidad, 10) || 1), maxElectronica) : 0)
+    : selectedUnits.length;
 
   // Toggle de selección de unidades en checkboxes
   const handleToggleUnit = (code) => {
@@ -549,7 +559,17 @@ export default function PrestamosView({
       showError('Validación', 'Por favor selecciona un equipo tecnológico.');
       return;
     }
-    if (selectedUnits.length === 0) {
+    if (esElectronicaPrestamo) {
+      const pedida = parseInt(loanCantidad, 10) || 0;
+      if (maxElectronica <= 0) {
+        showError('Sin stock', 'No hay unidades disponibles de este equipo en bodega.');
+        return;
+      }
+      if (pedida < 1 || pedida > maxElectronica) {
+        showError('Validación', `La cantidad debe estar entre 1 y ${maxElectronica}.`);
+        return;
+      }
+    } else if (selectedUnits.length === 0) {
       showError('Validación', 'Debes seleccionar al menos una unidad o placa para realizar el préstamo.');
       return;
     }
@@ -572,7 +592,8 @@ export default function PrestamosView({
     try {
       if (onRegisterLoan) {
         await onRegisterLoan({
-          tipo_item: 'activo',
+          tipo_item: esElectronicaPrestamo ? 'electronica' : 'activo',
+          cantidad: esElectronicaPrestamo ? unidadesAPrestar : 1,
           itemId: selectedEquipoId,
           person: loanPerson,
           solicitante: loanPerson,
@@ -582,7 +603,7 @@ export default function PrestamosView({
           proyecto: loanProyecto,
           expectedReturn: fechaEsperadaNormalizada,
           motive: loanMotive || 'Préstamo para formación y actividades de sede',
-          unitCodes: selectedUnits,
+          unitCodes: esElectronicaPrestamo ? [placaElectronica] : selectedUnits,
         });
       }
 
@@ -592,7 +613,8 @@ export default function PrestamosView({
 
       // Copiar valores para la notificación y generación de acta
       const equipoObj = items.find((it) => it.id === selectedEquipoId);
-      const targetPlacas = [...selectedUnits];
+      const targetPlacas = esElectronicaPrestamo ? [placaElectronica] : [...selectedUnits];
+      const targetCantidad = esElectronicaPrestamo ? unidadesAPrestar : targetPlacas.length;
       const targetCustodio = loanPerson;
       const targetDoc = loanPersonDocumento;
       const targetEmail = loanPersonEmail;
@@ -605,6 +627,7 @@ export default function PrestamosView({
       setShowLoanModal(false);
       setSelectedEquipoId('');
       setSelectedUnits([]);
+      setLoanCantidad(1);
       setLoanPerson('');
       setLoanPersonDocumento('');
       setLoanPersonEmail('');
@@ -614,7 +637,9 @@ export default function PrestamosView({
 
       // Notificación institucional FMO STEAM para Préstamo Retornable
       showLoanSuccess({
-        codigo: targetPlacas.join(', '),
+        codigo: targetCantidad > 1 && esElectronicaPrestamo
+          ? `${targetPlacas[0]} (${targetCantidad} uds.)`
+          : targetPlacas.join(', '),
         custodio: targetCustodio,
         fechaDevolucion: targetFecha,
       });
@@ -626,6 +651,9 @@ export default function PrestamosView({
         itemName: equipoObj?.name || 'Equipo Tecnológico Retornable',
         itemId: selectedEquipoId,
         unitCodes: targetPlacas,
+        cantidad: targetCantidad,
+        qty: targetCantidad,
+        tipo_item: esElectronicaPrestamo ? 'electronica' : 'activo',
         person: targetCustodio,
         solicitante: targetCustodio,
         solicitante_documento: targetDoc,
@@ -2458,11 +2486,40 @@ export default function PrestamosView({
                     onChange={(id) => {
                       setSelectedEquipoId(id);
                       setSelectedUnits([]);
+                      setLoanCantidad(1);
                     }}
                   />
                 </div>
 
-                {selectedEquipoId && (
+                {selectedEquipoId && esElectronicaPrestamo && (
+                  <div className="form-group full">
+                    <label htmlFor="loan-cantidad-electronica">Cantidad a prestar *</label>
+                    {maxElectronica <= 0 ? (
+                      <div className="alert-box-warning">
+                        ⚠️ No hay unidades disponibles de este equipo en bodega.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                        <input
+                          id="loan-cantidad-electronica"
+                          type="number"
+                          min={1}
+                          max={maxElectronica}
+                          step={1}
+                          required
+                          value={loanCantidad}
+                          onChange={(ev) => setLoanCantidad(ev.target.value)}
+                          style={{ width: '110px' }}
+                        />
+                        <span style={{ fontSize: '13px', color: 'var(--muted, #94a3b8)' }}>
+                          Placa <strong className="mono-num">{placaElectronica}</strong> · {maxElectronica} de {currentEquipo.totalUnidades ?? maxElectronica} disponibles
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {selectedEquipoId && !esElectronicaPrestamo && (
                   <div className="form-group full">
                     <label>
                       Unidades y Placas Disponibles (Selecciona al menos una) *
@@ -2603,9 +2660,9 @@ export default function PrestamosView({
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={!selectedEquipoId || selectedUnits.length === 0}
+                  disabled={!selectedEquipoId || unidadesAPrestar === 0}
                 >
-                  Confirmar préstamo ({selectedUnits.length} {selectedUnits.length === 1 ? 'ud.' : 'uds.'})
+                  Confirmar préstamo ({unidadesAPrestar} {unidadesAPrestar === 1 ? 'ud.' : 'uds.'})
                 </button>
               </div>
             </form>
@@ -2888,7 +2945,14 @@ export default function PrestamosView({
                         No has agregado ningún insumo a esta entrega todavía. Selecciona arriba y pulsa <strong>"+ Agregar a la lista"</strong>.
                       </div>
                     ) : (
-                      <table translate="no" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                      <table translate="no" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', tableLayout: 'fixed' }}>
+                        {/* Columnas fijas: el nombre del material se ajusta y el botón Quitar siempre queda visible */}
+                        <colgroup>
+                          <col />
+                          <col style={{ width: '92px' }} />
+                          <col style={{ width: '82px' }} />
+                          <col style={{ width: '48px' }} />
+                        </colgroup>
                         <thead>
                           <tr
                             style={{
@@ -2898,10 +2962,10 @@ export default function PrestamosView({
                               textAlign: 'left',
                             }}
                           >
-                            <th style={{ padding: '8px 12px', fontWeight: 600 }}>Material</th>
-                            <th style={{ padding: '8px 12px', fontWeight: 600, textAlign: 'center' }}>Cantidad a entregar</th>
-                            <th style={{ padding: '8px 12px', fontWeight: 600, textAlign: 'center' }}>Stock restante</th>
-                            <th style={{ padding: '8px 12px', fontWeight: 600, textAlign: 'right' }}>Acción</th>
+                            <th style={{ padding: '8px 10px', fontWeight: 600 }}>Material</th>
+                            <th style={{ padding: '8px 6px', fontWeight: 600, textAlign: 'center' }}>Entregar</th>
+                            <th style={{ padding: '8px 6px', fontWeight: 600, textAlign: 'center' }} title="Stock que queda en bodega después de la entrega">Queda</th>
+                            <th style={{ padding: '8px 6px' }} aria-label="Quitar" />
                           </tr>
                         </thead>
                         <tbody>
@@ -2914,11 +2978,11 @@ export default function PrestamosView({
                                   borderBottom: '1px solid var(--line, rgba(51, 65, 85, 0.5))',
                                 }}
                               >
-                                <td style={{ padding: '8px 12px' }}>
+                                <td style={{ padding: '8px 10px', overflowWrap: 'anywhere' }}>
                                   <div style={{ fontWeight: 600, color: 'var(--text, #f8fafc)' }}>{item.material}</div>
                                   <div style={{ fontFamily: 'var(--mono)', fontSize: '10.5px', color: 'var(--text-dim, #94a3b8)' }}>{item.id}</div>
                                 </td>
-                                <td style={{ padding: '8px 12px', textAlign: 'center' }}>
+                                <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                                   <span
                                     style={{
                                       fontFamily: 'var(--mono)',
@@ -2926,7 +2990,7 @@ export default function PrestamosView({
                                       fontSize: '12.5px',
                                       color: '#84CC16',
                                       backgroundColor: 'rgba(132, 204, 22, 0.12)',
-                                      padding: '2px 8px',
+                                      padding: '2px 6px',
                                       borderRadius: '4px',
                                       border: '1px solid rgba(132, 204, 22, 0.3)',
                                     }}
@@ -2934,26 +2998,27 @@ export default function PrestamosView({
                                     {item.cantidadEntrega} {item.unit}
                                   </span>
                                 </td>
-                                <td style={{ padding: '8px 12px', textAlign: 'center', color: stockRestante <= 5 ? '#eab308' : 'var(--text-dim, #94a3b8)' }}>
+                                <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap', color: stockRestante <= 5 ? '#eab308' : 'var(--text-dim, #94a3b8)' }}>
                                   <span style={{ fontFamily: 'var(--mono)' }}>{stockRestante}</span> {item.unit}
                                 </td>
-                                <td style={{ padding: '8px 12px', textAlign: 'right' }}>
+                                <td style={{ padding: '8px 6px', textAlign: 'center' }}>
                                   <button
                                     type="button"
                                     onClick={() => handleEliminarItemEntrega(item.id)}
-                                    title="Eliminar de la lista"
+                                    title="Quitar de la lista"
+                                    aria-label={`Quitar ${item.material} de la lista`}
                                     style={{
                                       backgroundColor: 'transparent',
-                                      border: '1px solid rgba(239, 68, 68, 0.3)',
+                                      border: '1px solid rgba(239, 68, 68, 0.35)',
                                       color: '#ef4444',
-                                      borderRadius: '6px',
-                                      padding: '4px 8px',
+                                      borderRadius: '8px',
+                                      width: '32px',
+                                      height: '32px',
+                                      padding: 0,
                                       cursor: 'pointer',
-                                      fontSize: '11px',
-                                      fontWeight: 600,
                                       display: 'inline-flex',
                                       alignItems: 'center',
-                                      gap: '4px',
+                                      justifyContent: 'center',
                                       transition: 'all 0.15s ease',
                                     }}
                                     onMouseEnter={(e) => {
@@ -2963,7 +3028,7 @@ export default function PrestamosView({
                                       e.currentTarget.style.backgroundColor = 'transparent';
                                     }}
                                   >
-                                    🗑️ Eliminar
+                                    <Trash2 size={15} />
                                   </button>
                                 </td>
                               </tr>
