@@ -4631,7 +4631,6 @@ export default function InventarioView({
                     const ubicacionTag = e.ubicacion_estante || (e.sede ? e.ubicacion : '');
                     const subcat = e.subcategoria || e.categoria || 'Instrumentación';
                     const cant = Math.max(0, getCantidadDisponible(e, STOCK_DEFAULTS.electronica));
-                    const estadoStock = getEstadoStock(e, STOCK_DEFAULTS.electronica);
                     const estado = e.estado || 'Disponible';
                     const estadoLower = estado.toLowerCase();
                     const isSelected = isQRSelected(code);
@@ -4725,34 +4724,9 @@ export default function InventarioView({
 
                         {/* Cantidad */}
                         <td style={{ padding: '8px 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
-                            <div className="font-semibold text-slate-800 dark:text-slate-100">
-                              <span>{cant}</span>{' '}
-                              <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
-                            </div>
-                            {estadoStock === 'agotado' ? (
-                              <span className="pill vencido" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
-                                Agotado
-                              </span>
-                            ) : estadoStock === 'bajo' ? (
-                              <span
-                                className="pill"
-                                style={{
-                                  background: 'var(--amber-bg)',
-                                  color: 'var(--amber)',
-                                  borderColor: 'var(--amber-border)',
-                                  fontWeight: 700,
-                                  fontSize: '10px',
-                                  padding: '1px 6px',
-                                }}
-                              >
-                                Stock Bajo
-                              </span>
-                            ) : (
-                              <span className="pill ok" style={{ fontWeight: 700, fontSize: '10px', padding: '1px 6px' }}>
-                                Disponible
-                              </span>
-                            )}
+                          <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            <span>{cant}</span>{' '}
+                            <span className="text-xs text-slate-500 font-normal">{cant === 1 ? 'ud.' : 'uds.'}</span>
                           </div>
                         </td>
 
