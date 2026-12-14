@@ -4613,7 +4613,7 @@ export default function InventarioView({
                       SUBCATEGORÍA
                     </th>
                     <th style={{ width: '15%', padding: '10px 8px', textAlign: 'left', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
-                      SEDE / UBICACIÓN
+                      UBICACIÓN FÍSICA
                     </th>
                     <th style={{ width: '10%', padding: '10px 6px', textAlign: 'center', fontSize: '11.5px', fontWeight: 700, color: '#013a52' }}>
                       ESTADO
@@ -4628,6 +4628,7 @@ export default function InventarioView({
                     const code = e.placa || e.code || e.id;
                     const nombre = e.nombre || e.material || e.name || 'Equipo de Electrónica';
                     const sede = e.sede || e.ubicacion || 'Medellín';
+                    const ubicacionTag = e.ubicacion_estante || (e.sede ? e.ubicacion : '');
                     const subcat = e.subcategoria || e.categoria || 'Instrumentación';
                     const cant = Math.max(0, getCantidadDisponible(e, STOCK_DEFAULTS.electronica));
                     const estadoStock = getEstadoStock(e, STOCK_DEFAULTS.electronica);
@@ -4781,39 +4782,26 @@ export default function InventarioView({
                           </div>
                         </td>
 
-                        {/* Sede / Ubicación */}
-                        <td style={{ padding: '8px 8px', verticalAlign: 'middle' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+                        {/* Ubicación Física */}
+                        <td style={{ padding: '0 12px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ minWidth: 0 }}>
                             <span
-                              className="sede-badge municipal truncate block"
+                              className="font-medium text-slate-800 dark:text-slate-200"
                               title={`Sede: ${sede}`}
-                              style={{
-                                maxWidth: '100%',
-                                fontSize: '11px',
-                                padding: '2px 7px',
-                                display: 'inline-block',
-                                lineHeight: '1.25',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
+                              style={{ fontSize: '12.5px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                             >
                               {sede}
                             </span>
-                            {e.ubicacion && (
+                            {ubicacionTag && (
                               <span
-                                className="truncate block"
-                                title={describeUbicacionEstante(e.ubicacion)}
-                                style={{
-                                  fontSize: '11px',
-                                  color: 'var(--text-dim, #6d6e71)',
-                                  maxWidth: '100%',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
+                                className="estante-tag"
+                                title={describeUbicacionEstante(ubicacionTag)}
+                                style={{ maxWidth: '100%', overflow: 'hidden' }}
                               >
-                                {normalizeUbicacionEstante(e.ubicacion)}
+                                <span style={{ flexShrink: 0 }}>📦</span>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {normalizeUbicacionEstante(ubicacionTag)}
+                                </span>
                               </span>
                             )}
                           </div>
