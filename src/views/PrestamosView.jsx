@@ -2572,7 +2572,7 @@ export default function PrestamosView({
         <div className="modal-backdrop" onClick={() => setShowLoanModal(false)}>
           <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Registrar Préstamo de Equipo Tecnológico</h3>
+              <h3>Registrar Préstamo de Equipo Tecnológico y de Electrónica</h3>
               <button
                 type="button"
                 className="close-btn"
@@ -2584,6 +2584,25 @@ export default function PrestamosView({
 
             <form onSubmit={handleSubmitLoan}>
               <div className="modal-body form-grid">
+                <div className="form-group full" style={{ marginBottom: '4px' }}>
+                  <SearchableUserSelect
+                    usuarios={usuarios}
+                    value={loanPerson}
+                    label="Custodio / Solicitante Responsable *"
+                    placeholder="Buscar por nombre completo, cédula o rol..."
+                    onSelectUser={(u) => {
+                      setLoanPerson(u.nombre || u.nombre_completo || '');
+                      setLoanPersonDocumento(u.documento || u.cedula || '');
+                      setLoanPersonEmail(u.email || '');
+                      if (u.sede) setLoanSede(u.sede);
+                    }}
+                    onOpenNewUserModal={() => {
+                      setTargetModalForUser('loan');
+                      setShowNewUserModal(true);
+                    }}
+                  />
+                </div>
+
                 <div className="form-group full">
                   <label>Buscar equipo para agregar al préstamo *</label>
                   <ItemSearchPicker
@@ -2602,25 +2621,6 @@ export default function PrestamosView({
                     seleccion={seleccionPrestamo}
                     onChange={setSeleccionPrestamo}
                     onEnfocarEquipo={setSelectedEquipoId}
-                  />
-                </div>
-
-                <div className="form-group full" style={{ marginBottom: '4px' }}>
-                  <SearchableUserSelect
-                    usuarios={usuarios}
-                    value={loanPerson}
-                    label="Custodio / Solicitante Responsable *"
-                    placeholder="Buscar por nombre completo, cédula o rol..."
-                    onSelectUser={(u) => {
-                      setLoanPerson(u.nombre || u.nombre_completo || '');
-                      setLoanPersonDocumento(u.documento || u.cedula || '');
-                      setLoanPersonEmail(u.email || '');
-                      if (u.sede) setLoanSede(u.sede);
-                    }}
-                    onOpenNewUserModal={() => {
-                      setTargetModalForUser('loan');
-                      setShowNewUserModal(true);
-                    }}
                   />
                 </div>
 
