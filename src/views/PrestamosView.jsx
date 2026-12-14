@@ -2755,92 +2755,24 @@ export default function PrestamosView({
 
             <form onSubmit={handleSubmitDelivery}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {/* 1. DATOS GENERALES DE LA ENTREGA */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {/* Selector con búsqueda de Custodio / Responsable */}
-                  <div>
-                    <SearchableUserSelect
-                      usuarios={usuarios}
-                      value={deliveryPerson}
-                      label="Persona Que Recibe (Custodio / Formador Líder) *"
-                      placeholder="Buscar por nombre completo, cédula o rol..."
-                      onSelectUser={(u) => {
-                        setDeliveryPerson(u.nombre || u.nombre_completo || '');
-                        setDeliveryPersonDocumento(u.documento || u.cedula || '');
-                        setDeliveryPersonEmail(u.email || '');
-                        if (u.sede) setDeliverySede(u.sede);
-                      }}
-                      onOpenNewUserModal={() => {
-                        setTargetModalForUser('delivery');
-                        setShowNewUserModal(true);
-                      }}
-                    />
-                  </div>
-
-                  {/* Fila intermedia: Sede y Proyecto STEAM */}
-                  <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '12px', margin: 0 }}>
-                    <div className="form-group" style={{ margin: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600 }}>Sede O Municipio De Destino *</label>
-                        {(isAdmin || isSupervisor) && (
-                          <button
-                            type="button"
-                            onClick={() => setShowSedeModal(true)}
-                            style={{ background: 'none', border: 'none', color: '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                          >
-                            + Nueva
-                          </button>
-                        )}
-                      </div>
-                      <select
-                        required
-                        value={deliverySede}
-                        onChange={(e) => setDeliverySede(e.target.value)}
-                        style={{ width: '100%' }}
-                      >
-                        {sedesList.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-group" style={{ margin: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600 }}>Proyecto STEAM (opcional)</label>
-                        <button
-                          type="button"
-                          onClick={() => setShowProyectoModal(true)}
-                          style={{ background: 'none', border: 'none', color: '#84CC16', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                        >
-                          + Nuevo
-                        </button>
-                      </div>
-                      <select
-                        value={deliveryProyecto}
-                        onChange={(e) => setDeliveryProyecto(e.target.value)}
-                        style={{ width: '100%' }}
-                      >
-                        <option value="">-- Ninguno / General --</option>
-                        {proyectosList.map((proj) => (
-                          <option key={proj.id || proj.nombre} value={proj.nombre}>
-                            {proj.nombre} {proj.sede_municipio || proj.municipio ? `(${proj.sede_municipio || proj.municipio})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Motivo de la entrega */}
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label style={{ fontSize: '12px', fontWeight: 600 }}>Motivo De La Entrega</label>
-                    <input
-                      maxLength={140}
-                      placeholder="Ej. Armado de robots seguidores o semilleros"
-                      value={deliveryMotive}
-                      onChange={(e) => setDeliveryMotive(e.target.value)}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
+                {/* 1. CUSTODIO / RESPONSABLE */}
+                <div>
+                  <SearchableUserSelect
+                    usuarios={usuarios}
+                    value={deliveryPerson}
+                    label="Persona Que Recibe (Custodio / Formador Líder) *"
+                    placeholder="Buscar por nombre completo, cédula o rol..."
+                    onSelectUser={(u) => {
+                      setDeliveryPerson(u.nombre || u.nombre_completo || '');
+                      setDeliveryPersonDocumento(u.documento || u.cedula || '');
+                      setDeliveryPersonEmail(u.email || '');
+                      if (u.sede) setDeliverySede(u.sede);
+                    }}
+                    onOpenNewUserModal={() => {
+                      setTargetModalForUser('delivery');
+                      setShowNewUserModal(true);
+                    }}
+                  />
                 </div>
 
                 {/* 2. SECCIÓN: LISTA DE INSUMOS A ENTREGAR */}
@@ -3088,6 +3020,74 @@ export default function PrestamosView({
                         </tbody>
                       </table>
                     )}
+                  </div>
+                </div>
+
+                {/* 3. DATOS GENERALES DE DESTINO Y MOTIVO */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {/* Fila intermedia: Sede y Proyecto STEAM */}
+                  <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '12px', margin: 0 }}>
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600 }}>Sede O Municipio De Destino *</label>
+                        {(isAdmin || isSupervisor) && (
+                          <button
+                            type="button"
+                            onClick={() => setShowSedeModal(true)}
+                            style={{ background: 'none', border: 'none', color: '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                          >
+                            + Nueva
+                          </button>
+                        )}
+                      </div>
+                      <select
+                        required
+                        value={deliverySede}
+                        onChange={(e) => setDeliverySede(e.target.value)}
+                        style={{ width: '100%' }}
+                      >
+                        {sedesList.map((s) => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600 }}>Proyecto STEAM (opcional)</label>
+                        <button
+                          type="button"
+                          onClick={() => setShowProyectoModal(true)}
+                          style={{ background: 'none', border: 'none', color: '#84CC16', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                        >
+                          + Nuevo
+                        </button>
+                      </div>
+                      <select
+                        value={deliveryProyecto}
+                        onChange={(e) => setDeliveryProyecto(e.target.value)}
+                        style={{ width: '100%' }}
+                      >
+                        <option value="">-- Ninguno / General --</option>
+                        {proyectosList.map((proj) => (
+                          <option key={proj.id || proj.nombre} value={proj.nombre}>
+                            {proj.nombre} {proj.sede_municipio || proj.municipio ? `(${proj.sede_municipio || proj.municipio})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Motivo de la entrega */}
+                  <div className="form-group" style={{ margin: 0 }}>
+                    <label style={{ fontSize: '12px', fontWeight: 600 }}>Motivo De La Entrega</label>
+                    <input
+                      maxLength={140}
+                      placeholder="Ej. Armado de robots seguidores o semilleros"
+                      value={deliveryMotive}
+                      onChange={(e) => setDeliveryMotive(e.target.value)}
+                      style={{ width: '100%' }}
+                    />
                   </div>
                 </div>
               </div>
