@@ -4631,12 +4631,17 @@ export default function InventarioView({
                     const ubicacionTag = e.ubicacion_estante || (e.sede ? e.ubicacion : '');
                     const subcat = e.subcategoria || e.categoria || 'Instrumentación';
                     const cant = Math.max(0, getCantidadDisponible(e, STOCK_DEFAULTS.electronica));
+                    const isZero = getEstadoStock(e, STOCK_DEFAULTS.electronica) === 'agotado';
                     const estado = e.estado || 'Disponible';
                     const estadoLower = estado.toLowerCase();
                     const isSelected = isQRSelected(code);
 
                     return (
-                      <tr key={code} className={isSelected ? 'bg-[#abd037]/10' : ''} style={{ borderBottom: '1px solid var(--line, #e2e8f0)' }}>
+                      <tr
+                        key={code}
+                        className={`${isZero ? 'row-critical' : ''} ${isSelected ? 'bg-[#abd037]/10' : ''} transition-colors`.trim()}
+                        style={{ borderBottom: '1px solid var(--line, #e2e8f0)' }}
+                      >
                         {/* Checkbox */}
                         <td style={{ width: '42px', textAlign: 'center', padding: '8px 4px', verticalAlign: 'middle' }}>
                           <input
