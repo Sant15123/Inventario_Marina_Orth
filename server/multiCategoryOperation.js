@@ -10,11 +10,17 @@ const consolidateInputItems = (rawItems = []) => {
   const equipos = [];
   const equiposSeen = new Set();
   const qtyByKey = new Map();
+  let hasMobiliario = false;
 
   for (const it of Array.isArray(rawItems) ? rawItems : []) {
     if (!it || typeof it !== 'object') continue;
     const categoriaKey = String(it.categoriaKey || '').trim().toLowerCase();
     const qty = Math.max(1, parseInt(it.cantidad ?? it.cantidadEntrega, 10) || 1);
+
+    if (categoriaKey === 'mobiliario') {
+      hasMobiliario = true;
+      continue;
+    }
 
     if (categoriaKey === 'equipos') {
       const placa = String(it.placa || it.code || it.id || '').trim();
@@ -30,7 +36,7 @@ const consolidateInputItems = (rawItems = []) => {
       continue;
     }
 
-    if (['electronica', 'mobiliario', 'consumibles', 'papeleria'].includes(categoriaKey)) {
+    if (['electronica', 'consumibles', 'papeleria'].includes(categoriaKey)) {
       const code = String(it.rawId || it.placa || it.code || it.id || '').trim();
       if (!code) continue;
       const mapKey = `${categoriaKey}:${code.toUpperCase()}`;
@@ -49,18 +55,16 @@ const consolidateInputItems = (rawItems = []) => {
   }
 
   const electronica = [];
-  const mobiliario = [];
   const consumibles = [];
   const papeleria = [];
 
   for (const entry of qtyByKey.values()) {
     if (entry.categoriaKey === 'electronica') electronica.push(entry);
-    else if (entry.categoriaKey === 'mobiliario') mobiliario.push(entry);
     else if (entry.categoriaKey === 'consumibles') consumibles.push(entry);
     else if (entry.categoriaKey === 'papeleria') papeleria.push(entry);
   }
 
-  return { equipos, electronica, mobiliario, consumibles, papeleria };
+  return { equipos, electronica, consumibles, papeleria, hasMobiliario };
 };
 
 const writeHistorialSafeTx = async (client, insertDynamicRow, entry) => {
@@ -127,10 +131,20 @@ export async function executeMultiCategoryOperation(
   }
 
   const grouped = consolidateInputItems(body.items);
+  if (grouped.hasMobiliario) {
+    return {
+      status: 400,
+      payload: {
+        success: false,
+        code: 'CATEGORY_NOT_LOANABLE',
+        message: 'El módulo de Mobiliario no admite préstamos ni entregas.',
+      },
+    };
+  }
+
   const totalCount =
     grouped.equipos.length +
     grouped.electronica.length +
-    grouped.mobiliario.length +
     grouped.consumibles.length +
     grouped.papeleria.length;
 
@@ -250,69 +264,6 @@ export async function executeMultiCategoryOperation(
       }
 
       validatedElectronica.push({ row, req: reqEle, libres });
-    }
-
-    const validatedMobiliario = [];
-    for (const reqMob of grouped.mobiliario) {
-      const res = await client.query(
-        'SELECT * FROM mobiliario WHERE LOWER(placa) = LOWER($1) OR id::text = $1 FOR UPDATE',
-        [reqMob.code]
-      );
-      if ((res.rows || []).length === 0) {
-        await client.query('ROLLBACK');
-        return {
-          status: 409,
-          payload: {
-            success: false,
-            code: 'ITEM_NOT_FOUND',
-            failedItem: reqMob,
-            message: `El mobiliario "${reqMob.nombre}" (${reqMob.code}) no existe en la base de datos.`,
-          },
-        };
-      }
-      const row = res.rows[0];
-      const stLower = normalizeLower(row.estado_conservacion || row.estado || 'Bueno');
-      if (/baja|dañ|malo|inserv/.test(stLower)) {
-        await client.query('ROLLBACK');
-        return {
-          status: 409,
-          payload: {
-            success: false,
-            code: 'INSUFFICIENT_STOCK',
-            failedItem: reqMob,
-            message: `El mobiliario "${row.nombre || reqMob.nombre}" (${row.placa}) no está apto para préstamo (${row.estado_conservacion}).`,
-          },
-        };
-      }
-
-      const loansRes = await client.query(
-        `SELECT COALESCE(SUM(GREATEST(1, COALESCE(cantidad, 1))), 0) AS prestadas
-         FROM prestamos
-         WHERE LOWER(placa_activo) = LOWER($1)
-           AND LOWER(COALESCE(estado, 'activo')) NOT IN ('devuelto', 'cancelado', 'anulado', 'cerrado')`,
-        [row.placa]
-      );
-      const prestadas = parseInt(loansRes.rows[0]?.prestadas || '0', 10) || 0;
-      const totalUnidades =
-        row.cantidad !== undefined && row.cantidad !== null && row.cantidad !== ''
-          ? Math.max(0, parseInt(row.cantidad, 10) || 0)
-          : 1;
-      const libres = Math.max(0, totalUnidades - prestadas);
-
-      if (libres < reqMob.cantidad) {
-        await client.query('ROLLBACK');
-        return {
-          status: 409,
-          payload: {
-            success: false,
-            code: 'INSUFFICIENT_STOCK',
-            failedItem: reqMob,
-            message: `Stock insuficiente para "${row.nombre || reqMob.nombre}" (${row.placa}): solicitaste ${reqMob.cantidad}, disponibles ${libres}.`,
-          },
-        };
-      }
-
-      validatedMobiliario.push({ row, req: reqMob, libres });
     }
 
     const validatedConsumibles = [];
@@ -478,64 +429,7 @@ export async function executeMultiCategoryOperation(
       if (histRow) historialRegistrado.push(histRow);
     }
 
-    // 3. Mobiliario (1 fila de préstamo por unidad)
-    for (const { row, req } of validatedMobiliario) {
-      for (let i = 0; i < req.cantidad; i++) {
-        try {
-          await client.query('SAVEPOINT sp_mob_prestamo');
-          const inserted = await insertDynamicRow(client, 'prestamos', {
-            placa_activo: row.placa,
-            solicitante: custodio,
-            solicitante_documento: documento,
-            sede,
-            motivo: motivoPrestamo,
-            fecha_salida: fechaSalida,
-            fecha_devolucion_esperada: fechaDevolucion,
-            estado: 'Activo',
-            tipo_item: 'mobiliario',
-            cantidad: 1,
-          });
-          await client.query('RELEASE SAVEPOINT sp_mob_prestamo');
-          prestamosCreados.push(inserted);
-        } catch (mobErr) {
-          try {
-            await client.query('ROLLBACK TO SAVEPOINT sp_mob_prestamo');
-          } catch (_) {}
-          await client.query('ROLLBACK');
-          const msgFk = mobErr?.code === '23503'
-            ? `La tabla prestamos tiene una restricción de llave foránea hacia activos que impide registrar "${row.nombre}" (${row.placa}).`
-            : (mobErr?.message || `No fue posible registrar el préstamo de mobiliario "${row.nombre}" (${row.placa}).`);
-          return {
-            status: 409,
-            payload: {
-              success: false,
-              code: 'MOBILIARIO_PRESTAMO_CONSTRAINT',
-              failedItem: req,
-              message: msgFk,
-            },
-          };
-        }
-      }
-
-      const histRow = await writeHistorialSafeTx(client, insertDynamicRow, {
-        tipo: 'Préstamo',
-        elemento: row.nombre || `Mobiliario (${row.placa})`,
-        elemento_nombre: row.nombre || `Mobiliario (${row.placa})`,
-        id_referencia: row.placa,
-        placa_o_id: row.placa,
-        codigo: row.placa,
-        cantidad: req.cantidad,
-        responsable: custodio,
-        documento_responsable: documento,
-        sede,
-        motivo: motivoPrestamo,
-        detalles: motivoPrestamo,
-        fecha: nowIso,
-      });
-      if (histRow) historialRegistrado.push(histRow);
-    }
-
-    // 4. Consumibles + Papelería (Remisión agrupada única)
+    // 3. Consumibles + Papelería (Remisión agrupada única)
     let remisionCreada = null;
     let remTotalItems = 0;
     let remTotalUnidades = 0;

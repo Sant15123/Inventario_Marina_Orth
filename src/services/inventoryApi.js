@@ -1291,6 +1291,13 @@ export const inventoryApi = {
         : null;
     const rawItems = Array.isArray(payload.items) ? payload.items : [];
 
+    if (rawItems.some((it) => String(it?.categoriaKey || '').trim().toLowerCase() === 'mobiliario')) {
+      const err = new Error('El módulo de Mobiliario no admite préstamos ni entregas.');
+      err.status = 400;
+      err.code = 'CATEGORY_NOT_LOANABLE';
+      throw err;
+    }
+
     // 1. Intentar primero el endpoint atómico transaccional en backend Express
     try {
       const json = await request('/operaciones/multi-categoria', {
@@ -1319,7 +1326,7 @@ export const inventoryApi = {
         status === 403 ||
         status === 409 ||
         status === 422 ||
-        ['INSUFFICIENT_STOCK', 'ITEM_NOT_FOUND', 'VALIDATION_ERROR', 'EMPTY_CART', 'MOBILIARIO_PRESTAMO_CONSTRAINT'].includes(code)
+        ['INSUFFICIENT_STOCK', 'ITEM_NOT_FOUND', 'VALIDATION_ERROR', 'EMPTY_CART', 'CATEGORY_NOT_LOANABLE'].includes(code)
       ) {
         throw apiErr;
       }
@@ -1337,7 +1344,7 @@ export const inventoryApi = {
 
     // Consolidar cantidades por módulo/código
     const equiposReq = [];
-    const qtyBuckets = { electronica: new Map(), mobiliario: new Map(), consumibles: new Map(), papeleria: new Map() };
+    const qtyBuckets = { electronica: new Map(), consumibles: new Map(), papeleria: new Map() };
     const eqSeen = new Set();
 
     for (const it of rawItems) {
@@ -1361,18 +1368,16 @@ export const inventoryApi = {
     }
 
     const electronicaReq = [...qtyBuckets.electronica.values()];
-    const mobiliarioReq = [...qtyBuckets.mobiliario.values()];
     const consumiblesReq = [...qtyBuckets.consumibles.values()];
     const papeleriaReq = [...qtyBuckets.papeleria.values()];
 
     // Consultar estado fresco en Supabase/API antes de escribir
-    const [activosFresh, electronicaFresh, mobiliarioFresh, consumiblesFresh, papeleriaFresh, prestamosFresh] = await Promise.all([
+    const [activosFresh, electronicaFresh, consumiblesFresh, papeleriaFresh, prestamosFresh] = await Promise.all([
       equiposReq.length > 0 ? inventoryApi.getActivos().catch(() => []) : Promise.resolve([]),
       electronicaReq.length > 0 ? inventoryApi.getEquiposElectronica().catch(() => []) : Promise.resolve([]),
-      mobiliarioReq.length > 0 ? inventoryApi.getMobiliario().catch(() => []) : Promise.resolve([]),
       consumiblesReq.length > 0 ? inventoryApi.getConsumibles().catch(() => []) : Promise.resolve([]),
       papeleriaReq.length > 0 ? inventoryApi.getPapeleria().catch(() => []) : Promise.resolve([]),
-      (electronicaReq.length > 0 || mobiliarioReq.length > 0) ? inventoryApi.getPrestamos().catch(() => []) : Promise.resolve([]),
+      electronicaReq.length > 0 ? inventoryApi.getPrestamos().catch(() => []) : Promise.resolve([]),
     ]);
 
     const prestadasPorPlaca = new Map();
@@ -1420,33 +1425,6 @@ export const inventoryApi = {
         err.status = 409;
         throw err;
       }
-    }
-
-    // Validar mobiliario
-    const mobiliarioValidated = [];
-    for (const reqMob of mobiliarioReq) {
-      const found = (mobiliarioFresh || []).find(
-        (m) => String(m?.placa || '').toUpperCase().trim() === reqMob.code.toUpperCase() || String(m?.id || '') === reqMob.code
-      );
-      if (!found) {
-        const err = new Error(`El mobiliario "${reqMob.nombre}" (${reqMob.code}) no se encontró en el catálogo.`);
-        err.status = 409;
-        throw err;
-      }
-      if (/baja|dañ|malo|inserv/.test(String(found.estado_conservacion || found.estado || '').toLowerCase())) {
-        const err = new Error(`El mobiliario "${found.nombre || reqMob.nombre}" (${found.placa}) no está apto para préstamo.`);
-        err.status = 409;
-        throw err;
-      }
-      const total = found.cantidad !== undefined && found.cantidad !== null ? Math.max(0, parseInt(found.cantidad, 10) || 0) : 1;
-      const prestadas = prestadasPorPlaca.get(String(found.placa || reqMob.code).toUpperCase()) || 0;
-      const libres = Math.max(0, total - prestadas);
-      if (libres < reqMob.cantidad) {
-        const err = new Error(`Stock insuficiente para "${found.nombre || reqMob.nombre}" (${found.placa}): solicitaste ${reqMob.cantidad}, disponibles ${libres}.`);
-        err.status = 409;
-        throw err;
-      }
-      mobiliarioValidated.push({ row: found, req: reqMob });
     }
 
     // Validar consumibles
@@ -1527,53 +1505,6 @@ export const inventoryApi = {
         fecha_devolucion_esperada: fechaDevolucion,
       });
       totalPrestamos += unitCodes.length;
-    }
-
-    if (mobiliarioValidated.length > 0 && supabase) {
-      for (const { row, req } of mobiliarioValidated) {
-        const placaMob = row.placa || req.code;
-        const rowsToInsert = Array.from({ length: req.cantidad }, () => ({
-          placa_activo: placaMob,
-          solicitante: custodio,
-          sede,
-          motivo: motivoPrestamo,
-          fecha_salida: fechaSalida,
-          fecha_devolucion_esperada: fechaDevolucion,
-          estado: 'Activo',
-          tipo_item: 'mobiliario',
-          cantidad: 1,
-        }));
-        let { error: mobErr } = await supabase.from('prestamos').insert(rowsToInsert);
-        if (mobErr && (mobErr.code === 'PGRST204' || String(mobErr.message || '').includes('column'))) {
-          const minimalRows = Array.from({ length: req.cantidad }, () => ({
-            placa_activo: placaMob,
-            solicitante: custodio,
-            sede,
-            motivo: motivoPrestamo,
-            fecha_salida: fechaSalida,
-            fecha_devolucion_esperada: fechaDevolucion,
-            estado: 'Activo',
-          }));
-          const retry = await supabase.from('prestamos').insert(minimalRows);
-          mobErr = retry.error;
-        }
-        if (mobErr) {
-          throw new Error(mobErr.message || `No fue posible registrar el préstamo de "${row.nombre || placaMob}".`);
-        }
-        totalPrestamos += req.cantidad;
-        try {
-          await registrarAuditoria({
-            tipo: 'Préstamo',
-            elemento: row.nombre || req.nombre,
-            id_referencia: placaMob,
-            cantidad: req.cantidad,
-            responsable: custodio,
-            preserveResponsable: true,
-            sede,
-            motivo: motivoPrestamo,
-          });
-        } catch (_) {}
-      }
     }
 
     if (consumiblesValidated.length > 0) {

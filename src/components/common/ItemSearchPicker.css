@@ -324,12 +324,6 @@ html.dark .siga-picker__search {
   border-color: rgba(115, 71, 156, 0.35);
 }
 
-.siga-picker__cat-badge.is-mobiliario {
-  background: rgba(217, 119, 6, 0.12);
-  color: #b45309;
-  border-color: rgba(217, 119, 6, 0.35);
-}
-
 [data-theme="dark"] .siga-picker__cat-badge.is-equipos,
 html.dark .siga-picker__cat-badge.is-equipos {
   background: rgba(0, 171, 204, 0.2);
@@ -356,13 +350,6 @@ html.dark .siga-picker__cat-badge.is-papeleria {
   background: rgba(192, 132, 252, 0.2);
   color: #e9d5ff;
   border-color: rgba(192, 132, 252, 0.42);
-}
-
-[data-theme="dark"] .siga-picker__cat-badge.is-mobiliario,
-html.dark .siga-picker__cat-badge.is-mobiliario {
-  background: rgba(245, 158, 11, 0.2);
-  color: #fde68a;
-  border-color: rgba(245, 158, 11, 0.42);
 }
 
 .siga-picker__stock {

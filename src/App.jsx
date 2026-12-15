@@ -259,7 +259,6 @@ function App() {
   // (la tabla de Préstamos y Entregas se arma con estos registros, no con el historial)
   const [entregasRegistradas, setEntregasRegistradas] = useState(null);
   const [papeleriaCatalog, setPapeleriaCatalog] = useState([]);
-  const [mobiliarioCatalog, setMobiliarioCatalog] = useState([]);
   const [sedesList, setSedesList] = useState([]);
 
   // Cargar datos reales desde Supabase / PostgreSQL con hasta 3 reintentos automáticos y AbortController
@@ -347,7 +346,7 @@ function App() {
 
         try {
 
-          const [activosData, electronicaData, consumiblesData, papeleriaData, mobiliarioData, prestamosData, entregasData, remisionesData, historialData, sedesData] = await Promise.all([
+          const [activosData, electronicaData, consumiblesData, papeleriaData, prestamosData, entregasData, remisionesData, historialData, sedesData] = await Promise.all([
             inventoryApi.getActivos({ signal }),
             inventoryApi.getEquiposElectronica({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
@@ -358,11 +357,6 @@ function App() {
             inventoryApi.getPapeleria({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudo cargar papelería:', err.message);
-              return [];
-            }),
-            inventoryApi.getMobiliario({ signal }).catch((err) => {
-              if (signal.aborted || err?.name === 'AbortError') throw err;
-              console.warn('Aviso: no se pudo cargar mobiliario:', err.message);
               return [];
             }),
             inventoryApi.getPrestamos({ signal }),
@@ -525,7 +519,7 @@ function App() {
             });
           }
 
-          // Unidades prestadas por placa (préstamos sin devolver), compartidas entre electrónica y mobiliario
+          // Unidades prestadas por placa (préstamos sin devolver), usadas por equipos de electrónica
           const prestadasPorPlaca = new Map();
           (Array.isArray(prestamosData) ? prestamosData : []).forEach((p) => {
             const estadoPrestamo = String(p.estado || 'Activo').toLowerCase().trim();
@@ -541,22 +535,6 @@ function App() {
           });
           (Array.isArray(electronicaData) ? electronicaData : []).forEach((e) => {
             if (e?.placa && e?.nombre) nombrePorPlaca.set(String(e.placa).toUpperCase().trim(), e.nombre);
-          });
-
-          const mobiliarioNormalizado = (Array.isArray(mobiliarioData) ? mobiliarioData : []).map((m) => {
-            const placaMob = String(m.placa || m.codigo || m.id || '').trim();
-            const totalUnidades = Math.max(1, parseInt(m.cantidad, 10) || 1);
-            const unidadesPrestadas = prestadasPorPlaca.get(placaMob.toUpperCase()) || 0;
-            const estadoMob = String(m.estado_conservacion || m.estado || '').toLowerCase();
-            const fueraDeServicio = /baja|dañ|malo|inserv/.test(estadoMob);
-            if (placaMob && m?.nombre) nombrePorPlaca.set(placaMob.toUpperCase(), m.nombre);
-            return {
-              ...m,
-              placa: placaMob,
-              totalUnidades,
-              unidadesPrestadas,
-              disponible: fueraDeServicio ? 0 : Math.max(0, totalUnidades - unidadesPrestadas),
-            };
           });
 
           // Mapear equipos de electrónica reutilizables e instrumentación (SIGA-FMO)
@@ -614,7 +592,6 @@ function App() {
           );
           setItems(sortedItems);
           setPapeleriaCatalog(Array.isArray(papeleriaData) ? papeleriaData : []);
-          setMobiliarioCatalog(mobiliarioNormalizado);
 
           const newMovs = [];
           const historialKeys = new Set();
@@ -1744,7 +1721,6 @@ function App() {
                         <PrestamosView
                           items={filteredItems}
                           papeleriaItems={papeleriaCatalog}
-                          mobiliarioItems={mobiliarioCatalog}
                           movements={filteredMovements}
                           entregas={filteredEntregas}
                           loading={loading}

@@ -183,7 +183,7 @@ export default function CarritoMultiCategoria({
           <div className="siga-cart__empty">
             <PackageOpen size={18} aria-hidden="true" />
             <span>
-              Activa una o más categorías arriba y busca los ítems que necesites. Puedes mezclar equipos retornables, mobiliario, consumibles y papelería en la misma operación.
+              Activa una o más categorías arriba y busca los ítems que necesites. Puedes mezclar equipos retornables, consumibles y papelería en la misma operación.
             </span>
           </div>
         ) : (

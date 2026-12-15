@@ -111,7 +111,6 @@ const renderTipoSolicitud = (solicitud) => {
 export default function PrestamosView({
   items = [],
   papeleriaItems = [],
-  mobiliarioItems = [],
   movements = [],
   entregas = null,
   sedes: propSedes,
@@ -481,12 +480,10 @@ export default function PrestamosView({
   const [showNewUserModal, setShowNewUserModal] = useState(false);
   const [targetModalForUser, setTargetModalForUser] = useState('operacion'); // 'operacion' | 'editLoan'
 
-  // Respaldo de carga local de papelería/mobiliario por si PrestamosView se monta aislado
+  // Respaldo de carga local de papelería por si PrestamosView se monta aislado
   const [localPapeleriaItems, setLocalPapeleriaItems] = useState([]);
-  const [localMobiliarioItems, setLocalMobiliarioItems] = useState([]);
 
   const effectivePapeleria = Array.isArray(papeleriaItems) && papeleriaItems.length > 0 ? papeleriaItems : localPapeleriaItems;
-  const effectiveMobiliario = Array.isArray(mobiliarioItems) && mobiliarioItems.length > 0 ? mobiliarioItems : localMobiliarioItems;
 
   const abrirModalOperacion = async (categoriasIniciales = ['equipos', 'electronica']) => {
     setCategoriasActivas(
@@ -503,11 +500,6 @@ export default function PrestamosView({
     if ((!papeleriaItems || papeleriaItems.length === 0) && localPapeleriaItems.length === 0) {
       inventoryApi.getPapeleria().then((res) => {
         if (Array.isArray(res)) setLocalPapeleriaItems(res);
-      }).catch(() => { });
-    }
-    if ((!mobiliarioItems || mobiliarioItems.length === 0) && localMobiliarioItems.length === 0) {
-      inventoryApi.getMobiliario().then((res) => {
-        if (Array.isArray(res)) setLocalMobiliarioItems(res);
       }).catch(() => { });
     }
   };
@@ -545,16 +537,14 @@ export default function PrestamosView({
   // Entregas tal como están registradas en la base de datos; el historial solo como respaldo
   const recentDeliveries = Array.isArray(entregas) ? entregas : movements.filter((m) => m.type === 'entrega');
 
-  // Catálogo unificado multi-categoría (5 categorías simultáneas)
+  // Catálogo unificado multi-categoría (4 categorías simultáneas)
   const multiCategoryCatalog = useMemo(
     () =>
       buildMultiCategoryCatalog({
         items,
         papeleriaItems: effectivePapeleria,
-        mobiliarioItems: effectiveMobiliario,
-        activeLoans: rawActiveLoans,
       }),
-    [items, effectivePapeleria, effectiveMobiliario, rawActiveLoans]
+    [items, effectivePapeleria]
   );
 
   const disponiblesPorCategoria = useMemo(
@@ -2686,7 +2676,7 @@ export default function PrestamosView({
                   />
                   <small className="help-text">
                     {resumenOperacion.esMixto
-                      ? 'Aplica únicamente a los ítems en préstamo retornable (equipos y mobiliario); consumibles y papelería quedan como entrega.'
+                      ? 'Aplica únicamente a los ítems en préstamo retornable (equipos tecnológicos y de electrónica); consumibles y papelería quedan como entrega.'
                       : 'Opcional. No se permiten fechas anteriores a hoy.'}
                   </small>
                 </div>
@@ -3124,15 +3114,7 @@ export default function PrestamosView({
       {prestamoParaActa && (
         <ModalActaPrestamo
           loanData={prestamoParaActa}
-          itemsCatalog={[
-            ...(Array.isArray(items) ? items : []),
-            ...effectiveMobiliario.map((m) => ({
-              ...m,
-              name: m.nombre || m.name,
-              category: m.categoria || 'Mobiliario',
-              modelo: m.dimensiones || m.material || '',
-            })),
-          ]}
+          itemsCatalog={items}
           usuarios={usuarios}
           allActiveLoans={rawActiveLoans}
           onClose={() => setPrestamoParaActa(null)}

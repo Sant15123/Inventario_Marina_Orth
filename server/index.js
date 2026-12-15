@@ -1628,7 +1628,7 @@ app.post('/api/contenedores/normalizar-inventario', async (req, res) => {
   }
 });
 
-// GET /api/prestamos - Lista historial de préstamos (resuelve nombre en activos, electrónica y mobiliario)
+// GET /api/prestamos - Lista historial de préstamos (resuelve nombre en activos y electrónica)
 app.get('/api/prestamos', async (req, res) => {
   try {
     const query = `
@@ -1650,14 +1650,6 @@ app.get('/api/prestamos', async (req, res) => {
         const elecRes = await pool.query('SELECT placa, nombre, marca, modelo FROM equipos_electronica');
         for (const r of elecRes.rows || []) {
           if (r.placa) extraMap.set(String(r.placa).trim().toLowerCase(), r);
-        }
-      } catch (_) {}
-      try {
-        const mobRes = await pool.query('SELECT placa, nombre, material AS marca, dimensiones AS modelo FROM mobiliario');
-        for (const r of mobRes.rows || []) {
-          if (r.placa && !extraMap.has(String(r.placa).trim().toLowerCase())) {
-            extraMap.set(String(r.placa).trim().toLowerCase(), r);
-          }
         }
       } catch (_) {}
 
@@ -1702,7 +1694,7 @@ app.post('/api/operaciones/multi-categoria', async (req, res) => {
   }
 });
 
-// 5. POST /api/prestamos - Registra uno o varios préstamos en transacción (activos, electrónica o mobiliario)
+// 5. POST /api/prestamos - Registra uno o varios préstamos en transacción (activos o electrónica)
 app.post('/api/prestamos', async (req, res) => {
   const client = await pool.connect();
   try {
@@ -1755,12 +1747,7 @@ app.post('/api/prestamos', async (req, res) => {
         items.push({ categoriaKey: 'electronica', placa: elecRes.rows[0].placa, nombre: elecRes.rows[0].nombre, cantidad: count });
         continue;
       }
-      const mobRes = await client.query('SELECT placa, nombre FROM mobiliario WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
-      if ((mobRes.rows || []).length > 0) {
-        items.push({ categoriaKey: 'mobiliario', placa: mobRes.rows[0].placa, nombre: mobRes.rows[0].nombre, cantidad: count });
-        continue;
-      }
-      const fallbackCat = tipo_item === 'electronica' ? 'electronica' : (tipo_item === 'mobiliario' ? 'mobiliario' : 'equipos');
+      const fallbackCat = tipo_item === 'electronica' ? 'electronica' : 'equipos';
       items.push({ categoriaKey: fallbackCat, placa, nombre: placa, cantidad: count });
     }
 
@@ -1843,9 +1830,6 @@ const devolverPrestamosEnTx = async (client, ids = []) => {
         if (elecRes.rows[0]?.nombre) {
           nombreItem = elecRes.rows[0].nombre;
           touchedPlacasElectronica.add(placa);
-        } else {
-          const mobRes = await client.query('SELECT nombre FROM mobiliario WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
-          if (mobRes.rows[0]?.nombre) nombreItem = mobRes.rows[0].nombre;
         }
       }
     }

@@ -1,7 +1,7 @@
 /**
  * Dominio puro para operaciones multi-categoría en Préstamos y Entregas (SIGA-FMO).
- * Permite combinar Equipos Tecnológicos, Equipos de Electrónica, Consumibles de Robótica,
- * Papelería y Mobiliario dentro de una sola operación sin dependencias de DOM ni red.
+ * Permite combinar Equipos Tecnológicos, Equipos de Electrónica, Consumibles de Robótica
+ * y Papelería dentro de una sola operación sin dependencias de DOM ni red.
  */
 
 export const CATEGORIAS_OPERACION = Object.freeze([
@@ -41,15 +41,6 @@ export const CATEGORIAS_OPERACION = Object.freeze([
     tipoOperacion: 'entrega',
     color: '#73479C',
   }),
-  Object.freeze({
-    key: 'mobiliario',
-    label: 'Mobiliario',
-    shortLabel: 'Mobiliario',
-    badgeLabel: 'Mobiliario',
-    modoSeleccion: 'cantidad',
-    tipoOperacion: 'prestamo',
-    color: '#D97706',
-  }),
 ]);
 
 export const CATEGORIA_MAP = Object.freeze(
@@ -69,14 +60,6 @@ const esFilaPapeleria = (item) => {
   return cat === 'papelería' || cat === 'papeleria' || subtipo === 'papeleria' || idStr.startsWith('pape');
 };
 
-const esActivoPrestamo = (p) => {
-  if (!p || typeof p !== 'object') return false;
-  const est = String(p.estado || p.status || 'Activo').toLowerCase().trim();
-  if (['devuelto', 'cerrado', 'cancelado', 'anulado'].includes(est)) return false;
-  if (p.returnedDate || p.fecha_devolucion_real) return false;
-  return (p.type ? String(p.type).toLowerCase() === 'prestamo' : true);
-};
-
 const getEquipoAvailableUnits = (item) => {
   if (!item) return 0;
   if (item.itemType === 'electronica' && Number.isFinite(Number(item.disponible))) {
@@ -90,32 +73,15 @@ const getEquipoAvailableUnits = (item) => {
 };
 
 /**
- * Construye un catálogo unificado con las 5 categorías disponibles para préstamos/entregas.
+ * Construye un catálogo unificado con las 4 categorías disponibles para préstamos/entregas
+ * (Equipos Tecnológicos, Equipos de Electrónica, Consumibles de Robótica y Papelería).
  */
 export function buildMultiCategoryCatalog({
   items = [],
   papeleriaItems = [],
-  mobiliarioItems = [],
-  activeLoans = [],
 } = {}) {
   const safeItems = Array.isArray(items) ? items : [];
   const safePapeleria = Array.isArray(papeleriaItems) ? papeleriaItems : [];
-  const safeMobiliario = Array.isArray(mobiliarioItems) ? mobiliarioItems : [];
-  const safeLoans = Array.isArray(activeLoans) ? activeLoans : [];
-
-  // Contar unidades actualmente prestadas por placa para descontar en mobiliario heredado
-  const prestadasPorPlaca = new Map();
-  for (const p of safeLoans) {
-    if (!esActivoPrestamo(p)) continue;
-    const codes = Array.isArray(p.unitCodes) && p.unitCodes.length > 0
-      ? p.unitCodes
-      : [p.placa_activo || p.itemId || p.placa].filter(Boolean);
-    for (const c of codes) {
-      const clave = String(c || '').toUpperCase().trim();
-      if (!clave) continue;
-      prestadasPorPlaca.set(clave, (prestadasPorPlaca.get(clave) || 0) + Math.max(1, Number(p.cantidad ?? p.qty) || 1));
-    }
-  }
 
   const catalog = [];
 
@@ -303,66 +269,6 @@ export function buildMultiCategoryCatalog({
     });
   }
 
-  // 5. Mobiliario
-  const mobSeen = new Set();
-  const mobSources = [
-    ...safeMobiliario,
-    ...safeItems.filter(
-      (it) => it && String(it.categoria || it.category || '').trim().toLowerCase() === 'mobiliario'
-    ),
-  ];
-  for (const m of mobSources) {
-    if (!m || typeof m !== 'object') continue;
-    const placa = String(m.placa || m.codigo || m.id || '').trim();
-    if (!placa) continue;
-    const dedupeKey = placa.toLowerCase();
-    if (mobSeen.has(dedupeKey)) continue;
-    mobSeen.add(dedupeKey);
-
-    const estadoLower = String(m.estado_conservacion || m.estado || '').toLowerCase();
-    const fueraDeServicio = /baja|dañ|malo|inserv/.test(estadoLower);
-    const totalUnidades = Math.max(0, Number(m.cantidad ?? m.quantity ?? 1) || 0);
-    const prestadas = prestadasPorPlaca.get(placa.toUpperCase()) || 0;
-    const disp = fueraDeServicio
-      ? 0
-      : m.disponible !== undefined && m.disponible !== null && Number.isFinite(Number(m.disponible))
-      ? Math.max(0, Number(m.disponible))
-      : Math.max(0, totalUnidades - prestadas);
-    const nombre = m.nombre || m.name || 'Mobiliario';
-
-    catalog.push({
-      id: `mob:${placa}`,
-      rawId: String(m.id || placa),
-      code: placa,
-      placa,
-      nombre,
-      marca: m.material || '',
-      modelo: m.dimensiones || '',
-      serial: '',
-      ubicacion: m.ubicacion_especifica || m.ubicacion || m.sede || 'Medellín',
-      ubicacion_estante: m.ubicacion_especifica || '',
-      sede: m.sede || 'Medellín',
-      unit: 'ud.',
-      categoriaKey: 'mobiliario',
-      tipoOperacion: 'prestamo',
-      modoSeleccion: 'cantidad',
-      disponible: disp,
-      totalUnidades,
-      units: [],
-      searchText: [
-        placa,
-        nombre,
-        m.categoria,
-        m.material,
-        m.color,
-        m.sede,
-        m.ubicacion_especifica,
-      ]
-        .filter(Boolean)
-        .join(' '),
-    });
-  }
-
   return catalog;
 }
 
@@ -389,7 +295,6 @@ export function contarDisponiblesPorCategoria(catalog = []) {
     electronica: 0,
     consumibles: 0,
     papeleria: 0,
-    mobiliario: 0,
     total: 0,
   };
   for (const item of Array.isArray(catalog) ? catalog : []) {
@@ -603,13 +508,12 @@ export function resumenCarrito(carrito = []) {
 }
 
 /**
- * Agrupa el carrito en los 5 módulos de persistencia.
+ * Agrupa el carrito en los 4 módulos de persistencia.
  */
 export function agruparCarritoPorModulo(carrito = []) {
   const grupos = {
     equipos: [],
     electronica: [],
-    mobiliario: [],
     consumibles: [],
     papeleria: [],
   };
@@ -644,12 +548,6 @@ export function getTituloModalOperacion({ categoriasActivas = [], carrito = [] }
   }
   if (tieneEntrega) {
     return 'Registrar Entrega de Insumos y Papelería';
-  }
-  if (keysEvaluar.includes('mobiliario') && (keysEvaluar.includes('equipos') || keysEvaluar.includes('electronica'))) {
-    return 'Registrar Préstamo de Equipos y Mobiliario';
-  }
-  if (keysEvaluar.length === 1 && keysEvaluar[0] === 'mobiliario') {
-    return 'Registrar Préstamo de Mobiliario';
   }
   return 'Registrar Préstamo de Equipo Tecnológico y de Electrónica';
 }

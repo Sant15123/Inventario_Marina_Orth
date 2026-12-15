@@ -109,12 +109,6 @@
   color: #6b21a8;
 }
 
-.siga-multicat__chip.is-mobiliario.is-active {
-  background: rgba(217, 119, 6, 0.14);
-  border-color: #d97706;
-  color: #b45309;
-}
-
 .siga-multicat__chip.is-active:not(.is-all) .siga-multicat__count {
   background: rgba(15, 23, 42, 0.1);
   color: inherit;
@@ -173,13 +167,6 @@ html.dark .siga-multicat__chip.is-papeleria.is-active {
   background: rgba(192, 132, 252, 0.22);
   border-color: #c084fc;
   color: #f3e8ff;
-}
-
-[data-theme="dark"] .siga-multicat__chip.is-mobiliario.is-active,
-html.dark .siga-multicat__chip.is-mobiliario.is-active {
-  background: rgba(245, 158, 11, 0.22);
-  border-color: #fbbf24;
-  color: #fef3c7;
 }
 
 [data-theme="dark"] .siga-multicat__chip.is-active:not(.is-all) .siga-multicat__count,
