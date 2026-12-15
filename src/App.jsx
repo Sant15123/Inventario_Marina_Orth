@@ -423,9 +423,12 @@ function App() {
               const isPape = c.categoria === 'Papelería' || c.subtipo === 'papeleria' || String(c.id || '').toLowerCase().startsWith('pape');
               const defaultArea = isPape ? 'TeachLabs' : 'Robótica';
               const savedArea = customAreas[c.id] || customAreas[c.codigo] || customAreas[c.placa];
-              const resolvedArea = savedArea || c.area_asignada || c.area || defaultArea;
+              // El área guardada en la base de datos manda; la del navegador solo cubre ítems antiguos
+              const resolvedArea = c.area_asignada || savedArea || c.area || defaultArea;
               newItems.push({
                 id: c.id,
+                // ¿Tiene un área guardada? (si no, se muestra el área por defecto del módulo)
+                areaExplicita: Boolean(c.area_asignada || savedArea || c.area),
                 material: c.material || c.name || '',
                 name: c.material || c.name || '',
                 categoria: c.categoria || (isPape ? 'Papelería' : 'Robótica'),
@@ -461,7 +464,9 @@ function App() {
           if (Array.isArray(activosData)) {
             activosData.forEach((a) => {
               const itemArea = a.area_asignada || a.area || a.programa || 'Nuevas Tecnologías';
+              const areaExplicita = Boolean(a.area_asignada || a.area || a.programa);
               const unitObj = {
+                areaExplicita,
                 id: a.id,
                 dbId: a.id,
                 code: a.placa,
@@ -511,6 +516,7 @@ function App() {
                   ubicacion_estante: a.ubicacion_estante || '',
                   area: itemArea,
                   area_asignada: itemArea,
+                  areaExplicita,
                   descripcion: a.descripcion || '',
                   observaciones: a.observaciones || '',
                   condicion: a.condicion || 'Bueno',

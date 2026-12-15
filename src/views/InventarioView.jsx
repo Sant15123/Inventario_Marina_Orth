@@ -4,6 +4,8 @@ import ProgramBadge, { PROGRAM_ASSETS } from '../components/ProgramBadge';
 import { getProgramHeaderTheme, getProgramTheme } from '../utils/programThemes';
 import { resolveNormalizedSede, buildSedeOptions } from '../utils/sedeUtils';
 import { resolveProgramaFMOLabel } from '../utils/programaFmoUtils';
+import { filtrarPorAreas, opcionesFiltroArea } from '../utils/areaFilterUtils';
+import AreaFilterDropdown from '../components/common/AreaFilterDropdown';
 import {
   normalizeSearchText,
   matchesEquipoSearch,
@@ -97,6 +99,7 @@ const mapConsumibleItem = (c) => {
   const resolvedArea = c.area_asignada || savedArea || c.area || defaultArea;
   return {
     id: c.id,
+    areaExplicita: typeof c.areaExplicita === 'boolean' ? c.areaExplicita : Boolean(c.area_asignada || savedArea || c.area),
     material: c.material || c.name || '',
     name: c.material || c.name || '',
     categoria: c.categoria || c.category || (isPape ? 'Papelería' : 'Robótica'),
@@ -148,6 +151,7 @@ const mapEquipoItem = (a) => {
 
   return {
     id: `eq-${a.id || placa}`,
+    areaExplicita: typeof a.areaExplicita === 'boolean' ? a.areaExplicita : Boolean(a.area_asignada || a.area || a.programa),
     dbId: a.id,
     placa: placa,
     code: placa,
@@ -888,6 +892,19 @@ export default function InventarioView({
     });
   };
 
+  // Filtro "Área asignada" (selección múltiple), independiente por pestaña
+  const [filtroAreas, setFiltroAreas] = useState({
+    equipos: [],
+    electronica: [],
+    consumibles: [],
+    papeleria: [],
+    mobiliario: [],
+  });
+  const fijarFiltroAreas = useCallback(
+    (pestana) => (seleccion) => setFiltroAreas((prev) => ({ ...prev, [pestana]: Array.isArray(seleccion) ? seleccion : [] })),
+    []
+  );
+
   // Filtros y paginación para Papelería
   const [filterStockPapeleria, setFilterStockPapeleria] = useState(() =>
     initialTab === 'papeleria' ? normalizeStockFilterValue(initialStockFilter) : 'todos'
@@ -960,8 +977,8 @@ export default function InventarioView({
     [rawPapeleria]
   );
 
-  // Filtrado reactivo de Papelería (Stock, Contenedor / Caja y Buscador)
-  const papeleriaFiltrada = useMemo(() => {
+  // Filtrado reactivo de Papelería (Stock, Contenedor / Caja y Buscador); el área se aplica después
+  const papeleriaOtrosFiltros = useMemo(() => {
     let list = rawPapeleria;
 
     // Filtro por Estado de Stock usando fuente única de verdad
@@ -986,8 +1003,17 @@ export default function InventarioView({
     return [...filtered].sort(sortByCodigoNatural);
   }, [rawPapeleria, filterStockPapeleria, filterCajaPapeleria, searchTerm]);
 
-  // Filtrado reactivo de Mobiliario
-  const mobiliarioFiltrado = useMemo(() => {
+  const papeleriaFiltrada = useMemo(
+    () => filtrarPorAreas(papeleriaOtrosFiltros, 'papeleria', filtroAreas.papeleria),
+    [papeleriaOtrosFiltros, filtroAreas.papeleria]
+  );
+  const opcionesAreaPapeleria = useMemo(
+    () => opcionesFiltroArea(rawPapeleria, papeleriaOtrosFiltros, 'papeleria', filtroAreas.papeleria),
+    [rawPapeleria, papeleriaOtrosFiltros, filtroAreas.papeleria]
+  );
+
+  // Filtrado reactivo de Mobiliario; el área se aplica después
+  const mobiliarioOtrosFiltros = useMemo(() => {
     let list = rawMobiliario;
     if (filterSedeMobiliario !== 'todas') {
       const targetSede = normalizeText(filterSedeMobiliario);
@@ -1001,6 +1027,15 @@ export default function InventarioView({
     const filtered = term ? list.filter((m) => matchesMobiliarioSearch(m, term)) : list;
     return [...filtered].sort(sortByCodigoNatural);
   }, [rawMobiliario, filterSedeMobiliario, searchTerm]);
+
+  const mobiliarioFiltrado = useMemo(
+    () => filtrarPorAreas(mobiliarioOtrosFiltros, 'mobiliario', filtroAreas.mobiliario),
+    [mobiliarioOtrosFiltros, filtroAreas.mobiliario]
+  );
+  const opcionesAreaMobiliario = useMemo(
+    () => opcionesFiltroArea(rawMobiliario, mobiliarioOtrosFiltros, 'mobiliario', filtroAreas.mobiliario),
+    [rawMobiliario, mobiliarioOtrosFiltros, filtroAreas.mobiliario]
+  );
 
   // Paginación de Papelería (5 filas por página)
   const totalPapeleriaPages = Math.max(1, Math.ceil(papeleriaFiltrada.length / ITEMS_PER_PAGE));
@@ -1026,7 +1061,7 @@ export default function InventarioView({
     [rawElectronica]
   );
 
-  const electronicaFiltrada = useMemo(() => {
+  const electronicaOtrosFiltros = useMemo(() => {
     const term = normalizeText(searchTerm);
     const safeList = Array.isArray(rawElectronica) ? rawElectronica : [];
     const filtered = safeList.filter((e) => {
@@ -1064,6 +1099,15 @@ export default function InventarioView({
     });
     return [...filtered].sort(sortByCodigoNatural);
   }, [rawElectronica, filterSedeElectronica, filterStatusElectronica, filterStockElectronica, searchTerm]);
+
+  const electronicaFiltrada = useMemo(
+    () => filtrarPorAreas(electronicaOtrosFiltros, 'equipos_electronica', filtroAreas.electronica),
+    [electronicaOtrosFiltros, filtroAreas.electronica]
+  );
+  const opcionesAreaElectronica = useMemo(
+    () => opcionesFiltroArea(rawElectronica, electronicaOtrosFiltros, 'equipos_electronica', filtroAreas.electronica),
+    [rawElectronica, electronicaOtrosFiltros, filtroAreas.electronica]
+  );
 
   // Paginación de Equipos de Electrónica
   const totalElectronicaPages = Math.max(1, Math.ceil(electronicaFiltrada.length / ITEMS_PER_PAGE));
@@ -1222,8 +1266,8 @@ export default function InventarioView({
   );
   const countConsumiblesTodos = stockCountsConsumibles.total;
 
-  // Consumibles filtrados por stock ('todos' | 'agotado' | 'bajo' | 'optimo') y buscador reactivo
-  const consumibles = useMemo(() => {
+  // Consumibles filtrados por stock ('todos' | 'agotado' | 'bajo' | 'optimo') y buscador reactivo; el área se aplica después
+  const consumiblesOtrosFiltros = useMemo(() => {
     const safeRaw = Array.isArray(rawConsumibles) ? rawConsumibles : [];
     let list = safeRaw;
     if (filterStockConsumibles !== 'todos') {
@@ -1246,6 +1290,15 @@ export default function InventarioView({
     return [...filtered].sort(sortByCodigoNatural);
   }, [rawConsumibles, filterStockConsumibles, filterSubcategoriaConsumibles, searchTerm]);
 
+  const consumibles = useMemo(
+    () => filtrarPorAreas(consumiblesOtrosFiltros, 'consumibles', filtroAreas.consumibles),
+    [consumiblesOtrosFiltros, filtroAreas.consumibles]
+  );
+  const opcionesAreaConsumibles = useMemo(
+    () => opcionesFiltroArea(rawConsumibles, consumiblesOtrosFiltros, 'consumibles', filtroAreas.consumibles),
+    [rawConsumibles, consumiblesOtrosFiltros, filtroAreas.consumibles]
+  );
+
   // Reset de paginación consistente al cambiar pestaña, búsqueda global o filtros
   useEffect(() => {
     setEquiposPage(1);
@@ -1266,6 +1319,7 @@ export default function InventarioView({
     filterStockPapeleria,
     filterCajaPapeleria,
     filterSedeMobiliario,
+    filtroAreas,
   ]);
 
   // Render plano de todas las unidades de equipos devueltas por PostgreSQL / Supabase
@@ -1298,6 +1352,11 @@ export default function InventarioView({
             dbId: u.dbId || (u.id && !String(u.id).startsWith('eq-') ? u.id : eq.dbId),
             area_asignada: unitArea,
             area: unitArea,
+            areaExplicita: typeof u.areaExplicita === 'boolean'
+              ? u.areaExplicita
+              : (typeof eq.areaExplicita === 'boolean'
+                ? eq.areaExplicita
+                : Boolean(u.area_asignada || u.area || u.programa || eq.area_asignada || eq.area)),
           });
         });
       } else {
@@ -1325,6 +1384,7 @@ export default function InventarioView({
           responsable: eq.responsable || eq.custodio || '—',
           area_asignada: eqArea,
           area: eqArea,
+          areaExplicita: typeof eq.areaExplicita === 'boolean' ? eq.areaExplicita : Boolean(eq.area_asignada || eq.area || eq.programa),
           imagen_url: eq.imagen_url || null,
         });
       }
@@ -1378,8 +1438,8 @@ export default function InventarioView({
     [rawEquiposUnits, rawElectronica, rawConsumibles, rawPapeleria, rawMobiliario]
   );
 
-  // Render plano con filtros y buscador reactivo
-  const allEquiposUnits = useMemo(() => {
+  // Render plano con filtros y buscador reactivo; el área se aplica después
+  const equiposOtrosFiltros = useMemo(() => {
     const term = normalizeText(searchTerm);
 
     const filtered = rawEquiposUnits.filter((u) => {
@@ -1420,6 +1480,15 @@ export default function InventarioView({
     });
     return [...filtered].sort(sortByCodigoNatural);
   }, [rawEquiposUnits, searchTerm, filterSede, filterStatus]);
+
+  const allEquiposUnits = useMemo(
+    () => filtrarPorAreas(equiposOtrosFiltros, 'activos', filtroAreas.equipos),
+    [equiposOtrosFiltros, filtroAreas.equipos]
+  );
+  const opcionesAreaEquipos = useMemo(
+    () => opcionesFiltroArea(rawEquiposUnits, equiposOtrosFiltros, 'activos', filtroAreas.equipos),
+    [rawEquiposUnits, equiposOtrosFiltros, filtroAreas.equipos]
+  );
 
   // Contadores consistentes para las 5 pestañas según el catálogo maestro y búsqueda global
   const tabCounts = useMemo(
@@ -3973,6 +4042,13 @@ export default function InventarioView({
               </select>
             </div>
 
+            <AreaFilterDropdown
+              opciones={opcionesAreaEquipos.opciones}
+              sinArea={opcionesAreaEquipos.sinArea}
+              value={filtroAreas.equipos}
+              onChange={fijarFiltroAreas('equipos')}
+            />
+
             <div className="filter-count text-[#6d6e71] text-sm">
               <span>Mostrando </span>
               <strong className="font-bold text-[#013a52]">{allEquiposUnits.length}</strong>
@@ -4589,6 +4665,13 @@ export default function InventarioView({
                   <option value="optimo">✓ Stock Óptimo ({stockCountsElectronica.optimo})</option>
                 </select>
               </div>
+
+              <AreaFilterDropdown
+                opciones={opcionesAreaElectronica.opciones}
+                sinArea={opcionesAreaElectronica.sinArea}
+                value={filtroAreas.electronica}
+                onChange={fijarFiltroAreas('electronica')}
+              />
             </div>
 
             <div className="filter-count text-[#6d6e71] text-xs font-medium" style={{ fontFamily: "'Poppins', sans-serif" }}>
@@ -5139,6 +5222,13 @@ export default function InventarioView({
               </select>
             </div>
 
+            <AreaFilterDropdown
+              opciones={opcionesAreaConsumibles.opciones}
+              sinArea={opcionesAreaConsumibles.sinArea}
+              value={filtroAreas.consumibles}
+              onChange={fijarFiltroAreas('consumibles')}
+            />
+
             <div className="filter-count text-[#6d6e71] text-sm ml-auto">
               <span>Mostrando </span>
               <strong className="font-bold text-[#013a52]">{consumibles.length}</strong>
@@ -5662,6 +5752,13 @@ export default function InventarioView({
               </select>
             </div>
 
+            <AreaFilterDropdown
+              opciones={opcionesAreaPapeleria.opciones}
+              sinArea={opcionesAreaPapeleria.sinArea}
+              value={filtroAreas.papeleria}
+              onChange={fijarFiltroAreas('papeleria')}
+            />
+
             <div className="filter-count text-[#6d6e71] text-sm">
               <span>Mostrando </span>
               <strong className="font-bold text-[#013a52]">{papeleriaFiltrada.length}</strong>
@@ -6132,6 +6229,13 @@ export default function InventarioView({
                 ))}
               </select>
             </div>
+
+            <AreaFilterDropdown
+              opciones={opcionesAreaMobiliario.opciones}
+              sinArea={opcionesAreaMobiliario.sinArea}
+              value={filtroAreas.mobiliario}
+              onChange={fijarFiltroAreas('mobiliario')}
+            />
 
             <div className="filter-count text-[#6d6e71] text-sm">
               <span>Mostrando </span>

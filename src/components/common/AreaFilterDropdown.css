@@ -1,0 +1,292 @@
+/* ==========================================================================
+   Filtro "Área asignada" (Inventario) — mismo alto, borde y tipografía que los
+   selects de la barra de filtros. Modo Claro y Modo Oscuro.
+   ========================================================================== */
+
+.area-filtro {
+  position: relative;
+}
+
+.area-filtro__control {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 10px;
+  background-color: var(--bg-input, #ffffff);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.area-filtro__control:focus-within {
+  border-color: #7b2cbf;
+  box-shadow: 0 0 0 2px rgba(157, 78, 221, 0.25);
+}
+
+.area-filtro__control.is-active {
+  border-color: #84cc16;
+}
+
+.area-filtro__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 6px 10px 6px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text, #013a53);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  /* !important: igual que los selects de la barra de filtros */
+  font-weight: 600 !important;
+  line-height: 1.5;
+  cursor: pointer;
+  text-align: left;
+}
+
+.area-filtro__trigger:focus-visible {
+  outline: none;
+}
+
+.area-filtro__texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.area-filtro__chevron {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.area-filtro__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--line, #e5e7eb);
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  color: var(--text-dim, #6d6e71);
+  cursor: pointer;
+}
+
+.area-filtro__clear:hover {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+}
+
+/* Panel desplegable */
+.area-filtro__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: max-content;
+  min-width: 100%;
+  max-width: 320px;
+  padding: 6px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.25);
+}
+
+.area-filtro__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line, #e5e7eb);
+}
+
+.area-filtro__limpiar {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #7b2cbf;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.area-filtro__limpiar:hover {
+  background: rgba(123, 44, 191, 0.1);
+}
+
+.area-filtro__lista {
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.area-filtro__opcion {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 220px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text, #013a53);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.area-filtro__opcion:hover,
+.area-filtro__opcion:focus-visible {
+  outline: none;
+  background: rgba(132, 204, 22, 0.12);
+}
+
+.area-filtro__opcion.is-todas {
+  font-weight: 700;
+}
+
+.area-filtro__opcion.is-empty .area-filtro__nombre,
+.area-filtro__opcion.is-empty .area-filtro__count {
+  opacity: 0.55;
+}
+
+.area-filtro__nombre {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.area-filtro__nombre small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-dim, #6d6e71);
+}
+
+.area-filtro__count {
+  flex-shrink: 0;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--text-dim, #6d6e71);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.area-filtro__opcion.is-sin-area {
+  margin-top: 4px;
+  border-top: 1px dashed var(--line, #e5e7eb);
+  border-radius: 0 0 8px 8px;
+  padding-top: 9px;
+}
+
+.area-filtro__check {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid var(--line-strong, #94a3b8);
+  border-radius: 5px;
+  background: var(--bg-input, #ffffff);
+  color: #0b132b;
+}
+
+.area-filtro__check.is-on {
+  border-color: #84cc16;
+  background: #84cc16;
+}
+
+.area-filtro__vacio {
+  margin: 6px 8px;
+  font-size: 12px;
+  color: var(--text-dim, #6d6e71);
+}
+
+/* Modo Oscuro: mismos colores que los selects oscuros */
+[data-theme="dark"] .area-filtro__control,
+html.dark .area-filtro__control {
+  background-color: #271c3f;
+  border-color: #352654;
+}
+
+[data-theme="dark"] .area-filtro__control:focus-within,
+html.dark .area-filtro__control:focus-within {
+  border-color: #9d4edd;
+  box-shadow: 0 0 0 3px rgba(157, 78, 221, 0.25);
+}
+
+[data-theme="dark"] .area-filtro__control.is-active,
+html.dark .area-filtro__control.is-active {
+  border-color: #84cc16;
+}
+
+[data-theme="dark"] .area-filtro__trigger,
+[data-theme="dark"] .area-filtro__opcion,
+html.dark .area-filtro__trigger,
+html.dark .area-filtro__opcion {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .area-filtro__clear,
+html.dark .area-filtro__clear {
+  border-left-color: #352654;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .area-filtro__panel,
+html.dark .area-filtro__panel {
+  background: #1b1430;
+  border-color: #352654;
+  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .area-filtro__head,
+[data-theme="dark"] .area-filtro__opcion.is-sin-area,
+html.dark .area-filtro__head,
+html.dark .area-filtro__opcion.is-sin-area {
+  border-color: #352654;
+}
+
+[data-theme="dark"] .area-filtro__check,
+html.dark .area-filtro__check {
+  background: #271c3f;
+  border-color: #6b5a8e;
+}
+
+[data-theme="dark"] .area-filtro__check.is-on,
+html.dark .area-filtro__check.is-on {
+  background: #84cc16;
+  border-color: #84cc16;
+}
+
+[data-theme="dark"] .area-filtro__count,
+html.dark .area-filtro__count {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .area-filtro__nombre small,
+html.dark .area-filtro__nombre small {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .area-filtro__limpiar,
+html.dark .area-filtro__limpiar {
+  color: #c4a1f0;
+}
