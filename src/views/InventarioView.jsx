@@ -93,7 +93,8 @@ const mapConsumibleItem = (c) => {
     try { return JSON.parse(localStorage.getItem('siga_custom_areas') || '{}'); } catch { return {}; }
   })();
   const savedArea = customAreas[c.id] || customAreas[c.codigo] || customAreas[c.placa];
-  const resolvedArea = savedArea || c.area_asignada || c.area || defaultArea;
+  // El área guardada en la base de datos manda; la del navegador solo cubre ítems antiguos sin área
+  const resolvedArea = c.area_asignada || savedArea || c.area || defaultArea;
   return {
     id: c.id,
     material: c.material || c.name || '',
@@ -935,6 +936,8 @@ export default function InventarioView({
       const matStr = String(p.material ?? p.name ?? '').toLowerCase();
       return !idStr.includes('prueba') && !idStr.includes('pape5016') && !matStr.includes('prueba');
     }).map((p) => {
+      // El área guardada en la base de datos manda; la del navegador solo cubre insumos antiguos sin área
+      if (p.area_asignada) return { ...p, area: p.area_asignada };
       const savedArea = customAreas[p.id] || customAreas[p.codigo] || customAreas[p.placa];
       if (savedArea) {
         return { ...p, area: savedArea, area_asignada: savedArea };
@@ -2479,7 +2482,7 @@ export default function InventarioView({
     const itemId = item.id || item.codigo || item.placa || '';
     const esPapeleria = activeTab === 'papeleria' || item.categoria === 'Papelería' || item.category === 'Papelería' || item.subtipo === 'papeleria' || String(itemId).toLowerCase().startsWith('pape');
     const savedArea = customAreas[itemId];
-    const areaInicial = savedArea || item.area_asignada || item.area || (esPapeleria ? 'TeachLabs' : 'Robótica');
+    const areaInicial = item.area_asignada || savedArea || item.area || (esPapeleria ? 'TeachLabs' : 'Robótica');
     const sedeConsumible = resolveNormalizedSede(item, sedesList, 'Medellín');
     setFormDataEditar({
       id: item.codigo || item.id_referencia || item.placa || item.id || '',
@@ -3126,12 +3129,17 @@ export default function InventarioView({
     const garantia = formDataNuevo.fecha_vencimiento_garantia || null;
     const observaciones = formDataNuevo.observaciones?.trim() || null;
 
+    // Área elegida en el formulario desde el primer paso (se guarda tal cual en la base de datos)
+    const areaNueva = formDataNuevo.area_asignada || formDataNuevo.area || (esPapeleria ? 'TeachLabs' : 'Robótica');
+
     const payload = {
       id,
       material,
       name: material,
       categoria,
       category: categoria,
+      area: areaNueva,
+      area_asignada: areaNueva,
       disponible,
       quantity: disponible,
       minimo,
@@ -3191,8 +3199,8 @@ export default function InventarioView({
           fecha_compra,
           fecha_vencimiento_garantia: garantia,
           observaciones,
-          area: formDataNuevo.area_asignada || formDataNuevo.area || 'TeachLabs',
-          area_asignada: formDataNuevo.area_asignada || formDataNuevo.area || 'TeachLabs',
+          area: areaNueva,
+          area_asignada: areaNueva,
           subtipo: 'papeleria',
           tipo_inventario: 'papeleria',
         }, true);
@@ -3222,7 +3230,8 @@ export default function InventarioView({
           fecha_compra,
           fecha_vencimiento_garantia: garantia,
           observaciones,
-          area: formDataNuevo.area_asignada || formDataNuevo.area || 'Robótica',
+          area: areaNueva,
+          area_asignada: areaNueva,
           tipo_inventario: 'consumible',
         });
         await inventoryApi.createConsumible(payloadConsumibleDb);
