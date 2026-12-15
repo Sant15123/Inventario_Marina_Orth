@@ -27,6 +27,7 @@ export default function ItemSearchPicker({
   required = false,
   disabled = false,
   soloConStockInicial = true,
+  ocultarSeleccionado = false,
   textoVacio = 'No hay ítems que coincidan con la búsqueda.',
   unidadPlural = 'ítems',
 }) {
@@ -198,10 +199,15 @@ export default function ItemSearchPicker({
         />
       )}
 
-      {seleccionada && !abierto && (
+      {!ocultarSeleccionado && seleccionada && !abierto && (
         <div className="siga-picker__selected">
           <Check size={15} className="siga-picker__check" aria-hidden="true" />
           <div className="siga-picker__selected-text">
+            {seleccionada.badge?.text ? (
+              <span className={`siga-picker__cat-badge is-${seleccionada.badge.tone || 'default'}`}>
+                {seleccionada.badge.text}
+              </span>
+            ) : null}
             {seleccionada.code ? <span className="siga-picker__code">{seleccionada.code}</span> : null}
             <span className="siga-picker__label">{seleccionada.label}</span>
           </div>
@@ -257,6 +263,11 @@ export default function ItemSearchPicker({
                     onClick={() => elegir(op)}
                   >
                     <div className="siga-picker__option-main">
+                      {op.badge?.text ? (
+                        <span className={`siga-picker__cat-badge is-${op.badge.tone || 'default'}`}>
+                          {op.badge.text}
+                        </span>
+                      ) : null}
                       {op.code ? <span className="siga-picker__code">{op.code}</span> : null}
                       <span className="siga-picker__label">{op.label}</span>
                       {op.detail ? <span className="siga-picker__detail">{op.detail}</span> : null}

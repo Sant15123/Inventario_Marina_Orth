@@ -1275,6 +1275,409 @@ export const inventoryApi = {
     return json;
   },
 
+  // Operación coordinada multi-categoría (Préstamos y Entregas en una sola operación)
+  registrarOperacionMultiCategoria: async (payload = {}) => {
+    const custodio = String(
+      payload.person || payload.solicitante || payload.responsable_recibe || ''
+    ).trim();
+    const documento = payload.solicitante_documento ? String(payload.solicitante_documento).trim() : null;
+    const sede = String(payload.sede || 'Medellín').trim() || 'Medellín';
+    const proyecto = String(payload.proyecto || '').trim();
+    const motivoBase = String(payload.motivo || payload.motive || '').trim();
+    const fechaSalida = payload.fecha_salida || new Date().toISOString().split('T')[0];
+    const fechaDevolucion =
+      payload.fecha_devolucion_esperada && String(payload.fecha_devolucion_esperada).trim() !== ''
+        ? String(payload.fecha_devolucion_esperada).trim()
+        : null;
+    const rawItems = Array.isArray(payload.items) ? payload.items : [];
+
+    // 1. Intentar primero el endpoint atómico transaccional en backend Express
+    try {
+      const json = await request('/operaciones/multi-categoria', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...payload,
+          person: custodio,
+          solicitante: custodio,
+          solicitante_documento: documento,
+          sede,
+          proyecto,
+          motivo: motivoBase,
+          fecha_salida: fechaSalida,
+          fecha_devolucion_esperada: fechaDevolucion,
+          items: rawItems,
+        }),
+      });
+      return json?.data !== undefined ? json.data : json;
+    } catch (apiErr) {
+      const code = String(apiErr?.code || apiErr?.response?.data?.code || '').trim();
+      const status = Number(apiErr?.status || apiErr?.response?.status || 0);
+      // Errores de validación / stock insuficiente / sesión / constraint: propagar sin fallback
+      if (
+        status === 400 ||
+        status === 401 ||
+        status === 403 ||
+        status === 409 ||
+        status === 422 ||
+        ['INSUFFICIENT_STOCK', 'ITEM_NOT_FOUND', 'VALIDATION_ERROR', 'EMPTY_CART', 'MOBILIARIO_PRESTAMO_CONSTRAINT'].includes(code)
+      ) {
+        throw apiErr;
+      }
+      console.warn('Aviso /operaciones/multi-categoria no disponible, ejecutando flujo coordinado:', apiErr?.message);
+    }
+
+    // 2. Orquestador coordinado con pre-validación fresca obligatoria antes de cualquier escritura
+    const { supabase } = await import('./supabase');
+    if (!custodio) {
+      throw new Error('Debes indicar el Custodio / Solicitante Responsable.');
+    }
+    if (rawItems.length === 0) {
+      throw new Error('Debes agregar al menos un ítem a la operación.');
+    }
+
+    // Consolidar cantidades por módulo/código
+    const equiposReq = [];
+    const qtyBuckets = { electronica: new Map(), mobiliario: new Map(), consumibles: new Map(), papeleria: new Map() };
+    const eqSeen = new Set();
+
+    for (const it of rawItems) {
+      if (!it || typeof it !== 'object') continue;
+      const cat = String(it.categoriaKey || '').toLowerCase();
+      const qty = Math.max(1, parseInt(it.cantidad ?? it.cantidadEntrega, 10) || 1);
+      if (cat === 'equipos') {
+        const placa = String(it.placa || it.code || it.id || '').trim();
+        if (!placa || eqSeen.has(placa.toUpperCase())) continue;
+        eqSeen.add(placa.toUpperCase());
+        equiposReq.push({ categoriaKey: 'equipos', placa, nombre: it.nombre || placa });
+      } else if (qtyBuckets[cat]) {
+        const code = String(it.rawId || it.placa || it.code || it.id || '').trim();
+        if (!code) continue;
+        const map = qtyBuckets[cat];
+        const k = code.toUpperCase();
+        const prev = map.get(k);
+        if (prev) prev.cantidad += qty;
+        else map.set(k, { categoriaKey: cat, code, nombre: it.nombre || code, cantidad: qty });
+      }
+    }
+
+    const electronicaReq = [...qtyBuckets.electronica.values()];
+    const mobiliarioReq = [...qtyBuckets.mobiliario.values()];
+    const consumiblesReq = [...qtyBuckets.consumibles.values()];
+    const papeleriaReq = [...qtyBuckets.papeleria.values()];
+
+    // Consultar estado fresco en Supabase/API antes de escribir
+    const [activosFresh, electronicaFresh, mobiliarioFresh, consumiblesFresh, papeleriaFresh, prestamosFresh] = await Promise.all([
+      equiposReq.length > 0 ? inventoryApi.getActivos().catch(() => []) : Promise.resolve([]),
+      electronicaReq.length > 0 ? inventoryApi.getEquiposElectronica().catch(() => []) : Promise.resolve([]),
+      mobiliarioReq.length > 0 ? inventoryApi.getMobiliario().catch(() => []) : Promise.resolve([]),
+      consumiblesReq.length > 0 ? inventoryApi.getConsumibles().catch(() => []) : Promise.resolve([]),
+      papeleriaReq.length > 0 ? inventoryApi.getPapeleria().catch(() => []) : Promise.resolve([]),
+      (electronicaReq.length > 0 || mobiliarioReq.length > 0) ? inventoryApi.getPrestamos().catch(() => []) : Promise.resolve([]),
+    ]);
+
+    const prestadasPorPlaca = new Map();
+    for (const p of Array.isArray(prestamosFresh) ? prestamosFresh : []) {
+      const est = String(p?.estado || 'Activo').toLowerCase().trim();
+      if (['devuelto', 'cancelado', 'anulado', 'cerrado'].includes(est)) continue;
+      const clave = String(p?.placa_activo || '').toUpperCase().trim();
+      if (!clave) continue;
+      prestadasPorPlaca.set(clave, (prestadasPorPlaca.get(clave) || 0) + Math.max(1, Number(p.cantidad) || 1));
+    }
+
+    // Validar equipos
+    for (const reqEq of equiposReq) {
+      const found = (activosFresh || []).find((a) => String(a?.placa || '').toUpperCase().trim() === reqEq.placa.toUpperCase());
+      if (!found) {
+        const err = new Error(`El equipo "${reqEq.nombre}" (${reqEq.placa}) no se encontró en el inventario.`);
+        err.status = 409;
+        throw err;
+      }
+      if (String(found.estado || 'Disponible').toLowerCase().trim() !== 'disponible') {
+        const err = new Error(`El equipo "${found.nombre || reqEq.nombre}" (${reqEq.placa}) ya no está disponible (estado: ${found.estado}).`);
+        err.status = 409;
+        throw err;
+      }
+    }
+
+    // Validar electrónica
+    for (const reqEle of electronicaReq) {
+      const found = (electronicaFresh || []).find((e) => String(e?.placa || '').toUpperCase().trim() === reqEle.code.toUpperCase());
+      if (!found) {
+        const err = new Error(`El equipo "${reqEle.nombre}" (${reqEle.code}) no se encontró en el catálogo.`);
+        err.status = 409;
+        throw err;
+      }
+      if (/baja|repara|mantenim|dañ|averi/.test(String(found.estado || '').toLowerCase())) {
+        const err = new Error(`El equipo "${found.nombre || reqEle.nombre}" (${reqEle.code}) está fuera de servicio (${found.estado}).`);
+        err.status = 409;
+        throw err;
+      }
+      const total = found.cantidad !== undefined && found.cantidad !== null ? Math.max(0, parseInt(found.cantidad, 10) || 0) : 1;
+      const prestadas = prestadasPorPlaca.get(reqEle.code.toUpperCase()) || 0;
+      const libres = Math.max(0, total - prestadas);
+      if (libres < reqEle.cantidad) {
+        const err = new Error(`Stock insuficiente para "${found.nombre || reqEle.nombre}" (${reqEle.code}): solicitaste ${reqEle.cantidad}, disponibles ${libres}.`);
+        err.status = 409;
+        throw err;
+      }
+    }
+
+    // Validar mobiliario
+    const mobiliarioValidated = [];
+    for (const reqMob of mobiliarioReq) {
+      const found = (mobiliarioFresh || []).find(
+        (m) => String(m?.placa || '').toUpperCase().trim() === reqMob.code.toUpperCase() || String(m?.id || '') === reqMob.code
+      );
+      if (!found) {
+        const err = new Error(`El mobiliario "${reqMob.nombre}" (${reqMob.code}) no se encontró en el catálogo.`);
+        err.status = 409;
+        throw err;
+      }
+      if (/baja|dañ|malo|inserv/.test(String(found.estado_conservacion || found.estado || '').toLowerCase())) {
+        const err = new Error(`El mobiliario "${found.nombre || reqMob.nombre}" (${found.placa}) no está apto para préstamo.`);
+        err.status = 409;
+        throw err;
+      }
+      const total = found.cantidad !== undefined && found.cantidad !== null ? Math.max(0, parseInt(found.cantidad, 10) || 0) : 1;
+      const prestadas = prestadasPorPlaca.get(String(found.placa || reqMob.code).toUpperCase()) || 0;
+      const libres = Math.max(0, total - prestadas);
+      if (libres < reqMob.cantidad) {
+        const err = new Error(`Stock insuficiente para "${found.nombre || reqMob.nombre}" (${found.placa}): solicitaste ${reqMob.cantidad}, disponibles ${libres}.`);
+        err.status = 409;
+        throw err;
+      }
+      mobiliarioValidated.push({ row: found, req: reqMob });
+    }
+
+    // Validar consumibles
+    const consumiblesValidated = [];
+    for (const reqCons of consumiblesReq) {
+      const found = (consumiblesFresh || []).find((c) => String(c?.id || '').toUpperCase().trim() === reqCons.code.toUpperCase());
+      if (!found) {
+        const err = new Error(`El consumible "${reqCons.nombre}" (${reqCons.code}) no existe en bodega.`);
+        err.status = 409;
+        throw err;
+      }
+      const disp = Math.max(0, parseInt(found.disponible, 10) || 0);
+      if (disp < reqCons.cantidad) {
+        const err = new Error(`Stock insuficiente para "${found.material || reqCons.nombre}" (${found.id}): solicitaste ${reqCons.cantidad}, disponibles ${disp}.`);
+        err.status = 409;
+        throw err;
+      }
+      consumiblesValidated.push({ row: found, req: reqCons, disp });
+    }
+
+    // Validar papelería
+    const papeleriaValidated = [];
+    for (const reqPap of papeleriaReq) {
+      const found = (papeleriaFresh || []).find((p) => String(p?.id || '').toUpperCase().trim() === reqPap.code.toUpperCase());
+      if (!found) {
+        const err = new Error(`El insumo "${reqPap.nombre}" (${reqPap.code}) no existe en Papelería.`);
+        err.status = 409;
+        throw err;
+      }
+      const disp = Math.max(0, parseInt(found.disponible, 10) || 0);
+      if (disp < reqPap.cantidad) {
+        const err = new Error(`Stock insuficiente para "${found.material || reqPap.nombre}" (${found.id}): solicitaste ${reqPap.cantidad}, disponibles ${disp}.`);
+        err.status = 409;
+        throw err;
+      }
+      papeleriaValidated.push({ row: found, req: reqPap, disp });
+    }
+
+    // Ejecutar escrituras coordinadas por módulo
+    const motivoPrestamo = [proyecto, motivoBase].filter(Boolean).join(' - ') || 'Préstamo para formación';
+    const motivoEntrega = [proyecto, motivoBase].filter(Boolean).join(' - ') || 'Salida de material para taller / semillero';
+    let totalPrestamos = 0;
+    let totalEntregasItems = 0;
+    let totalEntregasUnidades = 0;
+    let codigoRemision = null;
+
+    if (equiposReq.length > 0) {
+      const unitCodes = equiposReq.map((e) => e.placa);
+      await inventoryApi.createPrestamo({
+        item_id: unitCodes[0],
+        placa_activo: unitCodes[0],
+        unitCodes,
+        tipo_item: 'activo',
+        cantidad: 1,
+        solicitante: custodio,
+        solicitante_documento: documento,
+        sede,
+        motivo: motivoPrestamo,
+        fecha_salida: fechaSalida,
+        fecha_devolucion_esperada: fechaDevolucion,
+      });
+      totalPrestamos += unitCodes.length;
+    }
+
+    if (electronicaReq.length > 0) {
+      const unitCodes = electronicaReq.flatMap((e) => Array.from({ length: e.cantidad }, () => e.code));
+      await inventoryApi.createPrestamo({
+        item_id: unitCodes[0],
+        placa_activo: unitCodes[0],
+        unitCodes,
+        tipo_item: 'electronica',
+        cantidad: 1,
+        solicitante: custodio,
+        solicitante_documento: documento,
+        sede,
+        motivo: motivoPrestamo,
+        fecha_salida: fechaSalida,
+        fecha_devolucion_esperada: fechaDevolucion,
+      });
+      totalPrestamos += unitCodes.length;
+    }
+
+    if (mobiliarioValidated.length > 0 && supabase) {
+      for (const { row, req } of mobiliarioValidated) {
+        const placaMob = row.placa || req.code;
+        const rowsToInsert = Array.from({ length: req.cantidad }, () => ({
+          placa_activo: placaMob,
+          solicitante: custodio,
+          sede,
+          motivo: motivoPrestamo,
+          fecha_salida: fechaSalida,
+          fecha_devolucion_esperada: fechaDevolucion,
+          estado: 'Activo',
+          tipo_item: 'mobiliario',
+          cantidad: 1,
+        }));
+        let { error: mobErr } = await supabase.from('prestamos').insert(rowsToInsert);
+        if (mobErr && (mobErr.code === 'PGRST204' || String(mobErr.message || '').includes('column'))) {
+          const minimalRows = Array.from({ length: req.cantidad }, () => ({
+            placa_activo: placaMob,
+            solicitante: custodio,
+            sede,
+            motivo: motivoPrestamo,
+            fecha_salida: fechaSalida,
+            fecha_devolucion_esperada: fechaDevolucion,
+            estado: 'Activo',
+          }));
+          const retry = await supabase.from('prestamos').insert(minimalRows);
+          mobErr = retry.error;
+        }
+        if (mobErr) {
+          throw new Error(mobErr.message || `No fue posible registrar el préstamo de "${row.nombre || placaMob}".`);
+        }
+        totalPrestamos += req.cantidad;
+        try {
+          await registrarAuditoria({
+            tipo: 'Préstamo',
+            elemento: row.nombre || req.nombre,
+            id_referencia: placaMob,
+            cantidad: req.cantidad,
+            responsable: custodio,
+            preserveResponsable: true,
+            sede,
+            motivo: motivoPrestamo,
+          });
+        } catch (_) {}
+      }
+    }
+
+    if (consumiblesValidated.length > 0) {
+      const remRes = await inventoryApi.createRemision({
+        responsable_recibe: custodio,
+        sede,
+        proyecto,
+        motivo: motivoBase || motivoEntrega,
+        items: consumiblesValidated.map(({ row, req }) => ({
+          material_id: row.id,
+          nombre: row.material || req.nombre,
+          cantidad: req.cantidad,
+        })),
+      });
+      codigoRemision = remRes?.codigo_acta || remRes?.remision_id || codigoRemision;
+      totalEntregasItems += consumiblesValidated.length;
+      totalEntregasUnidades += consumiblesValidated.reduce((acc, c) => acc + c.req.cantidad, 0);
+    }
+
+    if (papeleriaValidated.length > 0) {
+      const papItemsProcesados = [];
+      for (const { row, req, disp } of papeleriaValidated) {
+        const nuevoDisp = Math.max(0, disp - req.cantidad);
+        await inventoryApi.updatePapeleria(row.id, { disponible: nuevoDisp });
+        papItemsProcesados.push({
+          material_id: row.id,
+          nombre: row.material || req.nombre,
+          categoria: 'papeleria',
+          cantidad: req.cantidad,
+          stock_restante: nuevoDisp,
+        });
+        try {
+          await registrarAuditoria({
+            tipo: 'Entrega',
+            elemento: row.material || req.nombre,
+            id_referencia: row.id,
+            cantidad: req.cantidad,
+            responsable: custodio,
+            preserveResponsable: true,
+            sede,
+            motivo: motivoEntrega,
+          });
+        } catch (_) {}
+      }
+
+      if (supabase) {
+        const year = new Date().getFullYear();
+        const papRemId = `REM-${year}-PAP-${Date.now().toString().slice(-4)}`;
+        const papTotalUds = papItemsProcesados.reduce((acc, it) => acc + it.cantidad, 0);
+
+        await supabase.from('remisiones_consumibles').insert([{
+          remision_id: papRemId,
+          codigo_acta: papRemId,
+          fecha_entrega: new Date().toISOString(),
+          responsable_recibe: custodio,
+          sede,
+          proyecto,
+          motivo: motivoBase || motivoEntrega,
+          items: papItemsProcesados,
+          total_items: papItemsProcesados.length,
+          total_unidades: papTotalUds,
+        }]);
+
+        for (const pIt of papItemsProcesados) {
+          const { error: entErr } = await supabase.from('entregas_consumibles').insert([{
+            remision_id: papRemId,
+            material_id: pIt.material_id,
+            material_nombre: pIt.nombre,
+            cantidad: pIt.cantidad,
+            responsable: custodio,
+            sede,
+            proyecto_motivo: motivoEntrega,
+            tipo: 'Consumido',
+          }]);
+          if (entErr && (entErr.code === '23503' || String(entErr.message || '').toLowerCase().includes('foreign key'))) {
+            await supabase.from('entregas_consumibles').insert([{
+              remision_id: papRemId,
+              material_id: null,
+              material_nombre: `[${pIt.material_id}] ${pIt.nombre}`,
+              cantidad: pIt.cantidad,
+              responsable: custodio,
+              sede,
+              proyecto_motivo: motivoEntrega,
+              tipo: 'Consumido',
+            }]);
+          }
+        }
+        if (!codigoRemision) codigoRemision = papRemId;
+      }
+
+      totalEntregasItems += papeleriaValidated.length;
+      totalEntregasUnidades += papItemsProcesados.reduce((acc, it) => acc + it.cantidad, 0);
+    }
+
+    return {
+      resumen: {
+        totalPrestamos,
+        totalEntregasItems,
+        totalEntregasUnidades,
+        codigoRemision,
+      },
+    };
+  },
+
   // 2.1 Entregas y Remisiones de Consumibles
   getRemisiones: async (options = {}) => {
     const json = await request('/consumibles/remisiones', options);

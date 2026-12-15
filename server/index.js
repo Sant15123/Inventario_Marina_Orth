@@ -19,6 +19,7 @@ import {
   sortContenedoresNatural,
   MAX_LOTE_CONTENEDORES,
 } from '../src/utils/ubicacionEstante.js';
+import { executeMultiCategoryOperation } from './multiCategoryOperation.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1627,7 +1628,7 @@ app.post('/api/contenedores/normalizar-inventario', async (req, res) => {
   }
 });
 
-// GET /api/prestamos - Lista historial de préstamos
+// GET /api/prestamos - Lista historial de préstamos (resuelve nombre en activos, electrónica y mobiliario)
 app.get('/api/prestamos', async (req, res) => {
   try {
     const query = `
@@ -1637,30 +1638,94 @@ app.get('/api/prestamos', async (req, res) => {
       ORDER BY p.id DESC
     `;
     const result = await pool.query(query);
-    res.json({ success: true, data: result.rows });
+    const rows = result.rows || [];
+
+    const missingPlates = rows
+      .filter((r) => !r.nombre_activo && r.placa_activo)
+      .map((r) => String(r.placa_activo).trim().toLowerCase());
+
+    if (missingPlates.length > 0) {
+      const extraMap = new Map();
+      try {
+        const elecRes = await pool.query('SELECT placa, nombre, marca, modelo FROM equipos_electronica');
+        for (const r of elecRes.rows || []) {
+          if (r.placa) extraMap.set(String(r.placa).trim().toLowerCase(), r);
+        }
+      } catch (_) {}
+      try {
+        const mobRes = await pool.query('SELECT placa, nombre, material AS marca, dimensiones AS modelo FROM mobiliario');
+        for (const r of mobRes.rows || []) {
+          if (r.placa && !extraMap.has(String(r.placa).trim().toLowerCase())) {
+            extraMap.set(String(r.placa).trim().toLowerCase(), r);
+          }
+        }
+      } catch (_) {}
+
+      for (const r of rows) {
+        if (!r.nombre_activo && r.placa_activo) {
+          const match = extraMap.get(String(r.placa_activo).trim().toLowerCase());
+          if (match) {
+            r.nombre_activo = match.nombre;
+            if (!r.marca && match.marca) r.marca = match.marca;
+            if (!r.modelo && match.modelo) r.modelo = match.modelo;
+          }
+        }
+      }
+    }
+
+    res.json({ success: true, data: rows });
   } catch (err) {
     console.error('Error al listar préstamos:', err);
     res.status(500).json({ success: false, error: 'Error al obtener préstamos' });
   }
 });
 
-// 5. POST /api/prestamos - Registra un préstamo en transacción (inserta préstamo + actualiza activo)
+// 4.9 POST /api/operaciones/multi-categoria - Registro coordinado y atómico entre múltiples categorías
+app.post('/api/operaciones/multi-categoria', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const result = await executeMultiCategoryOperation(client, req.body, {
+      insertDynamicRow,
+      updateDynamicRow,
+      getTableColumnSet,
+    });
+    return res.status(result.status).json(result.payload);
+  } catch (err) {
+    console.error('Error en operación multi-categoría:', err);
+    return res.status(500).json({
+      success: false,
+      code: 'MULTI_OPERATION_ERROR',
+      message: err?.message || 'Error inesperado al registrar la operación multi-categoría.',
+    });
+  } finally {
+    client.release();
+  }
+});
+
+// 5. POST /api/prestamos - Registra uno o varios préstamos en transacción (activos, electrónica o mobiliario)
 app.post('/api/prestamos', async (req, res) => {
   const client = await pool.connect();
   try {
     const {
       placa_activo,
+      unitCodes,
+      tipo_item = 'activo',
       solicitante,
+      solicitante_documento = null,
       sede = 'Medellín',
       motivo = '',
       fecha_salida,
-      fecha_devolucion_esperada
+      fecha_devolucion_esperada,
     } = req.body;
 
-    if (!placa_activo || !solicitante) {
+    const placasLista = (Array.isArray(unitCodes) && unitCodes.length > 0 ? unitCodes : [placa_activo])
+      .map((p) => String(p || '').trim())
+      .filter(Boolean);
+
+    if (placasLista.length === 0 || !solicitante) {
       return res.status(400).json({
         success: false,
-        message: 'placa_activo y solicitante son requeridos.'
+        message: 'placa_activo (o unitCodes) y solicitante son requeridos.',
       });
     }
 
@@ -1669,85 +1734,85 @@ app.post('/api/prestamos', async (req, res) => {
         ? String(fecha_devolucion_esperada).trim()
         : null;
 
-    await client.query('BEGIN');
-
-    // Verificar si el activo existe
-    const activoRes = await client.query(
-      'SELECT * FROM activos WHERE LOWER(placa) = LOWER($1) FOR UPDATE',
-      [placa_activo.trim()]
-    );
-
-    if (activoRes.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: `El activo con placa ${placa_activo} no existe.` });
+    // Clasificar cada placa según su tabla real para respetar préstamos mixtos tecnológicos + electrónica
+    const items = [];
+    const conteoPorPlaca = new Map();
+    for (const placa of placasLista) {
+      const k = placa.toUpperCase();
+      conteoPorPlaca.set(k, { placa, count: (conteoPorPlaca.get(k)?.count || 0) + 1 });
     }
 
-    const activoActual = activoRes.rows[0];
+    for (const { placa, count } of conteoPorPlaca.values()) {
+      const actRes = await client.query('SELECT placa, nombre FROM activos WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
+      if ((actRes.rows || []).length > 0) {
+        for (let i = 0; i < count; i++) {
+          items.push({ categoriaKey: 'equipos', placa: actRes.rows[0].placa, nombre: actRes.rows[0].nombre, cantidad: 1 });
+        }
+        continue;
+      }
+      const elecRes = await client.query('SELECT placa, nombre FROM equipos_electronica WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
+      if ((elecRes.rows || []).length > 0) {
+        items.push({ categoriaKey: 'electronica', placa: elecRes.rows[0].placa, nombre: elecRes.rows[0].nombre, cantidad: count });
+        continue;
+      }
+      const mobRes = await client.query('SELECT placa, nombre FROM mobiliario WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
+      if ((mobRes.rows || []).length > 0) {
+        items.push({ categoriaKey: 'mobiliario', placa: mobRes.rows[0].placa, nombre: mobRes.rows[0].nombre, cantidad: count });
+        continue;
+      }
+      const fallbackCat = tipo_item === 'electronica' ? 'electronica' : (tipo_item === 'mobiliario' ? 'mobiliario' : 'equipos');
+      items.push({ categoriaKey: fallbackCat, placa, nombre: placa, cantidad: count });
+    }
 
-    // Registrar préstamo
-    const prestamoRes = await client.query(
-      `INSERT INTO prestamos (placa_activo, solicitante, sede, motivo, fecha_salida, fecha_devolucion_esperada, estado)
-       VALUES ($1, $2, $3, $4, COALESCE($5::date, CURRENT_DATE), $6, 'Activo')
-       RETURNING *`,
-      [
-        activoActual.placa,
-        solicitante.trim(),
+    const result = await executeMultiCategoryOperation(
+      client,
+      {
+        person: solicitante,
+        solicitante,
+        solicitante_documento,
         sede,
         motivo,
-        fecha_salida || null,
-        fechaEsperadaNormalizada
-      ]
+        fecha_salida,
+        fecha_devolucion_esperada: fechaEsperadaNormalizada,
+        items,
+      },
+      { insertDynamicRow, updateDynamicRow, getTableColumnSet }
     );
 
-    // Actualizar activo: estado = 'En campo', custodio = solicitante, fecha_devolucion = fecha_esperada (o NULL)
-    await client.query(
-      `UPDATE activos
-       SET estado = 'En campo',
-           custodio = $1,
-           fecha_devolucion = $2
-       WHERE placa = $3`,
-      [solicitante.trim(), fechaEsperadaNormalizada, activoActual.placa]
-    );
+    if (!result.payload?.success) {
+      return res.status(result.status).json(result.payload);
+    }
 
-    await client.query('COMMIT');
-
-    res.status(201).json({
+    const prestamos = result.payload.data?.prestamos || [];
+    return res.status(201).json({
       success: true,
-      message: 'Préstamo registrado exitosamente y activo actualizado',
-      data: prestamoRes.rows[0]
+      message: 'Préstamo registrado exitosamente',
+      data: prestamos.length === 1 ? prestamos[0] : prestamos,
+      ...(result.payload.historial_registrado ? { historial_registrado: result.payload.historial_registrado } : {}),
     });
   } catch (err) {
-    await client.query('ROLLBACK');
     console.error('Error al registrar préstamo:', err);
-    res.status(500).json({ success: false, error: 'Error al registrar préstamo en base de datos' });
+    res.status(500).json({ success: false, error: err?.message || 'Error al registrar préstamo en base de datos' });
   } finally {
     client.release();
   }
 });
 
-// 6. PUT /api/prestamos/:id/devolver - Marca préstamo como 'Devuelto' y restaura activo
-app.put('/api/prestamos/:id/devolver', async (req, res) => {
-  const client = await pool.connect();
-  try {
-    const { id } = req.params;
+const devolverPrestamosEnTx = async (client, ids = []) => {
+  const updatedRows = [];
+  const historialRows = [];
+  const touchedPlacasElectronica = new Set();
 
-    await client.query('BEGIN');
-
-    // Buscar préstamo
-    const prestamoRes = await client.query(
-      'SELECT * FROM prestamos WHERE id = $1 FOR UPDATE',
-      [id]
-    );
-
+  for (const id of ids) {
+    const prestamoRes = await client.query('SELECT * FROM prestamos WHERE id = $1 FOR UPDATE', [id]);
     if (prestamoRes.rows.length === 0) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Préstamo no encontrado' });
+      const notFoundErr = new Error(`Préstamo #${id} no encontrado.`);
+      notFoundErr.status = 404;
+      throw notFoundErr;
     }
 
     const prestamo = prestamoRes.rows[0];
-
-    // Marcar como devuelto
-    const updatedPrestamoRes = await client.query(
+    const updatedRes = await client.query(
       `UPDATE prestamos
        SET estado = 'Devuelto',
            fecha_devolucion_real = CURRENT_DATE
@@ -1755,28 +1820,129 @@ app.put('/api/prestamos/:id/devolver', async (req, res) => {
        RETURNING *`,
       [id]
     );
+    const updated = updatedRes.rows[0];
+    updatedRows.push(updated);
 
-    // Revertir estado del activo
-    await client.query(
-      `UPDATE activos
-       SET estado = 'Disponible',
-           custodio = NULL,
-           fecha_devolucion = NULL
-       WHERE LOWER(placa) = LOWER($1)`,
-      [prestamo.placa_activo]
-    );
+    const placa = String(prestamo.placa_activo || '').trim();
+    let nombreItem = `Equipo (${placa})`;
 
+    if (placa) {
+      const actUpd = await client.query(
+        `UPDATE activos
+         SET estado = 'Disponible',
+             custodio = NULL,
+             fecha_devolucion = NULL
+         WHERE LOWER(placa) = LOWER($1)
+         RETURNING nombre`,
+        [placa]
+      );
+      if (actUpd.rows[0]?.nombre) {
+        nombreItem = actUpd.rows[0].nombre;
+      } else {
+        const elecRes = await client.query('SELECT nombre FROM equipos_electronica WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
+        if (elecRes.rows[0]?.nombre) {
+          nombreItem = elecRes.rows[0].nombre;
+          touchedPlacasElectronica.add(placa);
+        } else {
+          const mobRes = await client.query('SELECT nombre FROM mobiliario WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
+          if (mobRes.rows[0]?.nombre) nombreItem = mobRes.rows[0].nombre;
+        }
+      }
+    }
+
+    try {
+      await client.query('SAVEPOINT sp_hist_dev');
+      const histRow = await insertDynamicRow(client, 'historial_movimientos', {
+        tipo: 'Devolución',
+        elemento: nombreItem,
+        elemento_nombre: nombreItem,
+        id_referencia: placa || String(id),
+        placa_o_id: placa || String(id),
+        codigo: placa || String(id),
+        cantidad: Math.max(1, Number(prestamo.cantidad) || 1),
+        responsable: prestamo.solicitante || 'Custodio',
+        sede: prestamo.sede || 'Medellín',
+        motivo: 'Retorno a bodega confirmado. Disponible nuevamente.',
+        detalles: 'Retorno a bodega confirmado. Disponible nuevamente.',
+        fecha: new Date().toISOString(),
+      });
+      await client.query('RELEASE SAVEPOINT sp_hist_dev');
+      if (histRow) historialRows.push(histRow);
+    } catch (_) {
+      try { await client.query('ROLLBACK TO SAVEPOINT sp_hist_dev'); } catch (_) {}
+    }
+  }
+
+  for (const placa of touchedPlacasElectronica) {
+    try {
+      const elecRes = await client.query('SELECT cantidad FROM equipos_electronica WHERE LOWER(placa) = LOWER($1) LIMIT 1', [placa]);
+      const total = Math.max(1, parseInt(elecRes.rows[0]?.cantidad, 10) || 1);
+      const loansRes = await client.query(
+        `SELECT COALESCE(SUM(GREATEST(1, COALESCE(cantidad, 1))), 0) AS prestadas
+         FROM prestamos
+         WHERE LOWER(placa_activo) = LOWER($1)
+           AND LOWER(COALESCE(estado, 'activo')) NOT IN ('devuelto', 'cancelado', 'anulado', 'cerrado')`,
+        [placa]
+      );
+      const prestadas = parseInt(loansRes.rows[0]?.prestadas || '0', 10) || 0;
+      if (total - prestadas > 0) {
+        await client.query(
+          `UPDATE equipos_electronica SET estado = 'Disponible' WHERE LOWER(placa) = LOWER($1) AND LOWER(COALESCE(estado, '')) LIKE '%prest%'`,
+          [placa]
+        );
+      }
+    } catch (_) {}
+  }
+
+  return { updatedRows, historialRows };
+};
+
+// 6. PUT /api/prestamos/:id/devolver - Marca préstamo como 'Devuelto' y restaura activo/electrónica
+app.put('/api/prestamos/:id/devolver', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    await client.query('BEGIN');
+    const { updatedRows, historialRows } = await devolverPrestamosEnTx(client, [id]);
     await client.query('COMMIT');
 
     res.json({
       success: true,
-      message: 'Préstamo marcado como devuelto y activo disponible nuevamente',
-      data: updatedPrestamoRes.rows[0]
+      message: 'Préstamo marcado como devuelto y equipo disponible nuevamente',
+      data: updatedRows[0],
+      ...(historialRows.length > 0 ? { historial_registrado: historialRows } : {}),
     });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error al devolver préstamo:', err);
-    res.status(500).json({ success: false, error: 'Error al procesar la devolución' });
+    res.status(err.status || 500).json({ success: false, message: err.message, error: 'Error al procesar la devolución' });
+  } finally {
+    client.release();
+  }
+});
+
+// 6.0b POST /api/prestamos/devolver-lote - Devuelve múltiples préstamos en una sola transacción
+app.post('/api/prestamos/devolver-lote', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(Boolean) : [];
+    if (ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Debes indicar al menos un préstamo para devolver.' });
+    }
+    await client.query('BEGIN');
+    const { updatedRows, historialRows } = await devolverPrestamosEnTx(client, ids);
+    await client.query('COMMIT');
+
+    res.json({
+      success: true,
+      message: `${updatedRows.length} préstamos devueltos exitosamente`,
+      data: updatedRows,
+      ...(historialRows.length > 0 ? { historial_registrado: historialRows } : {}),
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Error al devolver lote de préstamos:', err);
+    res.status(err.status || 500).json({ success: false, message: err.message, error: 'Error al procesar la devolución en lote' });
   } finally {
     client.release();
   }
@@ -1880,7 +2046,29 @@ app.post('/api/consumibles/remisiones', async (req, res) => {
       const cant = Number(item.cantidad || item.cantidadEntrega) || 1;
       const matNombre = item.material || item.material_nombre || item.nombre || `Consumible (${matId})`;
 
-      // Descontar stock en la tabla consumibles
+      // Validar y descontar stock en la tabla consumibles
+      const stockRes = await client.query(
+        'SELECT * FROM consumibles WHERE LOWER(id) = LOWER($1) FOR UPDATE',
+        [matId]
+      );
+      if ((stockRes.rows || []).length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          success: false,
+          code: 'ITEM_NOT_FOUND',
+          message: `El material "${matNombre}" (${matId}) no existe en bodega.`,
+        });
+      }
+      const dispActual = Math.max(0, parseInt(stockRes.rows[0].disponible, 10) || 0);
+      if (dispActual < cant) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          success: false,
+          code: 'INSUFFICIENT_STOCK',
+          message: `Stock insuficiente para "${stockRes.rows[0].material || matNombre}" (${matId}): solicitaste ${cant}, disponibles ${dispActual}.`,
+        });
+      }
+
       const updateRes = await client.query(
         `UPDATE consumibles
          SET disponible = GREATEST(0, disponible - $1)

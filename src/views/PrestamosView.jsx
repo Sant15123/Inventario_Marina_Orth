@@ -3,7 +3,7 @@ import FmoStarIcon from '../components/common/FmoStarIcon';
 import FmoPrintLetterhead from '../components/common/FmoPrintLetterhead';
 import FmoPrintFooter from '../components/common/FmoPrintFooter';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { fmtDate, formatearFechaSegura, EMPLOYEES, SEDES, PROYECTOS, available, isOverdue, esPrestamoVencido, today } from '../services/mockData';
+import { fmtDate, formatearFechaSegura, EMPLOYEES, SEDES, PROYECTOS, isOverdue, esPrestamoVencido, today } from '../services/mockData';
 import { PROYECTOS_STEAM_OFICIALES, formatProyectoLabel } from '../constants/proyectos';
 import { supabase } from '../services/supabase';
 import ModalQR from '../components/modals/ModalQR';
@@ -18,7 +18,19 @@ import ModalGestionSolicitud from '../components/modals/ModalGestionSolicitud';
 import EditarPrestamoModal from '../components/modals/EditarPrestamoModal';
 import SearchableUserSelect from '../components/common/SearchableUserSelect';
 import ItemSearchPicker from '../components/common/ItemSearchPicker';
-import SeleccionEquiposPrestamo, { totalUnidadesSeleccion, placasDeSeleccion } from '../components/prestamos/SeleccionEquiposPrestamo';
+import SelectorMultiCategoria from '../components/prestamos/SelectorMultiCategoria';
+import CarritoMultiCategoria from '../components/prestamos/CarritoMultiCategoria';
+import {
+  CATEGORIA_MAP,
+  buildMultiCategoryCatalog,
+  toggleCategoriaActiva,
+  seleccionarTodasCategorias,
+  contarDisponiblesPorCategoria,
+  agregarItemRapidoAlCarrito,
+  resumenCarrito,
+  getTituloModalOperacion,
+  getTextoBotonConfirmar,
+} from '../utils/prestamosMultiCategoria';
 import ModalRetornoMultiple from '../components/prestamos/ModalRetornoMultiple';
 import { Building2, FolderKanban, Plus, CheckSquare, Clock, Inbox, Eye, Laptop, Box, XCircle, Info, ShoppingCart, ExternalLink, PackagePlus, Search, FileSpreadsheet, Download, RotateCcw, Repeat, X, ChevronDown, Calendar, LayoutGrid, CheckCircle2, Trash2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -98,6 +110,8 @@ const renderTipoSolicitud = (solicitud) => {
 
 export default function PrestamosView({
   items = [],
+  papeleriaItems = [],
+  mobiliarioItems = [],
   movements = [],
   entregas = null,
   sedes: propSedes,
@@ -107,8 +121,7 @@ export default function PrestamosView({
   error = null,
   isRetryingOrSlow = false,
   onRetry,
-  onRegisterLoan,
-  onRegisterDelivery,
+  onRegisterMultiOperation,
   onReturnLoan,
   onReturnLoans,
   initialSection = 'all',
@@ -450,34 +463,54 @@ export default function PrestamosView({
   );
   const currentSolicitudesPage = Math.min(solicitudesPage, totalSolicitudesEstandarPages);
 
-  // Modales
-  const [showLoanModal, setShowLoanModal] = useState(false);
-  const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  // Modales y estado del formulario unificado Multi-Categoría (Préstamos y Entregas)
+  const [showOperacionModal, setShowOperacionModal] = useState(false);
+  const [categoriasActivas, setCategoriasActivas] = useState(['equipos', 'electronica']);
+  const [selectedCatalogItemId, setSelectedCatalogItemId] = useState('');
+  const [focusedCatalogItemId, setFocusedCatalogItemId] = useState('');
+  const [carritoOperacion, setCarritoOperacion] = useState([]);
+  const [operacionPerson, setOperacionPerson] = useState('');
+  const [operacionPersonDocumento, setOperacionPersonDocumento] = useState('');
+  const [operacionPersonEmail, setOperacionPersonEmail] = useState('');
+  const [operacionSede, setOperacionSede] = useState('Medellín');
+  const [operacionExpectedDate, setOperacionExpectedDate] = useState('');
+  const [operacionProyecto, setOperacionProyecto] = useState('');
+  const [operacionMotive, setOperacionMotive] = useState('');
+  const [operacionSubmitting, setOperacionSubmitting] = useState(false);
+  const [operacionError, setOperacionError] = useState(null);
   const [showNewUserModal, setShowNewUserModal] = useState(false);
-  const [targetModalForUser, setTargetModalForUser] = useState('loan'); // 'loan' | 'delivery'
+  const [targetModalForUser, setTargetModalForUser] = useState('operacion'); // 'operacion' | 'editLoan'
 
-  // Estados formulario de Préstamos (Solo Equipos Tecnológicos Retornables)
-  const [selectedEquipoId, setSelectedEquipoId] = useState('');
-  const [seleccionPrestamo, setSeleccionPrestamo] = useState([]);
-  const [loanPerson, setLoanPerson] = useState('');
-  const [loanPersonDocumento, setLoanPersonDocumento] = useState('');
-  const [loanPersonEmail, setLoanPersonEmail] = useState('');
-  const [loanSede, setLoanSede] = useState('Medellín');
-  const [loanExpectedDate, setLoanExpectedDate] = useState('');
-  const [loanProyecto, setLoanProyecto] = useState('');
-  const [loanMotive, setLoanMotive] = useState('');
+  // Respaldo de carga local de papelería/mobiliario por si PrestamosView se monta aislado
+  const [localPapeleriaItems, setLocalPapeleriaItems] = useState([]);
+  const [localMobiliarioItems, setLocalMobiliarioItems] = useState([]);
 
-  // Estados formulario de Entregas (Insumos y Consumibles No Retornables - Canasta Múltiple)
-  const [itemsEntrega, setItemsEntrega] = useState([]); // [{ id, material, cantidadEntrega, disponible, unit }]
-  const [consumibleSeleccionadoId, setConsumibleSeleccionadoId] = useState('');
-  const [cantidadInput, setCantidadInput] = useState(1);
-  const [deliveryPerson, setDeliveryPerson] = useState('');
-  const [deliveryPersonDocumento, setDeliveryPersonDocumento] = useState('');
-  const [deliveryPersonEmail, setDeliveryPersonEmail] = useState('');
-  const [deliverySede, setDeliverySede] = useState('Medellín');
-  const [deliveryProyecto, setDeliveryProyecto] = useState('');
-  const [deliveryMotive, setDeliveryMotive] = useState('');
-  const [deliverySubmitting, setDeliverySubmitting] = useState(false);
+  const effectivePapeleria = Array.isArray(papeleriaItems) && papeleriaItems.length > 0 ? papeleriaItems : localPapeleriaItems;
+  const effectiveMobiliario = Array.isArray(mobiliarioItems) && mobiliarioItems.length > 0 ? mobiliarioItems : localMobiliarioItems;
+
+  const abrirModalOperacion = async (categoriasIniciales = ['equipos', 'electronica']) => {
+    setCategoriasActivas(
+      Array.isArray(categoriasIniciales) && categoriasIniciales.length > 0
+        ? categoriasIniciales
+        : ['equipos', 'electronica']
+    );
+    setSelectedCatalogItemId('');
+    setFocusedCatalogItemId('');
+    setCarritoOperacion([]);
+    setOperacionError(null);
+    setShowOperacionModal(true);
+
+    if ((!papeleriaItems || papeleriaItems.length === 0) && localPapeleriaItems.length === 0) {
+      inventoryApi.getPapeleria().then((res) => {
+        if (Array.isArray(res)) setLocalPapeleriaItems(res);
+      }).catch(() => { });
+    }
+    if ((!mobiliarioItems || mobiliarioItems.length === 0) && localMobiliarioItems.length === 0) {
+      inventoryApi.getMobiliario().then((res) => {
+        if (Array.isArray(res)) setLocalMobiliarioItems(res);
+      }).catch(() => { });
+    }
+  };
 
   // Filtrados de movimientos
   const rawActiveLoans = useMemo(
@@ -512,275 +545,227 @@ export default function PrestamosView({
   // Entregas tal como están registradas en la base de datos; el historial solo como respaldo
   const recentDeliveries = Array.isArray(entregas) ? entregas : movements.filter((m) => m.type === 'entrega');
 
-  // Listados de items disponibles (Equipos Tecnológicos y Equipos de Electrónica Retornables)
-  const equipos = items.filter((it) => it.itemType === 'equipo' || it.itemType === 'electronica');
-  const consumibles = items.filter((it) => it.itemType === 'consumible');
+  // Catálogo unificado multi-categoría (5 categorías simultáneas)
+  const multiCategoryCatalog = useMemo(
+    () =>
+      buildMultiCategoryCatalog({
+        items,
+        papeleriaItems: effectivePapeleria,
+        mobiliarioItems: effectiveMobiliario,
+        activeLoans: rawActiveLoans,
+      }),
+    [items, effectivePapeleria, effectiveMobiliario, rawActiveLoans]
+  );
 
-  // Opciones del buscador de "Nuevo Préstamo" (busca por nombre, marca, placa o serial de las unidades)
-  const opcionesEquiposPrestamo = equipos.map((it) => {
-    const disp = available(it);
-    const unidades = Array.isArray(it.units) ? it.units : [];
-    const nombre = it.name || it.nombre || 'Equipo';
-    const marca = String(it.marca || '').trim();
-    const code = it.placa || (unidades.length === 1 ? (unidades[0].placa || unidades[0].code || '') : '');
-    const enPrestamo = totalUnidadesSeleccion(seleccionPrestamo.filter((s) => s.itemId === it.id));
-    return {
-      value: it.id,
-      code,
-      label: marca && !nombre.toLowerCase().includes(marca.toLowerCase()) ? `${nombre} · ${marca}` : nombre,
-      detail: `${it.itemType === 'electronica' ? 'Electrónica' : 'Tecnológico'}${enPrestamo > 0 ? ` · ${enPrestamo} en este préstamo` : ''}`,
-      stock: disp,
-      stockText: `${disp} disp.`,
-      searchText: [
-        it.modelo,
-        it.category,
-        it.serial,
-        ...unidades.flatMap((u) => [u.placa, u.code, u.serial]),
-      ].filter(Boolean).join(' '),
-    };
-  });
+  const disponiblesPorCategoria = useMemo(
+    () => contarDisponiblesPorCategoria(multiCategoryCatalog),
+    [multiCategoryCatalog]
+  );
 
-  // Equipo seleccionado para el formulario
-  const currentEquipo = items.find((it) => it.id === selectedEquipoId);
-  // Selección de varios equipos/placas para el mismo préstamo (cada unidad queda como préstamo individual)
-  const unidadesAPrestar = totalUnidadesSeleccion(seleccionPrestamo);
+  const opcionesBuscadorOperacion = useMemo(() => {
+    const activasSet = new Set(categoriasActivas);
+    return multiCategoryCatalog
+      .filter((it) => activasSet.has(it.categoriaKey))
+      .map((it) => {
+        const enCarrito = carritoOperacion
+          .filter((s) => s.itemId === it.id && s.categoriaKey === it.categoriaKey)
+          .reduce((acc, s) => acc + (Number(s.cantidad) || 0), 0);
+        const catMeta = CATEGORIA_MAP[it.categoriaKey] || { badgeLabel: it.categoriaKey };
+        const labelBase =
+          it.marca && !String(it.nombre || '').toLowerCase().includes(it.marca.toLowerCase())
+            ? `${it.nombre} · ${it.marca}`
+            : it.nombre;
+        const detailParts = [];
+        if (it.ubicacion_estante) detailParts.push(it.ubicacion_estante);
+        if (enCarrito > 0) detailParts.push(`${enCarrito} en operación`);
 
-  // Manejador del Préstamo (Equipos Tecnológicos y de Electrónica Retornables)
-  const handleSubmitLoan = async (e) => {
+        return {
+          value: it.id,
+          code: it.code,
+          badge: { text: catMeta.badgeLabel, tone: it.categoriaKey },
+          label: labelBase,
+          detail: detailParts.join(' · '),
+          stock: it.disponible,
+          stockText: `${it.disponible} disp.`,
+          searchText: it.searchText,
+        };
+      });
+  }, [multiCategoryCatalog, categoriasActivas, carritoOperacion]);
+
+  const focusedCatalogItem = useMemo(
+    () => multiCategoryCatalog.find((it) => it.id === focusedCatalogItemId) || null,
+    [multiCategoryCatalog, focusedCatalogItemId]
+  );
+
+  const resumenOperacion = useMemo(
+    () => resumenCarrito(carritoOperacion),
+    [carritoOperacion]
+  );
+
+  const tituloModalOperacion = useMemo(
+    () => getTituloModalOperacion({ categoriasActivas, carrito: carritoOperacion }),
+    [categoriasActivas, carritoOperacion]
+  );
+
+  const handleSelectCatalogItem = (id) => {
+    const elegido = multiCategoryCatalog.find((it) => it.id === id);
+    if (!elegido) return;
+    setOperacionError(null);
+    if (elegido.modoSeleccion === 'placas') {
+      setSelectedCatalogItemId(id);
+      setFocusedCatalogItemId(id);
+    } else {
+      setCarritoOperacion((prev) => agregarItemRapidoAlCarrito(prev, elegido));
+      setSelectedCatalogItemId('');
+      setFocusedCatalogItemId('');
+    }
+  };
+
+  // Envío coordinado multi-categoría (Préstamos y Entregas en una sola operación)
+  const handleSubmitOperacion = async (e) => {
     e.preventDefault();
+    setOperacionError(null);
 
-    if (unidadesAPrestar === 0) {
-      showError('Validación', 'Selecciona al menos una placa o unidad para realizar el préstamo.');
+    if (!operacionPerson) {
+      showError('Validación', 'Debes especificar el Custodio / Solicitante Responsable.');
+      return;
+    }
+    if (!operacionSede) {
+      showError('Validación', 'Selecciona la sede o municipio de destino.');
+      return;
+    }
+    if (resumenOperacion.totalUnidades === 0 || carritoOperacion.length === 0) {
+      showError('Validación', 'Agrega al menos un ítem de inventario antes de confirmar.');
       return;
     }
 
-    if (!loanPerson) {
-      showError('Validación', 'Debes especificar el responsable o formador custodio.');
-      return;
-    }
     const fechaEsperadaNormalizada =
-      loanExpectedDate && String(loanExpectedDate).trim() !== ''
-        ? String(loanExpectedDate).trim()
+      resumenOperacion.tieneRetornables &&
+        operacionExpectedDate &&
+        String(operacionExpectedDate).trim() !== ''
+        ? String(operacionExpectedDate).trim()
         : null;
 
-    // Validación de fecha no pasada (solo si se ingresó fecha)
     if (fechaEsperadaNormalizada && fechaEsperadaNormalizada < today()) {
       showError('Fecha Inválida', 'La fecha de devolución no puede ser anterior a la fecha de hoy.');
       return;
     }
 
-    const placasPrestamo = placasDeSeleccion(seleccionPrestamo);
-    const nombresEquipos = [...new Set(seleccionPrestamo.map((it) => it.nombre))];
+    const payload = {
+      person: operacionPerson,
+      solicitante: operacionPerson,
+      solicitante_documento: operacionPersonDocumento,
+      email: operacionPersonEmail,
+      sede: operacionSede,
+      proyecto: operacionProyecto,
+      motivo: operacionMotive,
+      expectedReturn: fechaEsperadaNormalizada,
+      fecha_devolucion_esperada: fechaEsperadaNormalizada,
+      items: carritoOperacion.map((it) => ({
+        categoriaKey: it.categoriaKey,
+        tipoOperacion: it.tipoOperacion,
+        itemId: it.itemId,
+        rawId: it.rawId,
+        placa: it.placa,
+        code: it.code,
+        nombre: it.nombre,
+        cantidad: Number(it.cantidad) || 1,
+      })),
+    };
 
     try {
-      if (onRegisterLoan) {
-        await onRegisterLoan({
-          tipo_item: 'activo',
-          itemId: seleccionPrestamo[0]?.itemId,
-          person: loanPerson,
-          solicitante: loanPerson,
-          solicitante_documento: loanPersonDocumento,
-          email: loanPersonEmail,
-          sede: loanSede,
-          proyecto: loanProyecto,
-          expectedReturn: fechaEsperadaNormalizada,
-          motive: loanMotive || 'Préstamo para formación y actividades de sede',
-          unitCodes: placasPrestamo,
-        });
-      }
+      setOperacionSubmitting(true);
+      const resultado = onRegisterMultiOperation
+        ? await onRegisterMultiOperation(payload)
+        : await inventoryApi.registrarOperacionMultiCategoria(payload);
 
       if (onRetry) {
         await onRetry();
       }
 
-      // Copiar valores para la notificación y generación de acta
-      const targetPlacas = placasPrestamo;
-      const targetCantidad = placasPrestamo.length;
-      const placasResumen = seleccionPrestamo
-        .map((it) => (it.tipo === 'electronica' && it.cantidad > 1 ? `${it.placa} ×${it.cantidad}` : it.placa))
+      const itemsRetornables = carritoOperacion.filter((it) => it.tipoOperacion === 'prestamo');
+      const itemsEntregaOp = carritoOperacion.filter((it) => it.tipoOperacion === 'entrega');
+      const targetPlacas = itemsRetornables.flatMap((it) =>
+        it.categoriaKey === 'equipos'
+          ? [it.placa]
+          : Array.from({ length: Math.max(1, Number(it.cantidad) || 1) }, () => it.placa)
+      );
+      const placasResumen = itemsRetornables
+        .map((it) => (Number(it.cantidad) > 1 ? `${it.placa} ×${it.cantidad}` : it.placa))
         .join(', ');
-      const targetCustodio = loanPerson;
-      const targetDoc = loanPersonDocumento;
-      const targetEmail = loanPersonEmail;
-      const targetSede = loanSede;
-      const targetProyecto = loanProyecto;
-      const targetFecha = loanExpectedDate;
-      const targetMotivo = loanMotive;
+      const nombresRetornables = [...new Set(itemsRetornables.map((it) => it.nombre))];
 
-      // Reset
-      setShowLoanModal(false);
-      setSelectedEquipoId('');
-      setSeleccionPrestamo([]);
-      setLoanPerson('');
-      setLoanPersonDocumento('');
-      setLoanPersonEmail('');
-      setLoanProyecto('');
-      setLoanExpectedDate('');
-      setLoanMotive('');
+      const targetCustodio = operacionPerson;
+      const targetDoc = operacionPersonDocumento;
+      const targetEmail = operacionPersonEmail;
+      const targetSede = operacionSede;
+      const targetProyecto = operacionProyecto;
+      const targetFecha = fechaEsperadaNormalizada || '';
+      const targetMotivo = operacionMotive;
+      const codigoRemision =
+        resultado?.resumen?.codigoRemision ||
+        resultado?.remision?.codigo_acta ||
+        resultado?.remision?.remision_id ||
+        `ACTA-${Date.now().toString().slice(-4)}`;
 
-      // Notificación institucional FMO STEAM para Préstamo Retornable
-      showLoanSuccess({
-        codigo: placasResumen,
-        custodio: targetCustodio,
-        fechaDevolucion: targetFecha,
-      });
+      // Limpiar formulario y cerrar modal tras éxito confirmado
+      setShowOperacionModal(false);
+      setSelectedCatalogItemId('');
+      setFocusedCatalogItemId('');
+      setCarritoOperacion([]);
+      setOperacionPerson('');
+      setOperacionPersonDocumento('');
+      setOperacionPersonEmail('');
+      setOperacionProyecto('');
+      setOperacionExpectedDate('');
+      setOperacionMotive('');
+      setOperacionError(null);
 
-      // Generar y abrir de inmediato la Guía / Acta de Préstamo oficial imprimible
-      setPrestamoParaActa({
-        id: 'prest-' + Date.now(),
-        codigo_acta: `PREST-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-        itemName: nombresEquipos.join(', ') || 'Equipo Tecnológico Retornable',
-        itemId: seleccionPrestamo[0]?.itemId,
-        unitCodes: targetPlacas,
-        cantidad: targetCantidad,
-        qty: targetCantidad,
-        person: targetCustodio,
-        solicitante: targetCustodio,
-        solicitante_documento: targetDoc,
-        email: targetEmail,
-        sede: targetSede,
-        proyecto: targetProyecto,
-        expectedReturn: targetFecha,
-        date: today(),
-        motive: targetMotivo || 'Préstamo para formación y actividades de sede',
-      });
-    } catch (err) {
-      console.error('Error al registrar préstamo:', err);
-      showError('Error al registrar préstamo', err.message || 'Error del servidor');
-    }
-  };
-
-  // Consumible seleccionado temporalmente para agregar a la canasta
-  const consumibleSeleccionado = items.find((it) => it.id === consumibleSeleccionadoId);
-  const maxAvailableConsumible = consumibleSeleccionado ? (consumibleSeleccionado.quantity ?? consumibleSeleccionado.disponible ?? 0) : 0;
-
-  // Ya agregado a la canasta
-  const cantidadYaEnCanasta = useMemo(() => {
-    if (!consumibleSeleccionadoId) return 0;
-    const encontrado = itemsEntrega.find((it) => it.id === consumibleSeleccionadoId);
-    return encontrado ? encontrado.cantidadEntrega : 0;
-  }, [itemsEntrega, consumibleSeleccionadoId]);
-
-  const maxAgregable = Math.max(0, maxAvailableConsumible - cantidadYaEnCanasta);
-
-  // Agregar insumo a la canasta
-  const handleAgregarItemEntrega = () => {
-    if (!consumibleSeleccionado) {
-      showError('Validación', 'Por favor selecciona un material o insumo consumible.');
-      return;
-    }
-    const cant = Number(cantidadInput);
-    if (isNaN(cant) || cant <= 0) {
-      showError('Cantidad Inválida', 'La cantidad a entregar debe ser mayor a 0.');
-      return;
-    }
-    if (cant > maxAgregable) {
-      showError('Stock Insuficiente', `Solo hay ${maxAgregable} unidades disponibles adicionales para agregar a la lista (Stock total: ${maxAvailableConsumible}).`);
-      return;
-    }
-
-    setItemsEntrega((prev) => {
-      const idx = prev.findIndex((it) => it.id === consumibleSeleccionado.id);
-      if (idx >= 0) {
-        const actualizados = [...prev];
-        actualizados[idx] = {
-          ...actualizados[idx],
-          cantidadEntrega: actualizados[idx].cantidadEntrega + cant,
-        };
-        return actualizados;
-      }
-      return [
-        ...prev,
-        {
-          id: consumibleSeleccionado.id,
-          material: consumibleSeleccionado.material || consumibleSeleccionado.name,
-          disponible: maxAvailableConsumible,
-          unit: consumibleSeleccionado.unit || 'und',
-          cantidadEntrega: cant,
-        },
-      ];
-    });
-
-    // Resetear selector temporal
-    setConsumibleSeleccionadoId('');
-    setCantidadInput(1);
-  };
-
-  // Eliminar insumo de la canasta
-  const handleEliminarItemEntrega = (id) => {
-    setItemsEntrega((prev) => prev.filter((it) => it.id !== id));
-  };
-
-  // Manejador de la Entrega Múltiple de Consumibles
-  const handleSubmitDelivery = async (e) => {
-    e.preventDefault();
-
-    if (!deliveryPerson) {
-      showError('Validación', 'Selecciona a la persona responsable que recibe el material.');
-      return;
-    }
-    if (!deliverySede) {
-      showError('Validación', 'Selecciona la sede o municipio de destino.');
-      return;
-    }
-    if (itemsEntrega.length === 0) {
-      showError('Validación', 'Debes agregar al menos 1 material o insumo a la lista de entrega.');
-      return;
-    }
-
-    const motivoFinal = [deliveryProyecto, deliveryMotive].filter(Boolean).join(' - ') || 'Salida de material para taller / semillero';
-
-    try {
-      setDeliverySubmitting(true);
-      if (onRegisterDelivery) {
-        await onRegisterDelivery({
-          person: deliveryPerson,
-          responsable_recibe: deliveryPerson,
-          responsable_documento: deliveryPersonDocumento,
-          email: deliveryPersonEmail,
-          sede: deliverySede,
-          proyecto: deliveryProyecto,
-          motivo: deliveryMotive,
-          motive: motivoFinal,
-          items: itemsEntrega.map((it) => ({
-            material_id: it.id,
-            id: it.id,
-            nombre: it.material,
-            material: it.material,
-            cantidad: Number(it.cantidadEntrega),
-            cantidadEntrega: Number(it.cantidadEntrega),
-          })),
+      if (resumenOperacion.esMixto) {
+        showSuccess(
+          'Operación multi-categoría registrada',
+          `Se registraron ${targetPlacas.length} ud(s). en préstamo y ${itemsEntregaOp.length} ítem(s) de entrega (${codigoRemision}) para ${targetCustodio}.`
+        );
+      } else if (resumenOperacion.tieneRetornables) {
+        showLoanSuccess({
+          codigo: placasResumen,
+          custodio: targetCustodio,
+          fechaDevolucion: targetFecha,
+        });
+      } else {
+        showDeliverySuccess({
+          totalConsumibles: itemsEntregaOp.length,
+          codigoRemision,
         });
       }
 
-      if (onRetry) {
-        await onRetry();
+      if (itemsRetornables.length > 0) {
+        setPrestamoParaActa({
+          id: 'prest-' + Date.now(),
+          codigo_acta: `PREST-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+          itemName: nombresRetornables.join(', ') || 'Equipo Retornable',
+          itemId: itemsRetornables[0]?.itemId,
+          unitCodes: targetPlacas,
+          cantidad: targetPlacas.length,
+          qty: targetPlacas.length,
+          person: targetCustodio,
+          solicitante: targetCustodio,
+          solicitante_documento: targetDoc,
+          email: targetEmail,
+          sede: targetSede,
+          proyecto: targetProyecto,
+          expectedReturn: targetFecha,
+          date: today(),
+          motive: targetMotivo || 'Préstamo para formación y actividades de sede',
+        });
       }
-
-      const totalItemsDespachados = itemsEntrega.length;
-      const actaId = `ACTA-${Date.now().toString().slice(-4)}`;
-
-      // Reset
-      setShowDeliveryModal(false);
-      setItemsEntrega([]);
-      setConsumibleSeleccionadoId('');
-      setCantidadInput(1);
-      setDeliveryPerson('');
-      setDeliveryPersonDocumento('');
-      setDeliveryPersonEmail('');
-      setDeliveryProyecto('');
-      setDeliveryMotive('');
-
-      // Notificación institucional FMO STEAM para Despacho de Consumibles
-      showDeliverySuccess({
-        totalConsumibles: totalItemsDespachados,
-        codigoRemision: actaId,
-      });
     } catch (err) {
-      console.error('Error al registrar entrega de consumibles:', err);
-      showError('Error al registrar entrega', err.message || 'Error inesperado');
+      console.error('Error al registrar operación multi-categoría:', err);
+      const errMsg = err?.message || 'Error inesperado al registrar la operación.';
+      setOperacionError(errMsg);
+      showError('No se pudo completar el registro', errMsg);
     } finally {
-      setDeliverySubmitting(false);
+      setOperacionSubmitting(false);
     }
   };
 
@@ -992,7 +977,7 @@ export default function PrestamosView({
           sede: updatePayload.ubicacion || equipoParaEditar?.sede || 'Medellín',
           motivo: resumen || `Actualización de activo tecnológico (${placaTarget})`,
         });
-      } catch (_) {}
+      } catch (_) { }
 
       if (onRetry) await onRetry();
       setModalEditarEquipoOpen(false);
@@ -1265,16 +1250,12 @@ export default function PrestamosView({
                 <span>+ Proyecto STEAM</span>
               </button>
 
-              {/* Botón + Nuevo préstamo (#abd037) - Acción Principal */}
+              {/* Botón + Nuevo préstamo (#abd037) - Acción Principal Multi-Categoría */}
               <button
                 type="button"
                 className="btn-topbar-action btn-topbar-loan"
-                onClick={() => {
-                  setSelectedEquipoId('');
-                  setSeleccionPrestamo([]);
-                  setShowLoanModal(true);
-                }}
-                title="Registrar nuevo préstamo de equipo (retornable)"
+                onClick={() => abrirModalOperacion(['equipos', 'electronica'])}
+                title="Registrar préstamo o entrega combinando una o más categorías de inventario"
               >
                 <Plus size={16} strokeWidth={2.5} style={{ color: '#013a52' }} />
                 <span>+ Nuevo préstamo</span>
@@ -1284,8 +1265,8 @@ export default function PrestamosView({
               <button
                 type="button"
                 className="btn-topbar-action btn-topbar-delivery"
-                onClick={() => setShowDeliveryModal(true)}
-                title="Registrar entrega o consumo de insumos y consumibles"
+                onClick={() => abrirModalOperacion(['consumibles', 'papeleria'])}
+                title="Registrar entrega de consumibles, papelería o combinar con otras categorías"
               >
                 <PackagePlus size={15} style={{ color: '#abd037' }} />
                 <span>+ Entregar Consumibles</span>
@@ -1440,517 +1421,517 @@ export default function PrestamosView({
             </div>
           ) : (
             <>
-            {puedeRetornarLote && prestamosSeleccionados.length > 0 && (
-              <div className="retorno-barra" role="region" aria-label="Retorno de varios equipos">
-                <div className="retorno-barra__info">
-                  <strong>
-                    {prestamosSeleccionados.length} {prestamosSeleccionados.length === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}
-                  </strong>
-                  {custodioSeleccion && <span>· {custodioSeleccion}</span>}
-                </div>
-                <div className="retorno-barra__actions">
-                  {custodioSeleccion && prestamosDelCustodio.length > prestamosSeleccionados.length && (
-                    <button
-                      type="button"
-                      className="retorno-barra__link"
-                      onClick={() => setSeleccionRetorno((prev) => [...new Set([...prev, ...prestamosDelCustodio.map((m) => m.id)])])}
-                    >
-                      Seleccionar sus {prestamosDelCustodio.length} préstamos
-                    </button>
-                  )}
-                  {activeLoans.length > prestamosSeleccionados.length
-                    && !(custodioSeleccion && prestamosDelCustodio.length === activeLoans.length) && (
-                    <button
-                      type="button"
-                      className="retorno-barra__link"
-                      onClick={() => setSeleccionRetorno(activeLoans.map((m) => m.id))}
-                    >
-                      Seleccionar los {activeLoans.length}
-                    </button>
-                  )}
-                  <button type="button" className="retorno-barra__link" onClick={() => setSeleccionRetorno([])}>
-                    Limpiar
-                  </button>
-                  <button type="button" className="retorno-barra__primary" onClick={() => setModalRetornoLoteOpen(true)}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    Retornar seleccionados ({prestamosSeleccionados.length})
-                  </button>
-                </div>
-              </div>
-            )}
-            <div className="panel" style={{ paddingBottom: '4px', overflow: 'hidden' }}>
-              <table translate="no" className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%' }}>
-                <thead className="bg-[#131b26] border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  <tr>
-                    {puedeRetornarLote && (
-                      <th style={{ width: '44px', padding: '10px 0 10px 12px', textAlign: 'left' }}>
+              {puedeRetornarLote && prestamosSeleccionados.length > 0 && (
+                <div className="retorno-barra" role="region" aria-label="Retorno de varios equipos">
+                  <div className="retorno-barra__info">
+                    <strong>
+                      {prestamosSeleccionados.length} {prestamosSeleccionados.length === 1 ? 'equipo seleccionado' : 'equipos seleccionados'}
+                    </strong>
+                    {custodioSeleccion && <span>· {custodioSeleccion}</span>}
+                  </div>
+                  <div className="retorno-barra__actions">
+                    {custodioSeleccion && prestamosDelCustodio.length > prestamosSeleccionados.length && (
+                      <button
+                        type="button"
+                        className="retorno-barra__link"
+                        onClick={() => setSeleccionRetorno((prev) => [...new Set([...prev, ...prestamosDelCustodio.map((m) => m.id)])])}
+                      >
+                        Seleccionar sus {prestamosDelCustodio.length} préstamos
+                      </button>
+                    )}
+                    {activeLoans.length > prestamosSeleccionados.length
+                      && !(custodioSeleccion && prestamosDelCustodio.length === activeLoans.length) && (
                         <button
                           type="button"
-                          role="checkbox"
-                          aria-checked={paginaCompleta ? 'true' : seleccionadosEnPagina > 0 ? 'mixed' : 'false'}
-                          aria-label={paginaCompleta ? 'Quitar selección de esta página' : 'Seleccionar los préstamos de esta página'}
-                          title={paginaCompleta ? 'Quitar selección de esta página' : 'Seleccionar esta página para retornar'}
-                          className={`retorno-check${paginaCompleta ? ' is-on' : seleccionadosEnPagina > 0 ? ' is-mixed' : ''}`}
-                          onClick={alternarPaginaRetorno}
+                          className="retorno-barra__link"
+                          onClick={() => setSeleccionRetorno(activeLoans.map((m) => m.id))}
                         >
-                          {paginaCompleta ? (
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                          ) : seleccionadosEnPagina > 0 ? (
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="12" x2="19" y2="12" /></svg>
-                          ) : null}
+                          Seleccionar los {activeLoans.length}
                         </button>
-                      </th>
-                    )}
-                    <th className="w-[21%] py-3 px-3 text-left truncate" style={{ width: puedeRetornarLote ? '19%' : '21%', padding: '10px 12px', textAlign: 'left' }}>EQUIPO</th>
-                    <th className="w-[10%] py-3 px-2 text-center truncate" style={{ width: puedeRetornarLote ? '12%' : '10%', padding: '10px 6px', textAlign: 'center' }}>PLACA</th>
-                    <th className="w-[16%] py-3 px-3 text-left truncate" style={{ width: '16%', padding: '10px 10px', textAlign: 'left' }}>RESPONSABLE</th>
-                    <th className="w-[12%] min-w-[100px] py-3 px-2 text-center truncate" style={{ width: '12%', minWidth: '100px', padding: '10px 6px', textAlign: 'center' }}>SEDE</th>
-                    <th className="w-[11%] min-w-[95px] py-3 px-2 text-center truncate" style={{ width: '11%', minWidth: '95px', padding: '10px 6px', textAlign: 'center' }}>F. PRÉSTAMO</th>
-                    <th className="w-[12%] min-w-[100px] py-3 px-2 text-center truncate" style={{ width: '12%', minWidth: '100px', padding: '10px 6px', textAlign: 'center' }}>F. ENTREGA</th>
-                    <th className="w-[18%] py-3 px-3 text-center truncate" style={{ width: '18%', padding: '10px 8px', textAlign: 'center' }}>ACCIONES</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paginatedLoans.map((m) => {
-                    const overdue = isOverdue(m);
-                    const firstCode = m.unitCodes && m.unitCodes.length > 0 ? m.unitCodes[0] : (m.placa || m.itemId);
-                    const fechaSalida = m.date || m.fecha_salida || m.created_at;
-                    const fechaDevolucion =
-                      m.fecha_devolucion_esperada ||
-                      m.expectedReturn ||
-                      m.fecha_entrega ||
-                      m.fecha_devolucion ||
-                      m.fecha_limite;
+                      )}
+                    <button type="button" className="retorno-barra__link" onClick={() => setSeleccionRetorno([])}>
+                      Limpiar
+                    </button>
+                    <button type="button" className="retorno-barra__primary" onClick={() => setModalRetornoLoteOpen(true)}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      Retornar seleccionados ({prestamosSeleccionados.length})
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div className="panel" style={{ paddingBottom: '4px', overflow: 'hidden' }}>
+                <table translate="no" className="w-full table-fixed" style={{ tableLayout: 'fixed', width: '100%' }}>
+                  <thead className="bg-[#131b26] border-b border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    <tr>
+                      {puedeRetornarLote && (
+                        <th style={{ width: '44px', padding: '10px 0 10px 12px', textAlign: 'left' }}>
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={paginaCompleta ? 'true' : seleccionadosEnPagina > 0 ? 'mixed' : 'false'}
+                            aria-label={paginaCompleta ? 'Quitar selección de esta página' : 'Seleccionar los préstamos de esta página'}
+                            title={paginaCompleta ? 'Quitar selección de esta página' : 'Seleccionar esta página para retornar'}
+                            className={`retorno-check${paginaCompleta ? ' is-on' : seleccionadosEnPagina > 0 ? ' is-mixed' : ''}`}
+                            onClick={alternarPaginaRetorno}
+                          >
+                            {paginaCompleta ? (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                            ) : seleccionadosEnPagina > 0 ? (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round"><line x1="5" y1="12" x2="19" y2="12" /></svg>
+                            ) : null}
+                          </button>
+                        </th>
+                      )}
+                      <th className="w-[21%] py-3 px-3 text-left truncate" style={{ width: puedeRetornarLote ? '19%' : '21%', padding: '10px 12px', textAlign: 'left' }}>EQUIPO</th>
+                      <th className="w-[10%] py-3 px-2 text-center truncate" style={{ width: puedeRetornarLote ? '12%' : '10%', padding: '10px 6px', textAlign: 'center' }}>PLACA</th>
+                      <th className="w-[16%] py-3 px-3 text-left truncate" style={{ width: '16%', padding: '10px 10px', textAlign: 'left' }}>RESPONSABLE</th>
+                      <th className="w-[12%] min-w-[100px] py-3 px-2 text-center truncate" style={{ width: '12%', minWidth: '100px', padding: '10px 6px', textAlign: 'center' }}>SEDE</th>
+                      <th className="w-[11%] min-w-[95px] py-3 px-2 text-center truncate" style={{ width: '11%', minWidth: '95px', padding: '10px 6px', textAlign: 'center' }}>F. PRÉSTAMO</th>
+                      <th className="w-[12%] min-w-[100px] py-3 px-2 text-center truncate" style={{ width: '12%', minWidth: '100px', padding: '10px 6px', textAlign: 'center' }}>F. ENTREGA</th>
+                      <th className="w-[18%] py-3 px-3 text-center truncate" style={{ width: '18%', padding: '10px 8px', textAlign: 'center' }}>ACCIONES</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedLoans.map((m) => {
+                      const overdue = isOverdue(m);
+                      const firstCode = m.unitCodes && m.unitCodes.length > 0 ? m.unitCodes[0] : (m.placa || m.itemId);
+                      const fechaSalida = m.date || m.fecha_salida || m.created_at;
+                      const fechaDevolucion =
+                        m.fecha_devolucion_esperada ||
+                        m.expectedReturn ||
+                        m.fecha_entrega ||
+                        m.fecha_devolucion ||
+                        m.fecha_limite;
 
-                    return (
-                      <tr key={m.id} className={`${overdue ? 'row-overdue' : 'row-active'}${idsSeleccionados.has(m.id) ? ' is-selected-retorno' : ''} h-auto`}>
-                        {puedeRetornarLote && (
-                          <td style={{ padding: '0 0 0 12px', verticalAlign: 'middle' }}>
-                            <button
-                              type="button"
-                              role="checkbox"
-                              aria-checked={idsSeleccionados.has(m.id)}
-                              aria-label={`Seleccionar ${m.itemName || 'equipo'} ${firstCode || ''} para retornar`}
-                              className={`retorno-check${idsSeleccionados.has(m.id) ? ' is-on' : ''}`}
-                              onClick={() => alternarSeleccionRetorno(m.id)}
-                            >
-                              {idsSeleccionados.has(m.id) && (
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                              )}
-                            </button>
-                          </td>
-                        )}
-                        {/* 1. ELEMENTO */}
-                        <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
-                            <strong
-                              className="item-title"
-                              title={m.itemName}
-                              style={{
-                                fontSize: '13px',
-                                color: 'var(--text-h)',
-                                lineHeight: '1.25',
-                                maxWidth: '100%',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {m.itemName}
-                            </strong>
-                            {m.motive && (
-                              <span
-                                className="item-motive"
-                                title={m.motive}
+                      return (
+                        <tr key={m.id} className={`${overdue ? 'row-overdue' : 'row-active'}${idsSeleccionados.has(m.id) ? ' is-selected-retorno' : ''} h-auto`}>
+                          {puedeRetornarLote && (
+                            <td style={{ padding: '0 0 0 12px', verticalAlign: 'middle' }}>
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={idsSeleccionados.has(m.id)}
+                                aria-label={`Seleccionar ${m.itemName || 'equipo'} ${firstCode || ''} para retornar`}
+                                className={`retorno-check${idsSeleccionados.has(m.id) ? ' is-on' : ''}`}
+                                onClick={() => alternarSeleccionRetorno(m.id)}
+                              >
+                                {idsSeleccionados.has(m.id) && (
+                                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                                )}
+                              </button>
+                            </td>
+                          )}
+                          {/* 1. ELEMENTO */}
+                          <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0, overflow: 'hidden' }}>
+                              <strong
+                                className="item-title"
+                                title={m.itemName}
                                 style={{
-                                  fontSize: '11.5px',
-                                  color: 'var(--text-dim)',
+                                  fontSize: '13px',
+                                  color: 'var(--text-h)',
+                                  lineHeight: '1.25',
                                   maxWidth: '100%',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
                                   whiteSpace: 'nowrap',
                                 }}
                               >
-                                {m.motive}
+                                {m.itemName}
+                              </strong>
+                              {m.motive && (
+                                <span
+                                  className="item-motive"
+                                  title={m.motive}
+                                  style={{
+                                    fontSize: '11.5px',
+                                    color: 'var(--text-dim)',
+                                    maxWidth: '100%',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {m.motive}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* 2. PLACAS / UNIDADES (CENTRADAS E INTERACTIVAS) */}
+                          <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <div className="units-tags" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', overflow: 'hidden', maxWidth: '100%', flexWrap: 'wrap' }}>
+                              {m.unitCodes && m.unitCodes.length > 0 ? (
+                                m.unitCodes.map((code) => (
+                                  <button
+                                    key={code}
+                                    type="button"
+                                    onClick={() => abrirModalDetalle(code, m)}
+                                    className="badge-placa"
+                                    title={`Ver ficha técnica y detalle completo del equipo (${code})`}
+                                  >
+                                    {code}
+                                  </button>
+                                ))
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => abrirModalDetalle(m.placa || m.itemId, m)}
+                                  className="badge-placa"
+                                  title="Ver ficha técnica del equipo"
+                                >
+                                  {m.placa || `${m.qty || 1} ${Number(m.qty || 1) === 1 ? 'ud.' : 'uds.'}`}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* 3. CUSTODIO RESPONSABLE */}
+                          <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <span
+                              className="person-name"
+                              title={m.person}
+                              style={{ fontSize: '12.5px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text)' }}
+                            >
+                              {m.person}
+                            </span>
+                          </td>
+
+                          {/* 4. SEDE / MUNICIPIO (CENTRADO CON TOOLTIP NATIVO) */}
+                          <td className="px-2 py-3 text-center whitespace-nowrap overflow-hidden max-w-[130px]" style={{ padding: '0 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', maxWidth: '130px', overflow: 'hidden' }}>
+                            <span
+                              className="sede-badge municipal truncate"
+                              title={`Sede: ${m.sede || 'Medellín'}`}
+                              style={{
+                                fontSize: '11px',
+                                padding: '2px 7px',
+                                display: 'inline-block',
+                                maxWidth: '100%',
+                                lineHeight: '1.25',
+                                verticalAlign: 'middle',
+                              }}
+                            >
+                              {m.sede || 'Medellín'}
+                            </span>
+                          </td>
+
+                          {/* 5. FECHA PRÉSTAMO (DD/MM/YYYY CENTRADO) */}
+                          <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs font-medium text-slate-700 dark:text-slate-200 min-w-[95px]" style={{ textAlign: 'center', paddingLeft: '6px', paddingRight: '6px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                            <span className="mono-num text-xs font-medium text-slate-700 dark:text-slate-200" style={{ fontFamily: "'Poppins', sans-serif", fontSize: '12px' }}>
+                              {formatFecha(fechaSalida)}
+                            </span>
+                          </td>
+
+                          {/* 6. DEVOLUCIÓN PACTADA (DD/MM/YYYY CENTRADO O SIN FECHA PACTADA) */}
+                          <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs font-medium text-slate-700 dark:text-slate-200 min-w-[100px]" style={{ textAlign: 'center', paddingLeft: '6px', paddingRight: '6px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                            {fechaDevolucion ? (
+                              <span
+                                className="mono-num text-xs font-medium"
+                                title={overdue ? 'Préstamo vencido' : 'En plazo'}
+                                style={{
+                                  fontFamily: "'Poppins', sans-serif",
+                                  fontSize: '12px',
+                                  color: overdue ? 'var(--red, #ef4444)' : undefined,
+                                  fontWeight: overdue ? 800 : 500,
+                                }}
+                              >
+                                {overdue ? '⚠️ ' : ''}{formatFecha(fechaDevolucion)}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-xs italic text-slate-400 dark:text-slate-500"
+                                title="Préstamo sin fecha de devolución pactada"
+                                style={{ fontFamily: "'Poppins', sans-serif", fontSize: '11.5px', color: 'var(--text-muted, #94a3b8)' }}
+                              >
+                                Sin fecha pactada
                               </span>
                             )}
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* 2. PLACAS / UNIDADES (CENTRADAS E INTERACTIVAS) */}
-                        <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <div className="units-tags" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px', overflow: 'hidden', maxWidth: '100%', flexWrap: 'wrap' }}>
-                            {m.unitCodes && m.unitCodes.length > 0 ? (
-                              m.unitCodes.map((code) => (
-                                <button
-                                  key={code}
-                                  type="button"
-                                  onClick={() => abrirModalDetalle(code, m)}
-                                  className="badge-placa"
-                                  title={`Ver ficha técnica y detalle completo del equipo (${code})`}
-                                >
-                                  {code}
-                                </button>
-                              ))
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => abrirModalDetalle(m.placa || m.itemId, m)}
-                                className="badge-placa"
-                                title="Ver ficha técnica del equipo"
-                              >
-                                {m.placa || `${m.qty || 1} ${Number(m.qty || 1) === 1 ? 'ud.' : 'uds.'}`}
-                              </button>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* 3. CUSTODIO RESPONSABLE */}
-                        <td className="py-2.5" style={{ paddingLeft: '8px', paddingRight: '8px', verticalAlign: 'middle', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          <span
-                            className="person-name"
-                            title={m.person}
-                            style={{ fontSize: '12.5px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--text)' }}
-                          >
-                            {m.person}
-                          </span>
-                        </td>
-
-                        {/* 4. SEDE / MUNICIPIO (CENTRADO CON TOOLTIP NATIVO) */}
-                        <td className="px-2 py-3 text-center whitespace-nowrap overflow-hidden max-w-[130px]" style={{ padding: '0 6px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap', maxWidth: '130px', overflow: 'hidden' }}>
-                          <span
-                            className="sede-badge municipal truncate"
-                            title={`Sede: ${m.sede || 'Medellín'}`}
-                            style={{
-                              fontSize: '11px',
-                              padding: '2px 7px',
-                              display: 'inline-block',
-                              maxWidth: '100%',
-                              lineHeight: '1.25',
-                              verticalAlign: 'middle',
-                            }}
-                          >
-                            {m.sede || 'Medellín'}
-                          </span>
-                        </td>
-
-                        {/* 5. FECHA PRÉSTAMO (DD/MM/YYYY CENTRADO) */}
-                        <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs font-medium text-slate-700 dark:text-slate-200 min-w-[95px]" style={{ textAlign: 'center', paddingLeft: '6px', paddingRight: '6px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <span className="mono-num text-xs font-medium text-slate-700 dark:text-slate-200" style={{ fontFamily: "'Poppins', sans-serif", fontSize: '12px' }}>
-                            {formatFecha(fechaSalida)}
-                          </span>
-                        </td>
-
-                        {/* 6. DEVOLUCIÓN PACTADA (DD/MM/YYYY CENTRADO O SIN FECHA PACTADA) */}
-                        <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs font-medium text-slate-700 dark:text-slate-200 min-w-[100px]" style={{ textAlign: 'center', paddingLeft: '6px', paddingRight: '6px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          {fechaDevolucion ? (
-                            <span
-                              className="mono-num text-xs font-medium"
-                              title={overdue ? 'Préstamo vencido' : 'En plazo'}
+                          {/* 7. ACCIONES: 📷 QR, 👁️ Ver, ✏️ Editar, ✅ Devolución */}
+                          <td className="py-2.5" style={{ textAlign: 'center', paddingLeft: '4px', paddingRight: '4px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                            <div
+                              className="flex items-center justify-center gap-1.5"
                               style={{
-                                fontFamily: "'Poppins', sans-serif",
-                                fontSize: '12px',
-                                color: overdue ? 'var(--red, #ef4444)' : undefined,
-                                fontWeight: overdue ? 800 : 500,
-                              }}
-                            >
-                              {overdue ? '⚠️ ' : ''}{formatFecha(fechaDevolucion)}
-                            </span>
-                          ) : (
-                            <span
-                              className="text-xs italic text-slate-400 dark:text-slate-500"
-                              title="Préstamo sin fecha de devolución pactada"
-                              style={{ fontFamily: "'Poppins', sans-serif", fontSize: '11.5px', color: 'var(--text-muted, #94a3b8)' }}
-                            >
-                              Sin fecha pactada
-                            </span>
-                          )}
-                        </td>
-
-                        {/* 7. ACCIONES: 📷 QR, 👁️ Ver, ✏️ Editar, ✅ Devolución */}
-                        <td className="py-2.5" style={{ textAlign: 'center', paddingLeft: '4px', paddingRight: '4px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <div
-                            className="flex items-center justify-center gap-1.5"
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '6px',
-                              padding: '0 2px',
-                            }}
-                          >
-                            {/* 1. 📷 Código QR */}
-                            <button
-                              type="button"
-                              className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
-                              title="Ver código QR y comprobante de entrega"
-                              onClick={() => {
-                                setQrLoanItem({
-                                  code: firstCode,
-                                  placa: firstCode,
-                                  nombre: m.itemName,
-                                  name: m.itemName,
-                                  sede: m.sede || 'Medellín',
-                                  responsable: m.person,
-                                  fechaPrestamo: m.date,
-                                  fechaDevolucion: m.expectedReturn,
-                                  motivo: m.motive,
-                                });
-                              }}
-                              style={{
-                                width: '28px',
-                                height: '28px',
-                                flexShrink: 0,
-                                background: 'rgba(6, 182, 212, 0.12)',
-                                border: '1px solid rgba(6, 182, 212, 0.35)',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
+                                display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                cursor: 'pointer',
-                                color: '#06b6d4',
-                                transition: 'all 0.15s ease',
+                                gap: '6px',
+                                padding: '0 2px',
                               }}
                             >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <rect width="5" height="5" x="3" y="3" rx="1" />
-                                <rect width="5" height="5" x="16" y="3" rx="1" />
-                                <rect width="5" height="5" x="3" y="16" rx="1" />
-                                <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
-                                <path d="M21 21v.01" />
-                                <path d="M12 7v3a2 2 0 0 1-2 2H7" />
-                                <path d="M3 12h.01" />
-                                <path d="M12 3h.01" />
-                                <path d="M12 16v.01" />
-                                <path d="M16 12h1" />
-                                <path d="M21 12v.01" />
-                                <path d="M12 21v-1" />
-                              </svg>
-                            </button>
-
-                            {/* 2. 👁️ Consultar / Ver Detalle */}
-                            <button
-                              type="button"
-                              className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
-                              title="Ver información completa del préstamo"
-                              onClick={() => setDetailLoan(m)}
-                              style={{
-                                width: '28px',
-                                height: '28px',
-                                flexShrink: 0,
-                                background: 'var(--surface-2)',
-                                border: '1px solid var(--line)',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                color: 'var(--text)',
-                                transition: 'all 0.15s ease',
-                              }}
-                            >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                            </button>
-
-                            {/* 3. 🖨️ Imprimir Guía / Acta de Préstamo Retornable */}
-                            <button
-                              type="button"
-                              className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
-                              title="Imprimir Guía / Acta de Préstamo y Responsabilidad"
-                              onClick={() => setPrestamoParaActa(m)}
-                              style={{
-                                width: '28px',
-                                height: '28px',
-                                flexShrink: 0,
-                                background: 'rgba(99, 102, 241, 0.12)',
-                                border: '1px solid rgba(99, 102, 241, 0.35)',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                color: '#818cf8',
-                                transition: 'all 0.15s ease',
-                              }}
-                            >
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="6 9 6 2 18 2 18 9" />
-                                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                                <rect width="12" height="8" x="6" y="14" />
-                              </svg>
-                            </button>
-
-                            {/* 3. ✏️ Editar (Solo Operador y Admin) */}
-                            {!isSupervisor && (
+                              {/* 1. 📷 Código QR */}
                               <button
                                 type="button"
                                 className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
-                                title="Editar fecha pactada o custodio"
-                                onClick={() => handleOpenEditLoan(m)}
+                                title="Ver código QR y comprobante de entrega"
+                                onClick={() => {
+                                  setQrLoanItem({
+                                    code: firstCode,
+                                    placa: firstCode,
+                                    nombre: m.itemName,
+                                    name: m.itemName,
+                                    sede: m.sede || 'Medellín',
+                                    responsable: m.person,
+                                    fechaPrestamo: m.date,
+                                    fechaDevolucion: m.expectedReturn,
+                                    motivo: m.motive,
+                                  });
+                                }}
                                 style={{
                                   width: '28px',
                                   height: '28px',
                                   flexShrink: 0,
-                                  background: 'rgba(245, 158, 11, 0.1)',
-                                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                                  background: 'rgba(6, 182, 212, 0.12)',
+                                  border: '1px solid rgba(6, 182, 212, 0.35)',
                                   borderRadius: '6px',
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
                                   cursor: 'pointer',
-                                  color: 'var(--amber, #f59e0b)',
+                                  color: '#06b6d4',
                                   transition: 'all 0.15s ease',
                                 }}
                               >
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                  <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                                  <path d="m15 5 4 4" />
+                                  <rect width="5" height="5" x="3" y="3" rx="1" />
+                                  <rect width="5" height="5" x="16" y="3" rx="1" />
+                                  <rect width="5" height="5" x="3" y="16" rx="1" />
+                                  <path d="M21 16h-3a2 2 0 0 0-2 2v3" />
+                                  <path d="M21 21v.01" />
+                                  <path d="M12 7v3a2 2 0 0 1-2 2H7" />
+                                  <path d="M3 12h.01" />
+                                  <path d="M12 3h.01" />
+                                  <path d="M12 16v.01" />
+                                  <path d="M16 12h1" />
+                                  <path d="M21 12v.01" />
+                                  <path d="M12 21v-1" />
                                 </svg>
                               </button>
-                            )}
 
-                            {/* 4. ✅ Check Verde / Devolución (Solo Operador y Admin) */}
-                            {!isSupervisor && (
+                              {/* 2. 👁️ Consultar / Ver Detalle */}
                               <button
                                 type="button"
                                 className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
-                                title="Registrar devolución y retorno a bodega"
-                                onClick={() => {
-                                  const unitCodesStr = (m.unitCodes || []).filter(Boolean).join(', ');
-                                  setPrestamoParaRetorno({
-                                    ...m,
-                                    equipo_nombre: m.itemName,
-                                    placa: unitCodesStr,
-                                    custodio: m.person,
-                                  });
-                                  setModalRetornoOpen(true);
-                                }}
+                                title="Ver información completa del préstamo"
+                                onClick={() => setDetailLoan(m)}
                                 style={{
                                   width: '28px',
                                   height: '28px',
                                   flexShrink: 0,
-                                  background: 'rgba(16, 185, 129, 0.12)',
-                                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                                  background: 'var(--surface-2)',
+                                  border: '1px solid var(--line)',
+                                  borderRadius: '6px',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyItems: 'center',
+                                  justifyContent: 'center',
+                                  cursor: 'pointer',
+                                  color: 'var(--text)',
+                                  transition: 'all 0.15s ease',
+                                }}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              </button>
+
+                              {/* 3. 🖨️ Imprimir Guía / Acta de Préstamo Retornable */}
+                              <button
+                                type="button"
+                                className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
+                                title="Imprimir Guía / Acta de Préstamo y Responsabilidad"
+                                onClick={() => setPrestamoParaActa(m)}
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  flexShrink: 0,
+                                  background: 'rgba(99, 102, 241, 0.12)',
+                                  border: '1px solid rgba(99, 102, 241, 0.35)',
                                   borderRadius: '6px',
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
                                   cursor: 'pointer',
-                                  color: '#10b981',
+                                  color: '#818cf8',
                                   transition: 'all 0.15s ease',
                                 }}
                               >
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="20 6 9 17 4 12" />
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="6 9 6 2 18 2 18 9" />
+                                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                                  <rect width="12" height="8" x="6" y="14" />
                                 </svg>
                               </button>
-                            )}
-                          </div>
+
+                              {/* 3. ✏️ Editar (Solo Operador y Admin) */}
+                              {!isSupervisor && (
+                                <button
+                                  type="button"
+                                  className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
+                                  title="Editar fecha pactada o custodio"
+                                  onClick={() => handleOpenEditLoan(m)}
+                                  style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    flexShrink: 0,
+                                    background: 'rgba(245, 158, 11, 0.1)',
+                                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                                    borderRadius: '6px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    color: 'var(--amber, #f59e0b)',
+                                    transition: 'all 0.15s ease',
+                                  }}
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                                    <path d="m15 5 4 4" />
+                                  </svg>
+                                </button>
+                              )}
+
+                              {/* 4. ✅ Check Verde / Devolución (Solo Operador y Admin) */}
+                              {!isSupervisor && (
+                                <button
+                                  type="button"
+                                  className="btn-icon-crud w-7 h-7 flex items-center justify-center rounded shrink-0"
+                                  title="Registrar devolución y retorno a bodega"
+                                  onClick={() => {
+                                    const unitCodesStr = (m.unitCodes || []).filter(Boolean).join(', ');
+                                    setPrestamoParaRetorno({
+                                      ...m,
+                                      equipo_nombre: m.itemName,
+                                      placa: unitCodesStr,
+                                      custodio: m.person,
+                                    });
+                                    setModalRetornoOpen(true);
+                                  }}
+                                  style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    flexShrink: 0,
+                                    background: 'rgba(16, 185, 129, 0.12)',
+                                    border: '1px solid rgba(16, 185, 129, 0.35)',
+                                    borderRadius: '6px',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    color: '#10b981',
+                                    transition: 'all 0.15s ease',
+                                  }}
+                                >
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <polyline points="20 6 9 17 4 12" />
+                                  </svg>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+
+                    {/* FILAS PLACEHOLDER PARA MANTENER LA ALTURA EXACTA SI HAY MENOS DE 5 REGISTROS */}
+                    {loansPerPage <= 5 && Array.from({ length: Math.max(0, 5 - paginatedLoans.length) }).map((_, phIdx) => (
+                      <tr key={`ph-loans-${phIdx}`} style={{ height: '56px', opacity: 0.25 }}>
+                        <td colSpan={puedeRetornarLote ? 8 : 7} style={{ padding: '0 8px', borderBottom: '1px solid var(--line)', textAlign: 'center' }}>
+                          &nbsp;
                         </td>
                       </tr>
-                    );
-                  })}
+                    ))}
+                  </tbody>
+                </table>
 
-                  {/* FILAS PLACEHOLDER PARA MANTENER LA ALTURA EXACTA SI HAY MENOS DE 5 REGISTROS */}
-                  {loansPerPage <= 5 && Array.from({ length: Math.max(0, 5 - paginatedLoans.length) }).map((_, phIdx) => (
-                    <tr key={`ph-loans-${phIdx}`} style={{ height: '56px', opacity: 0.25 }}>
-                      <td colSpan={puedeRetornarLote ? 8 : 7} style={{ padding: '0 8px', borderBottom: '1px solid var(--line)', textAlign: 'center' }}>
-                        &nbsp;
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* CONTROLES DE PAGINACIÓN COMPACTA (5 FILAS POR PÁGINA) */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '8px 14px',
-                  borderTop: '1px solid var(--line)',
-                  fontSize: '12.5px',
-                  color: 'var(--text-dim)',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                }}
-              >
-                <div>
-                  Mostrando{' '}
-                  <strong style={{ color: 'var(--text-h)' }}>
-                    {activeLoans.length === 0 ? 0 : (currentLoanPage - 1) * LOANS_PER_PAGE + 1}
-                  </strong>{' '}
-                  -{' '}
-                  <strong style={{ color: 'var(--text-h)' }}>
-                    {Math.min(currentLoanPage * LOANS_PER_PAGE, activeLoans.length)}
-                  </strong>{' '}
-                  de <strong style={{ color: 'var(--text-h)' }}>{activeLoans.length}</strong> préstamos
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-dim)' }}>
-                    <span>Filas:</span>
-                    <select
-                      value={loansPerPage}
-                      onChange={(e) => {
-                        setLoansPerPage(Number(e.target.value));
-                        setCurrentLoanPage(1);
-                      }}
-                      style={{
-                        padding: '2px 8px',
-                        fontSize: '12px',
-                        borderRadius: '6px',
-                        border: '1px solid var(--line)',
-                        background: 'var(--bg-input, #fff)',
-                        color: 'var(--text)',
-                        cursor: 'pointer',
-                        outline: 'none',
-                      }}
-                    >
-                      <option value={5}>5</option>
-                      <option value={10}>10</option>
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                      <option value={100}>100</option>
-                      <option value={99999}>Todos</option>
-                    </select>
+                {/* CONTROLES DE PAGINACIÓN COMPACTA (5 FILAS POR PÁGINA) */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 14px',
+                    borderTop: '1px solid var(--line)',
+                    fontSize: '12.5px',
+                    color: 'var(--text-dim)',
+                    flexWrap: 'wrap',
+                    gap: '8px',
+                  }}
+                >
+                  <div>
+                    Mostrando{' '}
+                    <strong style={{ color: 'var(--text-h)' }}>
+                      {activeLoans.length === 0 ? 0 : (currentLoanPage - 1) * LOANS_PER_PAGE + 1}
+                    </strong>{' '}
+                    -{' '}
+                    <strong style={{ color: 'var(--text-h)' }}>
+                      {Math.min(currentLoanPage * LOANS_PER_PAGE, activeLoans.length)}
+                    </strong>{' '}
+                    de <strong style={{ color: 'var(--text-h)' }}>{activeLoans.length}</strong> préstamos
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <button
-                      type="button"
-                      className="btn small ghost"
-                      disabled={currentLoanPage <= 1}
-                      onClick={() => setCurrentLoanPage((p) => Math.max(1, p - 1))}
-                      style={{ padding: '3px 10px', fontSize: '12px', cursor: currentLoanPage <= 1 ? 'not-allowed' : 'pointer' }}
-                    >
-                      ← Anterior
-                    </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-dim)' }}>
+                      <span>Filas:</span>
+                      <select
+                        value={loansPerPage}
+                        onChange={(e) => {
+                          setLoansPerPage(Number(e.target.value));
+                          setCurrentLoanPage(1);
+                        }}
+                        style={{
+                          padding: '2px 8px',
+                          fontSize: '12px',
+                          borderRadius: '6px',
+                          border: '1px solid var(--line)',
+                          background: 'var(--bg-input, #fff)',
+                          color: 'var(--text)',
+                          cursor: 'pointer',
+                          outline: 'none',
+                        }}
+                      >
+                        <option value={5}>5</option>
+                        <option value={10}>10</option>
+                        <option value={25}>25</option>
+                        <option value={50}>50</option>
+                        <option value={100}>100</option>
+                        <option value={99999}>Todos</option>
+                      </select>
+                    </div>
 
-                    <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
-                      Página {currentLoanPage} de {totalLoanPages}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        className="btn small ghost"
+                        disabled={currentLoanPage <= 1}
+                        onClick={() => setCurrentLoanPage((p) => Math.max(1, p - 1))}
+                        style={{ padding: '3px 10px', fontSize: '12px', cursor: currentLoanPage <= 1 ? 'not-allowed' : 'pointer' }}
+                      >
+                        ← Anterior
+                      </button>
 
-                    <button
-                      type="button"
-                      className="btn small ghost"
-                      disabled={currentLoanPage >= totalLoanPages}
-                      onClick={() => setCurrentLoanPage((p) => Math.min(totalLoanPages, p + 1))}
-                      style={{ padding: '3px 10px', fontSize: '12px', cursor: currentLoanPage >= totalLoanPages ? 'not-allowed' : 'pointer' }}
-                    >
-                      Siguiente →
-                    </button>
+                      <span style={{ fontWeight: 600, color: 'var(--text)', padding: '0 4px', fontSize: '12px' }}>
+                        Página {currentLoanPage} de {totalLoanPages}
+                      </span>
+
+                      <button
+                        type="button"
+                        className="btn small ghost"
+                        disabled={currentLoanPage >= totalLoanPages}
+                        onClick={() => setCurrentLoanPage((p) => Math.min(totalLoanPages, p + 1))}
+                        style={{ padding: '3px 10px', fontSize: '12px', cursor: currentLoanPage >= totalLoanPages ? 'not-allowed' : 'pointer' }}
+                      >
+                        Siguiente →
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
             </>
           )}
         </section>
@@ -2051,6 +2032,9 @@ export default function PrestamosView({
                                   [{it.cantidad} {Number(it.cantidad) === 1 ? 'ud.' : 'uds.'}]
                                 </span>
                                 <strong style={{ fontWeight: 600 }}>{it.nombre || it.material}</strong>
+                                {(it.categoria === 'papeleria' || String(it.material_id || '').toLowerCase().startsWith('pape')) && (
+                                  <span className="siga-picker__cat-badge is-papeleria">Papelería</span>
+                                )}
                                 {it.material_id && (
                                   <span style={{ fontSize: '10.5px', color: 'var(--text-dim, #94a3b8)', fontFamily: 'var(--mono)' }}>
                                     ({it.material_id})
@@ -2566,64 +2550,108 @@ export default function PrestamosView({
       )}
 
       {/* =========================================================================
-          MODAL 1: REGISTRAR PRÉSTAMO DE EQUIPOS (RETORNABLE)
+          MODAL UNIFICADO MULTI-CATEGORÍA: PRÉSTAMOS Y ENTREGAS (SIGA-FMO)
           ========================================================================= */}
-      {showLoanModal && (
-        <div className="modal-backdrop" onClick={() => setShowLoanModal(false)}>
-          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      {showOperacionModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => !operacionSubmitting && setShowOperacionModal(false)}
+        >
+          <div
+            className="modal-dialog"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '720px', width: '100%' }}
+          >
             <div className="modal-header">
-              <h3>Registrar Préstamo de Equipo Tecnológico y de Electrónica</h3>
+              <div>
+                <h3 style={{ margin: 0 }}>{tituloModalOperacion}</h3>
+                {resumenOperacion.esMixto && (
+                  <span style={{ fontSize: '11.5px', opacity: 0.9, display: 'block', marginTop: '2px' }}>
+                    Operación combinada: préstamos retornables y entregas en un solo registro
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 className="close-btn"
-                onClick={() => setShowLoanModal(false)}
+                disabled={operacionSubmitting}
+                onClick={() => setShowOperacionModal(false)}
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSubmitLoan}>
+            <form onSubmit={handleSubmitOperacion}>
               <div className="modal-body form-grid">
-                <div className="form-group full" style={{ marginBottom: '4px' }}>
+                {/* 1. CUSTODIO / SOLICITANTE RESPONSABLE */}
+                <div className="form-group full" style={{ marginBottom: '2px' }}>
                   <SearchableUserSelect
                     usuarios={usuarios}
-                    value={loanPerson}
+                    value={operacionPerson}
                     label="Custodio / Solicitante Responsable *"
                     placeholder="Buscar por nombre completo, cédula o rol..."
                     onSelectUser={(u) => {
-                      setLoanPerson(u.nombre || u.nombre_completo || '');
-                      setLoanPersonDocumento(u.documento || u.cedula || '');
-                      setLoanPersonEmail(u.email || '');
-                      if (u.sede) setLoanSede(u.sede);
+                      setOperacionPerson(u.nombre || u.nombre_completo || '');
+                      setOperacionPersonDocumento(u.documento || u.cedula || '');
+                      setOperacionPersonEmail(u.email || '');
+                      if (u.sede) setOperacionSede(u.sede);
                     }}
                     onOpenNewUserModal={() => {
-                      setTargetModalForUser('loan');
+                      setTargetModalForUser('operacion');
                       setShowNewUserModal(true);
                     }}
                   />
                 </div>
 
+                {/* 2. SELECTOR MULTI-CATEGORÍA (CHIPS TOGGLEABLES) */}
+                <div className="form-group full" style={{ marginBottom: '2px' }}>
+                  <label>Categorías de inventario a incluir *</label>
+                  <SelectorMultiCategoria
+                    categoriasActivas={categoriasActivas}
+                    counts={disponiblesPorCategoria}
+                    onToggleCategoria={(key) =>
+                      setCategoriasActivas((prev) => toggleCategoriaActiva(prev, key))
+                    }
+                    onSelectTodas={() => setCategoriasActivas(seleccionarTodasCategorias())}
+                  />
+                </div>
+
+                {/* 3. BUSCADOR COMBINADO SOBRE CATEGORÍAS ACTIVAS */}
                 <div className="form-group full">
-                  <label>Buscar equipo para agregar al préstamo *</label>
+                  <label>Buscar para agregar a la operación *</label>
                   <ItemSearchPicker
-                    value={selectedEquipoId}
-                    options={opcionesEquiposPrestamo}
-                    unidadPlural="equipos"
-                    placeholder="Buscar por nombre, marca, placa o serial…"
-                    textoVacio="Ningún equipo coincide con la búsqueda."
-                    onChange={(id) => setSelectedEquipoId(id)}
+                    value={selectedCatalogItemId}
+                    options={opcionesBuscadorOperacion}
+                    unidadPlural="ítems"
+                    ocultarSeleccionado={!focusedCatalogItem}
+                    placeholder="Buscar por nombre, marca, código, placa o serial…"
+                    textoVacio="Ningún ítem de las categorías seleccionadas coincide con la búsqueda."
+                    onChange={handleSelectCatalogItem}
                   />
                 </div>
 
+                {/* 4. CARRITO UNIFICADO MULTI-CATEGORÍA */}
                 <div className="form-group full">
-                  <SeleccionEquiposPrestamo
-                    equipo={currentEquipo}
-                    seleccion={seleccionPrestamo}
-                    onChange={setSeleccionPrestamo}
-                    onEnfocarEquipo={setSelectedEquipoId}
+                  <CarritoMultiCategoria
+                    focusedItem={focusedCatalogItem}
+                    carrito={carritoOperacion}
+                    onChangeCarrito={(nextCart) => {
+                      setOperacionError(null);
+                      setCarritoOperacion(nextCart);
+                    }}
+                    onEnfocarItem={(itemId) => {
+                      setSelectedCatalogItemId(itemId);
+                      setFocusedCatalogItemId(itemId);
+                    }}
+                    onCerrarPanelPlacas={() => {
+                      setSelectedCatalogItemId('');
+                      setFocusedCatalogItemId('');
+                    }}
+                    errorServidor={operacionError}
                   />
                 </div>
 
+                {/* 5. SEDE Y FECHA DE DEVOLUCIÓN COMPARTIDAS */}
                 <div className="form-group">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <label style={{ margin: 0 }}>Sede / Municipio de Destino *</label>
@@ -2639,8 +2667,8 @@ export default function PrestamosView({
                   </div>
                   <select
                     required
-                    value={loanSede}
-                    onChange={(e) => setLoanSede(e.target.value)}
+                    value={operacionSede}
+                    onChange={(e) => setOperacionSede(e.target.value)}
                   >
                     {sedesList.map((s) => (
                       <option key={s} value={s}>{s}</option>
@@ -2653,12 +2681,17 @@ export default function PrestamosView({
                   <input
                     type="date"
                     min={today()}
-                    value={loanExpectedDate}
-                    onChange={(e) => setLoanExpectedDate(e.target.value)}
+                    value={operacionExpectedDate}
+                    onChange={(e) => setOperacionExpectedDate(e.target.value)}
                   />
-                  <small className="help-text">Opcional. No se permiten fechas anteriores a hoy.</small>
+                  <small className="help-text">
+                    {resumenOperacion.esMixto
+                      ? 'Aplica únicamente a los ítems en préstamo retornable (equipos y mobiliario); consumibles y papelería quedan como entrega.'
+                      : 'Opcional. No se permiten fechas anteriores a hoy.'}
+                  </small>
                 </div>
 
+                {/* 6. PROYECTO STEAM Y MOTIVO */}
                 <div className="form-group">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <label style={{ margin: 0 }}>Proyecto STEAM Vinculado</label>
@@ -2671,12 +2704,12 @@ export default function PrestamosView({
                     </button>
                   </div>
                   <select
-                    value={loanProyecto}
+                    value={operacionProyecto}
                     onChange={(e) => {
                       const val = e.target.value;
-                      setLoanProyecto(val);
-                      if (val) {
-                        setLoanMotive(`${val} - `);
+                      setOperacionProyecto(val);
+                      if (val && !operacionMotive) {
+                        setOperacionMotive(`${val} - `);
                       }
                     }}
                   >
@@ -2689,13 +2722,13 @@ export default function PrestamosView({
                   </select>
                 </div>
 
-                <div className="form-group full">
-                  <label>Motivo y Observaciones del Préstamo</label>
+                <div className="form-group">
+                  <label>Motivo y Observaciones</label>
                   <input
                     maxLength={140}
-                    placeholder="Ej. Taller de robótica móvil con estudiantes de grado 8°"
-                    value={loanMotive}
-                    onChange={(e) => setLoanMotive(e.target.value)}
+                    placeholder="Ej. Taller STEAM en sede municipal"
+                    value={operacionMotive}
+                    onChange={(e) => setOperacionMotive(e.target.value)}
                   />
                 </div>
               </div>
@@ -2704,414 +2737,17 @@ export default function PrestamosView({
                 <button
                   type="button"
                   className="btn ghost"
-                  onClick={() => setShowLoanModal(false)}
+                  disabled={operacionSubmitting}
+                  onClick={() => setShowOperacionModal(false)}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={unidadesAPrestar === 0}
+                  disabled={operacionSubmitting || resumenOperacion.totalUnidades === 0 || !operacionPerson || !operacionSede}
                 >
-                  Confirmar préstamo ({unidadesAPrestar} {unidadesAPrestar === 1 ? 'ud.' : 'uds.'})
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-          MODAL 2: REGISTRAR ENTREGA DE CONSUMIBLES (NO RETORNABLE - MÚLTIPLES ÍTEMS)
-          ========================================================================= */}
-      {showDeliveryModal && (
-        <div className="modal-backdrop" onClick={() => !deliverySubmitting && setShowDeliveryModal(false)}>
-          <div className="modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '680px', width: '100%' }}>
-            <div className="modal-header">
-              <div>
-                <span
-                  style={{
-                    fontFamily: 'var(--mono)',
-                    color: 'var(--text-dim, #94a3b8)',
-                    fontSize: '11px',
-                    fontWeight: 600,
-                    display: 'block',
-                    marginBottom: '2px',
-                  }}
-                >
-                  Salida de Bodega • No Retornable
-                </span>
-                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Registrar Salida de Insumos / Consumibles</h3>
-              </div>
-              <button
-                type="button"
-                disabled={deliverySubmitting}
-                className="close-btn"
-                onClick={() => setShowDeliveryModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmitDelivery}>
-              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {/* 1. CUSTODIO / RESPONSABLE */}
-                <div>
-                  <SearchableUserSelect
-                    usuarios={usuarios}
-                    value={deliveryPerson}
-                    label="Persona Que Recibe (Custodio / Formador Líder) *"
-                    placeholder="Buscar por nombre completo, cédula o rol..."
-                    onSelectUser={(u) => {
-                      setDeliveryPerson(u.nombre || u.nombre_completo || '');
-                      setDeliveryPersonDocumento(u.documento || u.cedula || '');
-                      setDeliveryPersonEmail(u.email || '');
-                      if (u.sede) setDeliverySede(u.sede);
-                    }}
-                    onOpenNewUserModal={() => {
-                      setTargetModalForUser('delivery');
-                      setShowNewUserModal(true);
-                    }}
-                  />
-                </div>
-
-                {/* 2. SECCIÓN: LISTA DE INSUMOS A ENTREGAR */}
-                <div
-                  style={{
-                    backgroundColor: 'var(--surface-2, rgba(15, 23, 42, 0.4))',
-                    border: '1px solid var(--line, #334155)',
-                    borderRadius: '12px',
-                    padding: '14px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '12px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <h4
-                      style={{
-                        margin: 0,
-                        fontSize: '12.5px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: '#84CC16',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <span>📦</span> Lista de Insumos a Entregar
-                    </h4>
-                    {/* Badge contador total */}
-                    <span
-                      style={{
-                        backgroundColor: itemsEntrega.length > 0 ? 'rgba(132, 204, 22, 0.15)' : 'var(--surface, #0f172a)',
-                        color: itemsEntrega.length > 0 ? '#84CC16' : 'var(--text-dim, #94a3b8)',
-                        border: itemsEntrega.length > 0 ? '1px solid rgba(132, 204, 22, 0.35)' : '1px solid var(--line, #334155)',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        padding: '3px 9px',
-                        borderRadius: '20px',
-                      }}
-                    >
-                      Total materiales: {itemsEntrega.length} {itemsEntrega.length === 1 ? 'ítem' : 'ítems'} | {itemsEntrega.reduce((acc, it) => acc + it.cantidadEntrega, 0)} unidades
-                    </span>
-                  </div>
-
-                  {/* Buscador de consumibles (fila completa) + Cantidad + Botón Agregar */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '110px auto minmax(0, 1fr)',
-                      gap: '8px',
-                      alignItems: 'flex-end',
-                    }}
-                  >
-                    <div style={{ gridColumn: '1 / -1' }}>
-                      <label style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)', display: 'block', marginBottom: '4px' }}>
-                        Seleccionar Consumible de Bodega
-                      </label>
-                      <ItemSearchPicker
-                        value={consumibleSeleccionadoId}
-                        unidadPlural="insumos"
-                        placeholder="Buscar por código, nombre o categoría…"
-                        textoVacio="Ningún insumo coincide con la búsqueda."
-                        options={consumibles.map((c) => {
-                          const enCanasta = (itemsEntrega.find((it) => it.id === c.id)?.cantidadEntrega) || 0;
-                          const disponibleReal = (c.quantity ?? c.disponible ?? 0) - enCanasta;
-                          const unidad = c.unit && c.unit !== 'und' ? c.unit : (disponibleReal === 1 ? 'ud.' : 'uds.');
-                          return {
-                            value: c.id,
-                            code: c.id,
-                            label: c.name || c.material || 'Insumo',
-                            stock: disponibleReal,
-                            stockText: `${disponibleReal} ${unidad}`,
-                            searchText: [c.category, c.categoria, c.subcategoria, c.location, c.ubicacion_estante].filter(Boolean).join(' '),
-                          };
-                        })}
-                        onChange={(id) => {
-                          setConsumibleSeleccionadoId(id);
-                          setCantidadInput(1);
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)', display: 'block', marginBottom: '4px' }}>
-                        Cantidad
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max={maxAgregable > 0 ? maxAgregable : 1}
-                        value={cantidadInput}
-                        disabled={!consumibleSeleccionadoId || maxAgregable <= 0}
-                        onChange={(e) => setCantidadInput(Math.max(1, Number(e.target.value)))}
-                        style={{ width: '100%', fontSize: '12.5px' }}
-                      />
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleAgregarItemEntrega}
-                      disabled={!consumibleSeleccionadoId || maxAgregable <= 0}
-                      className="btn"
-                      style={{
-                        backgroundColor: '#84CC16',
-                        color: '#020617',
-                        fontWeight: 700,
-                        fontSize: '12px',
-                        padding: '8px 14px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        cursor: (!consumibleSeleccionadoId || maxAgregable <= 0) ? 'not-allowed' : 'pointer',
-                        opacity: (!consumibleSeleccionadoId || maxAgregable <= 0) ? 0.5 : 1,
-                        whiteSpace: 'nowrap',
-                        height: '38px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                      }}
-                    >
-                      + Agregar a la lista
-                    </button>
-                  </div>
-
-                  {consumibleSeleccionado && (
-                    <small style={{ fontSize: '11px', color: 'var(--text-dim, #94a3b8)', margin: 0 }}>
-                      Stock total en bodega: <strong style={{ color: 'var(--text, #f8fafc)' }}>{maxAvailableConsumible} {consumibleSeleccionado.unit && consumibleSeleccionado.unit !== 'und' ? consumibleSeleccionado.unit : (maxAvailableConsumible === 1 ? 'ud.' : 'uds.')}</strong>
-                      {cantidadYaEnCanasta > 0 && ` (Ya en canasta: ${cantidadYaEnCanasta})`}
-                      {' • '}Disponible para agregar: <strong style={{ color: maxAgregable > 0 ? '#84CC16' : '#ef4444' }}>{maxAgregable}</strong>
-                    </small>
-                  )}
-
-                  {/* Tabla / Lista de Ítems Agregados */}
-                  <div
-                    style={{
-                      border: '1px solid var(--line, #334155)',
-                      borderRadius: '8px',
-                      overflow: 'hidden',
-                      backgroundColor: 'var(--surface, #0b1320)',
-                    }}
-                  >
-                    {itemsEntrega.length === 0 ? (
-                      <div
-                        style={{
-                          padding: '24px 16px',
-                          textAlign: 'center',
-                          color: 'var(--text-dim, #94a3b8)',
-                          fontSize: '12px',
-                        }}
-                      >
-                        <span style={{ fontSize: '20px', display: 'block', marginBottom: '4px' }}>📋</span>
-                        No has agregado ningún insumo a esta entrega todavía. Selecciona arriba y pulsa <strong>"+ Agregar a la lista"</strong>.
-                      </div>
-                    ) : (
-                      <table translate="no" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', tableLayout: 'fixed' }}>
-                        {/* Columnas fijas: el nombre del material se ajusta y el botón Quitar siempre queda visible */}
-                        <colgroup>
-                          <col />
-                          <col style={{ width: '92px' }} />
-                          <col style={{ width: '82px' }} />
-                          <col style={{ width: '48px' }} />
-                        </colgroup>
-                        <thead>
-                          <tr
-                            style={{
-                              backgroundColor: 'var(--surface-2, rgba(15, 23, 42, 0.6))',
-                              borderBottom: '1px solid var(--line, #334155)',
-                              color: 'var(--text-dim, #94a3b8)',
-                              textAlign: 'left',
-                            }}
-                          >
-                            <th style={{ padding: '8px 10px', fontWeight: 600 }}>Material</th>
-                            <th style={{ padding: '8px 6px', fontWeight: 600, textAlign: 'center' }}>Entregar</th>
-                            <th style={{ padding: '8px 6px', fontWeight: 600, textAlign: 'center' }} title="Stock que queda en bodega después de la entrega">Queda</th>
-                            <th style={{ padding: '8px 6px' }} aria-label="Quitar" />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {itemsEntrega.map((item) => {
-                            const stockRestante = item.disponible - item.cantidadEntrega;
-                            return (
-                              <tr
-                                key={item.id}
-                                style={{
-                                  borderBottom: '1px solid var(--line, rgba(51, 65, 85, 0.5))',
-                                }}
-                              >
-                                <td style={{ padding: '8px 10px', overflowWrap: 'anywhere' }}>
-                                  <div style={{ fontWeight: 600, color: 'var(--text, #f8fafc)' }}>{item.material}</div>
-                                  <div style={{ fontFamily: 'var(--mono)', fontSize: '10.5px', color: 'var(--text-dim, #94a3b8)' }}>{item.id}</div>
-                                </td>
-                                <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                                  <span
-                                    style={{
-                                      fontFamily: 'var(--mono)',
-                                      fontWeight: 700,
-                                      fontSize: '12.5px',
-                                      color: '#84CC16',
-                                      backgroundColor: 'rgba(132, 204, 22, 0.12)',
-                                      padding: '2px 6px',
-                                      borderRadius: '4px',
-                                      border: '1px solid rgba(132, 204, 22, 0.3)',
-                                    }}
-                                  >
-                                    {item.cantidadEntrega} {item.unit}
-                                  </span>
-                                </td>
-                                <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap', color: stockRestante <= 5 ? '#eab308' : 'var(--text-dim, #94a3b8)' }}>
-                                  <span style={{ fontFamily: 'var(--mono)' }}>{stockRestante}</span> {item.unit}
-                                </td>
-                                <td style={{ padding: '8px 6px', textAlign: 'center' }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleEliminarItemEntrega(item.id)}
-                                    title="Quitar de la lista"
-                                    aria-label={`Quitar ${item.material} de la lista`}
-                                    style={{
-                                      backgroundColor: 'transparent',
-                                      border: '1px solid rgba(239, 68, 68, 0.35)',
-                                      color: '#ef4444',
-                                      borderRadius: '8px',
-                                      width: '32px',
-                                      height: '32px',
-                                      padding: 0,
-                                      cursor: 'pointer',
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      transition: 'all 0.15s ease',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                      e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                      e.currentTarget.style.backgroundColor = 'transparent';
-                                    }}
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    )}
-                  </div>
-                </div>
-
-                {/* 3. DATOS GENERALES DE DESTINO Y MOTIVO */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {/* Fila intermedia: Sede y Proyecto STEAM */}
-                  <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '12px', margin: 0 }}>
-                    <div className="form-group" style={{ margin: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600 }}>Sede O Municipio De Destino *</label>
-                        {(isAdmin || isSupervisor) && (
-                          <button
-                            type="button"
-                            onClick={() => setShowSedeModal(true)}
-                            style={{ background: 'none', border: 'none', color: '#38bdf8', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                          >
-                            + Nueva
-                          </button>
-                        )}
-                      </div>
-                      <select
-                        required
-                        value={deliverySede}
-                        onChange={(e) => setDeliverySede(e.target.value)}
-                        style={{ width: '100%' }}
-                      >
-                        {sedesList.map((s) => (
-                          <option key={s} value={s}>{s}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-group" style={{ margin: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                        <label style={{ margin: 0, fontSize: '12px', fontWeight: 600 }}>Proyecto STEAM (opcional)</label>
-                        <button
-                          type="button"
-                          onClick={() => setShowProyectoModal(true)}
-                          style={{ background: 'none', border: 'none', color: '#84CC16', fontSize: '11px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
-                        >
-                          + Nuevo
-                        </button>
-                      </div>
-                      <select
-                        value={deliveryProyecto}
-                        onChange={(e) => setDeliveryProyecto(e.target.value)}
-                        style={{ width: '100%' }}
-                      >
-                        <option value="">-- Ninguno / General --</option>
-                        {proyectosList.map((proj) => (
-                          <option key={proj.id || proj.nombre} value={proj.nombre}>
-                            {proj.nombre} {proj.sede_municipio || proj.municipio ? `(${proj.sede_municipio || proj.municipio})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Motivo de la entrega */}
-                  <div className="form-group" style={{ margin: 0 }}>
-                    <label style={{ fontSize: '12px', fontWeight: 600 }}>Motivo De La Entrega</label>
-                    <input
-                      maxLength={140}
-                      placeholder="Ej. Armado de robots seguidores o semilleros"
-                      value={deliveryMotive}
-                      onChange={(e) => setDeliveryMotive(e.target.value)}
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="modal-footer" style={{ marginTop: '12px' }}>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  disabled={deliverySubmitting}
-                  onClick={() => setShowDeliveryModal(false)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={deliverySubmitting || itemsEntrega.length === 0 || !deliveryPerson || !deliverySede}
-                  style={{
-                    backgroundColor: (deliverySubmitting || itemsEntrega.length === 0 || !deliveryPerson || !deliverySede) ? undefined : '#84CC16',
-                    color: (deliverySubmitting || itemsEntrega.length === 0 || !deliveryPerson || !deliverySede) ? undefined : '#020617',
-                    fontWeight: 700,
-                  }}
-                >
-                  {deliverySubmitting ? 'Registrando Entrega...' : `Confirmar Entrega y Descontar Stock (${itemsEntrega.length} ${itemsEntrega.length === 1 ? 'material' : 'materiales'})`}
+                  {getTextoBotonConfirmar(carritoOperacion, operacionSubmitting)}
                 </button>
               </div>
             </form>
@@ -3488,7 +3124,15 @@ export default function PrestamosView({
       {prestamoParaActa && (
         <ModalActaPrestamo
           loanData={prestamoParaActa}
-          itemsCatalog={items}
+          itemsCatalog={[
+            ...(Array.isArray(items) ? items : []),
+            ...effectiveMobiliario.map((m) => ({
+              ...m,
+              name: m.nombre || m.name,
+              category: m.categoria || 'Mobiliario',
+              modelo: m.dimensiones || m.material || '',
+            })),
+          ]}
           usuarios={usuarios}
           allActiveLoans={rawActiveLoans}
           onClose={() => setPrestamoParaActa(null)}
@@ -3584,12 +3228,7 @@ export default function PrestamosView({
           onClose={() => setShowNewUserModal(false)}
           onUserCreated={(newUser) => {
             const userCreado = crearUsuario ? crearUsuario(newUser) : newUser;
-            if (targetModalForUser === 'loan') {
-              setLoanPerson(userCreado.nombre);
-              setLoanPersonDocumento(userCreado.documento);
-              setLoanPersonEmail(userCreado.email);
-              if (userCreado.sede) setLoanSede(userCreado.sede);
-            } else if (targetModalForUser === 'editLoan') {
+            if (targetModalForUser === 'editLoan') {
               setEditingLoan((prev) =>
                 prev
                   ? {
@@ -3601,10 +3240,10 @@ export default function PrestamosView({
                   : prev
               );
             } else {
-              setDeliveryPerson(userCreado.nombre);
-              setDeliveryPersonDocumento(userCreado.documento);
-              setDeliveryPersonEmail(userCreado.email);
-              if (userCreado.sede) setDeliverySede(userCreado.sede);
+              setOperacionPerson(userCreado.nombre);
+              setOperacionPersonDocumento(userCreado.documento);
+              setOperacionPersonEmail(userCreado.email);
+              if (userCreado.sede) setOperacionSede(userCreado.sede);
             }
             showInfo('Custodio Creado', `Usuario ${userCreado.nombre} registrado y seleccionado.`);
           }}
@@ -3621,8 +3260,7 @@ export default function PrestamosView({
           onSedeCreated={(nuevaS) => {
             const nombreS = nuevaS.nombre || nuevaS;
             setSedesList((prev) => Array.from(new Set([...prev, nombreS])));
-            setLoanSede(nombreS);
-            setDeliverySede(nombreS);
+            setOperacionSede(nombreS);
             if (propOnSedeCreated) {
               propOnSedeCreated(nuevaS);
             }
@@ -3632,8 +3270,7 @@ export default function PrestamosView({
             const nombreNuevo = (sedeAct.nombre || sedeAct || '').trim();
             const nombreViejo = (sedeAct._prevNombre || sedeAct.nombre || '').trim();
             setSedesList((prev) => Array.from(new Set(prev.map((s) => ((s || '').trim().toLowerCase() === nombreViejo.toLowerCase() ? nombreNuevo : s)))));
-            if (loanSede.trim().toLowerCase() === nombreViejo.toLowerCase()) setLoanSede(nombreNuevo);
-            if (deliverySede.trim().toLowerCase() === nombreViejo.toLowerCase()) setDeliverySede(nombreNuevo);
+            if (operacionSede.trim().toLowerCase() === nombreViejo.toLowerCase()) setOperacionSede(nombreNuevo);
             if (propOnSedeUpdated) {
               propOnSedeUpdated(sedeAct);
             }
@@ -3653,8 +3290,7 @@ export default function PrestamosView({
           sedes={sedesList}
           onProyectoCreated={(nuevoP) => {
             setProyectosList((prev) => [nuevoP, ...prev]);
-            setLoanProyecto(nuevoP.nombre);
-            setDeliveryProyecto(nuevoP.nombre);
+            setOperacionProyecto(nuevoP.nombre);
             showInfo('Proyecto Creado', `Proyecto STEAM "${nuevoP.nombre}" registrado exitosamente.`);
           }}
           onProyectoUpdated={(actP) => {

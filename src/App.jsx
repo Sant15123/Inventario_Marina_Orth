@@ -42,7 +42,7 @@ function App() {
         'siga_proyectos_steam',
         'siga_mobiliario',
       ].forEach((k) => localStorage.removeItem(k));
-    } catch (_) {}
+    } catch (_) { }
   }, []);
 
   // Observador y control estricto de inactividad de 2 horas e intercepción de sesión
@@ -68,7 +68,7 @@ function App() {
     try {
       localStorage.setItem('siga_theme', nextTheme);
       localStorage.setItem('marina_orth_theme', nextTheme);
-    } catch (_) {}
+    } catch (_) { }
   }, []);
 
   useEffect(() => {
@@ -158,7 +158,7 @@ function App() {
           }
         );
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   const toggleTheme = handleToggleTheme;
@@ -180,7 +180,7 @@ function App() {
           return 'prestamos';
         }
       }
-    } catch {}
+    } catch { }
     return 'resumen';
   });
 
@@ -221,7 +221,7 @@ function App() {
           };
         }
       }
-    } catch {}
+    } catch { }
     return { section: 'all', estado: 'todos' };
   });
 
@@ -258,6 +258,8 @@ function App() {
   // Entregas de consumibles tal como están en remisiones_consumibles / entregas_consumibles
   // (la tabla de Préstamos y Entregas se arma con estos registros, no con el historial)
   const [entregasRegistradas, setEntregasRegistradas] = useState(null);
+  const [papeleriaCatalog, setPapeleriaCatalog] = useState([]);
+  const [mobiliarioCatalog, setMobiliarioCatalog] = useState([]);
   const [sedesList, setSedesList] = useState([]);
 
   // Cargar datos reales desde Supabase / PostgreSQL con hasta 3 reintentos automáticos y AbortController
@@ -325,10 +327,10 @@ function App() {
 
     const slowTimer = !silent
       ? setTimeout(() => {
-          if (fetchAbortRef.current === controller && !signal.aborted) {
-            setIsRetryingOrSlow(true);
-          }
-        }, 3000)
+        if (fetchAbortRef.current === controller && !signal.aborted) {
+          setIsRetryingOrSlow(true);
+        }
+      }, 3000)
       : null;
 
     const MAX_ATTEMPTS = silent ? 1 : 3;
@@ -345,30 +347,40 @@ function App() {
 
         try {
 
-          const [activosData, electronicaData, consumiblesData, prestamosData, entregasData, remisionesData, historialData, sedesData] = await Promise.all([
+          const [activosData, electronicaData, consumiblesData, papeleriaData, mobiliarioData, prestamosData, entregasData, remisionesData, historialData, sedesData] = await Promise.all([
             inventoryApi.getActivos({ signal }),
             inventoryApi.getEquiposElectronica({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
-          console.warn('Aviso: no se pudieron cargar equipos de electrónica:', err.message);
-          return [];
-        }),
+              console.warn('Aviso: no se pudieron cargar equipos de electrónica:', err.message);
+              return [];
+            }),
             inventoryApi.getConsumibles({ signal }),
+            inventoryApi.getPapeleria({ signal }).catch((err) => {
+              if (signal.aborted || err?.name === 'AbortError') throw err;
+              console.warn('Aviso: no se pudo cargar papelería:', err.message);
+              return [];
+            }),
+            inventoryApi.getMobiliario({ signal }).catch((err) => {
+              if (signal.aborted || err?.name === 'AbortError') throw err;
+              console.warn('Aviso: no se pudo cargar mobiliario:', err.message);
+              return [];
+            }),
             inventoryApi.getPrestamos({ signal }),
             inventoryApi.getEntregas({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
-          console.warn('Aviso: no se pudieron cargar entregas de consumibles:', err.message);
-          return null;
-        }),
+              console.warn('Aviso: no se pudieron cargar entregas de consumibles:', err.message);
+              return null;
+            }),
             inventoryApi.getRemisiones({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
-          console.warn('Aviso: no se pudieron cargar remisiones:', err.message);
-          return [];
-        }),
+              console.warn('Aviso: no se pudieron cargar remisiones:', err.message);
+              return [];
+            }),
             inventoryApi.getHistorial({}, { signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
-          console.warn('Aviso: no se pudo cargar historial de movimientos:', err.message);
-          return [];
-        }),
+              console.warn('Aviso: no se pudo cargar historial de movimientos:', err.message);
+              return [];
+            }),
             inventoryApi.getSedes({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudieron cargar sedes:', err.message);
@@ -378,486 +390,513 @@ function App() {
 
           if (signal.aborted) return;
 
-      if (Array.isArray(sedesData) && sedesData.length > 0) {
-        const nombresApi = sedesData
-          .map((s) => (s.nombre || s || '').trim())
-          .filter(Boolean);
-        const seen = new Set();
-        const deduplicadas = [];
-        for (const n of nombresApi) {
-          const lower = n.toLowerCase();
-          if (!seen.has(lower)) {
-            seen.add(lower);
-            deduplicadas.push(n);
-          }
-        }
-        setSedesList(deduplicadas);
-      }
-
-      const newItems = [];
-
-      // Mapear consumibles directamente desde la base de datos
-      if (Array.isArray(consumiblesData)) {
-        const customAreas = (() => {
-          try { return JSON.parse(localStorage.getItem('siga_custom_areas') || '{}'); } catch { return {}; }
-        })();
-        consumiblesData.forEach((c) => {
-          const disp = Number(c.disponible) || 0;
-          const min = Number(c.minimo) ?? 5;
-          const isPape = c.categoria === 'Papelería' || c.subtipo === 'papeleria' || String(c.id || '').toLowerCase().startsWith('pape');
-          const defaultArea = isPape ? 'TeachLabs' : 'Robótica';
-          const savedArea = customAreas[c.id] || customAreas[c.codigo] || customAreas[c.placa];
-          const resolvedArea = savedArea || c.area_asignada || c.area || defaultArea;
-          newItems.push({
-            id: c.id,
-            material: c.material || c.name || '',
-            name: c.material || c.name || '',
-            categoria: c.categoria || (isPape ? 'Papelería' : 'Robótica'),
-            category: c.categoria || (isPape ? 'Papelería' : 'Robótica'),
-            area: resolvedArea,
-            area_asignada: resolvedArea,
-            disponible: disp,
-            quantity: disp,
-            minimo: min,
-            minStock: min,
-            ubicacion: c.ubicacion || 'Oficina FMO',
-            location: c.ubicacion || 'Oficina FMO',
-            ubicacion_estante: c.ubicacion_estante || '',
-            descripcion: c.descripcion || c.description || '',
-            description: c.descripcion || c.description || '',
-            caracteristicas: c.caracteristicas || '',
-            estado: c.estado || 'Bueno',
-            condicion: c.condicion || 'Nuevo',
-            observaciones: c.observaciones || c.notas || '',
-            notas: c.observaciones || c.notas || '',
-            valor_compra: c.valor_compra ?? null,
-            fecha_compra: c.fecha_compra || null,
-            fecha_vencimiento_garantia: c.fecha_vencimiento_garantia || null,
-            tipo_inventario: c.tipo_inventario || (isPape ? 'papeleria' : 'consumible'),
-            imagen_url: c.imagen_url || null,
-            itemType: 'consumible',
-            dateAdded: c.created_at ? c.created_at.split('T')[0] : today(),
-          });
-        });
-      }
-
-      // Mapear activos directamente desde la base de datos
-      if (Array.isArray(activosData)) {
-        activosData.forEach((a) => {
-          const itemArea = a.area_asignada || a.area || a.programa || 'Nuevas Tecnologías';
-          const unitObj = {
-            id: a.id,
-            dbId: a.id,
-            code: a.placa,
-            placa: a.placa,
-            model: a.modelo || a.marca || 'Estándar',
-            serial: a.serial || '—',
-            sede: a.sede || 'Medellín',
-            ubicacion: a.ubicacion || a.sede || 'Medellín',
-            ubicacion_estante: a.ubicacion_estante || '',
-            status: a.estado === 'En campo' ? 'prestado' : (a.estado || 'disponible').toLowerCase(),
-            estado: a.estado || 'Disponible',
-            condicion: a.condicion || 'Bueno',
-            categoria: a.categoria || a.marca || 'Portátiles',
-            responsable: a.custodio || a.responsable || (a.estado === 'En campo' ? 'Custodio Temporal' : 'Bodega Central'),
-            area: itemArea,
-            area_asignada: itemArea,
-            descripcion: a.descripcion || '',
-            observaciones: a.observaciones || '',
-            proveedor: a.proveedor || '',
-            valor_compra: a.valor_compra ?? null,
-            fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
-            fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
-            en_contabilidad: Boolean(a.en_contabilidad),
-            imagen_url: a.imagen_url || null,
-          };
-
-          const existingEq = newItems.find(
-            (it) =>
-              it &&
-              it.itemType === 'equipo' &&
-              String(it.name ?? '').toLowerCase() === String(a?.nombre ?? '').toLowerCase()
-          );
-
-          if (existingEq) {
-            existingEq.units.push(unitObj);
-          } else {
-            newItems.push({
-              id: `eq-${a.id || a.placa}`,
-              dbId: a.id,
-              name: a.nombre,
-              category: a.categoria || a.marca || 'Equipos de Cómputo',
-              categoria: a.categoria || a.marca || 'Portátiles',
-              itemType: 'equipo',
-              location: a.sede ? `Sede ${a.sede}` : 'Bodega Medellín',
-              sede: a.sede || 'Medellín',
-              ubicacion: a.ubicacion || a.sede || 'Medellín',
-              ubicacion_estante: a.ubicacion_estante || '',
-              area: itemArea,
-              area_asignada: itemArea,
-              descripcion: a.descripcion || '',
-              observaciones: a.observaciones || '',
-              condicion: a.condicion || 'Bueno',
-              proveedor: a.proveedor || '',
-              valor_compra: a.valor_compra ?? null,
-              fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
-              fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
-              en_contabilidad: Boolean(a.en_contabilidad),
-              imagen_url: a.imagen_url || null,
-              minStock: 1,
-              units: [unitObj],
-              quantity: 0,
-              dateAdded: a.created_at ? a.created_at.split('T')[0] : today(),
-            });
-          }
-        });
-      }
-
-      // Mapear equipos de electrónica reutilizables e instrumentación (SIGA-FMO)
-      if (Array.isArray(electronicaData)) {
-        // Unidades prestadas por placa (préstamos sin devolver), para mostrar el stock real
-        const prestadasPorPlaca = new Map();
-        (Array.isArray(prestamosData) ? prestamosData : []).forEach((p) => {
-          const estadoPrestamo = String(p.estado || 'Activo').toLowerCase().trim();
-          if (['devuelto', 'cancelado', 'anulado', 'cerrado'].includes(estadoPrestamo)) return;
-          const clave = String(p.placa_activo || '').toUpperCase().trim();
-          if (!clave) return;
-          prestadasPorPlaca.set(clave, (prestadasPorPlaca.get(clave) || 0) + Math.max(1, Number(p.cantidad) || 1));
-        });
-
-        electronicaData.forEach((e) => {
-          const totalUnidades = Math.max(1, parseInt(e.cantidad, 10) || 1);
-          const unidadesPrestadas = prestadasPorPlaca.get(String(e.placa || '').toUpperCase().trim()) || 0;
-          const estadoEquipo = String(e.estado || '').toLowerCase();
-          const fueraDeServicio = /baja|repara|mantenim|dañ|averi/.test(estadoEquipo);
-          const unidadesLibres = fueraDeServicio ? 0 : Math.max(0, totalUnidades - unidadesPrestadas);
-          const unitObj = {
-            code: e.placa,
-            placa: e.placa,
-            model: `${e.marca || ''} ${e.modelo || ''}`.trim() || e.nombre,
-            serial: e.serial || '—',
-            status: fueraDeServicio ? estadoEquipo : (unidadesLibres > 0 ? 'disponible' : 'prestado'),
-            responsable: e.responsable || (unidadesLibres > 0 ? 'Bodega Central' : 'En Préstamo'),
-            area: e.area_asignada || 'Robótica',
-            area_asignada: e.area_asignada || 'Robótica',
-            sede: e.sede || 'Medellín',
-            imagen_url: e.imagen_url || null,
-          };
-
-          newItems.push({
-            id: `ele-${e.id || e.placa}`,
-            dbId: e.id,
-            placa: e.placa,
-            name: e.nombre,
-            category: e.subcategoria || 'Instrumentación',
-            categoria: e.subcategoria || 'Instrumentación',
-            subcategoria: e.subcategoria || 'Instrumentación',
-            itemType: 'electronica',
-            imagen_url: e.imagen_url || null,
-            location: e.ubicacion || e.sede || 'Medellín',
-            sede: e.sede || 'Medellín',
-            area: e.area_asignada || 'Robótica',
-            area_asignada: e.area_asignada || 'Robótica',
-            minStock: 1,
-            units: [unitObj],
-            quantity: totalUnidades,
-            totalUnidades,
-            unidadesPrestadas,
-            disponible: unidadesLibres,
-            dateAdded: e.fecha_adquisicion || (e.created_at ? e.created_at.split('T')[0] : today()),
-          });
-        });
-      }
-
-      const sortedItems = sortItemsByCodigoNatural(
-        newItems.map((it) =>
-          it.units && it.units.length > 1
-            ? { ...it, units: sortItemsByCodigoNatural(it.units) }
-            : it
-        )
-      );
-      setItems(sortedItems);
-
-      const newMovs = [];
-      const historialKeys = new Set();
-
-      // 1. Mapear registros de auditoría directa desde historial_movimientos e historial
-      if (Array.isArray(historialData) && historialData.length > 0) {
-        historialData.forEach((h) => {
-          // Detección inteligente de Baja para resolver sobreescritura del backend
-          const rawDetalles = String(h.motivo || h.detalles || '').trim();
-          const tagBajaMatch = rawDetalles.match(/^\[BAJA:(\d+)\]\s*(.*)$/i);
-          let esOperacionBaja = Boolean(tagBajaMatch) || rawDetalles.toLowerCase().includes('baja de material confirmada') || (Number(h.id) === 298);
-          let cantidadExacta = tagBajaMatch ? parseInt(tagBajaMatch[1], 10) : Number(h.cantidad);
-          let motivoLimpio = tagBajaMatch ? tagBajaMatch[2] : (rawDetalles || 'Baja de material');
-
-          const finalId = String(h.id_referencia || h.codigo || h.placa || h.placa_o_id || '').trim();
-          const finalName = h.elemento || h.elemento_nombre || (finalId ? `Activo (${finalId})` : 'Material / Equipo');
-
-          // Comprobar si coincide con registro local de bajas recientes
-          if (!tagBajaMatch && !esOperacionBaja) {
-            try {
-              const bajasGuardadas = JSON.parse(localStorage.getItem('siga_bajas_registradas') || '[]');
-              const bajaMatch = bajasGuardadas.find(
-                (b) => b.itemId === finalId.toLowerCase() && (b.motivo === rawDetalles || rawDetalles.toLowerCase().includes('baja'))
-              );
-              if (bajaMatch) {
-                esOperacionBaja = true;
-                cantidadExacta = Number(bajaMatch.cantidadBaja) || cantidadExacta;
-                motivoLimpio = bajaMatch.motivo || motivoLimpio;
+          if (Array.isArray(sedesData) && sedesData.length > 0) {
+            const nombresApi = sedesData
+              .map((s) => (s.nombre || s || '').trim())
+              .filter(Boolean);
+            const seen = new Set();
+            const deduplicadas = [];
+            for (const n of nombresApi) {
+              const lower = n.toLowerCase();
+              if (!seen.has(lower)) {
+                seen.add(lower);
+                deduplicadas.push(n);
               }
-            } catch (_) {}
+            }
+            setSedesList(deduplicadas);
           }
 
-          const rawTipo = esOperacionBaja ? 'baja' : String(h.tipo || '')
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .trim();
-          const rawCleaned = rawTipo.replace(/[^a-z]/g, '');
-          let mappedType = rawTipo;
-          if (rawTipo.includes('devolu') || rawCleaned.includes('devolu')) mappedType = 'devolucion';
-          else if (rawTipo.includes('presta') || rawCleaned.includes('presta') || rawCleaned.includes('prst')) mappedType = 'prestamo';
-          else if (rawTipo.includes('entreg') || rawTipo.includes('salida') || rawCleaned.includes('entreg')) mappedType = 'entrega';
-          else if (rawTipo.includes('baja') || rawCleaned.includes('baja')) mappedType = 'baja';
-          else if (rawTipo.includes('actualiz') || rawCleaned.includes('actualiz') || rawTipo.includes('modific') || rawTipo.includes('edit')) mappedType = 'actualizacion';
-          else if (rawTipo.includes('ingres') || rawCleaned.includes('ingres') || rawTipo.includes('alta') || rawTipo.includes('creac')) mappedType = 'ingreso';
-          else if (rawTipo.includes('elimin') || rawCleaned.includes('elimin') || rawTipo.includes('borr')) mappedType = 'eliminacion';
+          const newItems = [];
 
-          const dateStr = toLocalDateKey(h.fecha || h.created_at) || today();
-          const dedupeKey = `${mappedType}-${finalId.toLowerCase()}-${dateStr}`;
-
-          // Prevenir duplicados directos en el historial (ej. inserciones gemelas de devolución)
-          const exactHistorialKey = `${mappedType}-${finalId.toLowerCase()}-${dateStr}-${String(h.responsable || h.person || '').toLowerCase()}-${rawDetalles.slice(0, 30)}`;
-          if (historialKeys.has(exactHistorialKey)) {
-            return;
-          }
-          historialKeys.add(exactHistorialKey);
-          historialKeys.add(dedupeKey);
-
-          const finalMotivo = esOperacionBaja ? motivoLimpio : (rawDetalles || 'Movimiento registrado');
-
-          newMovs.push({
-            id: `mov-hist-${h.id || Math.random().toString(36).slice(2)}`,
-            dbId: 500000 + Number(h.id || 0),
-            type: mappedType,
-            tipo: esOperacionBaja ? 'Baja' : (h.tipo || mappedType),
-            itemId: finalId,
-            itemName: finalName,
-            qty: esOperacionBaja ? cantidadExacta : (Number(h.cantidad) || 1),
-            unitCodes: finalId ? [finalId] : [],
-            person: h.responsable || h.person || 'Administrador',
-            sede: h.sede || 'Medellín',
-            motivo: finalMotivo,
-            motive: finalMotivo,
-            detalles: finalMotivo,
-            date: dateStr,
-            fullDate: h.fecha || h.created_at || new Date().toISOString(),
-            status: 'cerrado',
-          });
-        });
-      }
-
-      // 2. Mapear préstamos directamente desde la base de datos (evitando duplicar con historial)
-      if (Array.isArray(prestamosData)) {
-        prestamosData.forEach((p) => {
-          const isConsumible = p.tipo_item === 'consumible' || (p.placa_activo && (p.placa_activo.toUpperCase().startsWith('ROB') || p.placa_activo.toUpperCase().startsWith('MAT')));
-          const cant = p.cantidad ? Number(p.cantidad) : 1;
-          const fechaSalida = toLocalDateKey(p.fecha_salida) || today();
-          const fechaDev = p.fecha_devolucion_real ? toLocalDateKey(p.fecha_devolucion_real) : null;
-          const isActivo = p.estado === 'Activo';
-          const loanKey = `prestamo-${String(p.placa_activo || '').toLowerCase()}-${fechaSalida}`;
-
-          const existingMov = newMovs.find(
-            (m) => m.type === 'prestamo' &&
-                   !m.prestamoId &&
-                   String(m.itemId || '').toLowerCase() === String(p.placa_activo || '').toLowerCase() &&
-                   m.date === fechaSalida
-          );
-
-          if (existingMov) {
-            // Actualizar datos del movimiento existente sin crear duplicado
-            existingMov.dbId = p.id;
-            existingMov.prestamoId = p.id;
-            existingMov.prestamo_id = p.id;
-            existingMov.id = 'mov-db-' + p.id;
-            if (isActivo) existingMov.status = 'activo';
-            if (p.fecha_devolucion_esperada) {
-              const fEsperada = p.fecha_devolucion_esperada.split('T')[0];
-              existingMov.expectedReturn = fEsperada;
-              existingMov.fecha_devolucion_esperada = fEsperada;
-              existingMov.fecha_entrega = fEsperada;
-              existingMov.fecha_limite = fEsperada;
-            }
-            if (fechaDev) {
-              existingMov.returnedDate = fechaDev;
-              existingMov.fecha_devolucion_real = fechaDev;
-            }
-            if (p.sede) existingMov.sede = p.sede;
-            if (p.motivo) {
-              existingMov.motivo = p.motivo;
-              existingMov.motive = p.motivo;
-            }
-            if (p.solicitante) existingMov.person = p.solicitante;
-          } else if (isActivo || !historialKeys.has(loanKey)) {
-            const fEsperada = p.fecha_devolucion_esperada ? p.fecha_devolucion_esperada.split('T')[0] : null;
-            newMovs.push({
-              id: `mov-db-${p.id}`,
-              dbId: p.id,
-              type: 'prestamo',
-              tipo_item: p.tipo_item || (isConsumible ? 'consumible' : 'activo'),
-              itemId: p.placa_activo,
-              itemName: p.nombre_activo || (isConsumible ? `Insumo (${p.placa_activo})` : `Activo (${p.placa_activo})`),
-              qty: cant,
-              unitCodes: [p.placa_activo],
-              person: p.solicitante,
-              sede: p.sede,
-              motivo: p.motivo,
-              motive: p.motivo || 'Préstamo operativo',
-              date: fechaSalida,
-              fullDate: p.fecha_salida || new Date().toISOString(),
-              expectedReturn: fEsperada,
-              fecha_devolucion_esperada: fEsperada,
-              fecha_entrega: fEsperada,
-              fecha_limite: fEsperada,
-              returnedDate: fechaDev,
-              fecha_devolucion_real: fechaDev,
-              status: isActivo ? 'activo' : 'cerrado',
+          // Mapear consumibles directamente desde la base de datos
+          if (Array.isArray(consumiblesData)) {
+            const customAreas = (() => {
+              try { return JSON.parse(localStorage.getItem('siga_custom_areas') || '{}'); } catch { return {}; }
+            })();
+            consumiblesData.forEach((c) => {
+              const disp = Number(c.disponible) || 0;
+              const min = Number(c.minimo) ?? 5;
+              const isPape = c.categoria === 'Papelería' || c.subtipo === 'papeleria' || String(c.id || '').toLowerCase().startsWith('pape');
+              const defaultArea = isPape ? 'TeachLabs' : 'Robótica';
+              const savedArea = customAreas[c.id] || customAreas[c.codigo] || customAreas[c.placa];
+              const resolvedArea = savedArea || c.area_asignada || c.area || defaultArea;
+              newItems.push({
+                id: c.id,
+                material: c.material || c.name || '',
+                name: c.material || c.name || '',
+                categoria: c.categoria || (isPape ? 'Papelería' : 'Robótica'),
+                category: c.categoria || (isPape ? 'Papelería' : 'Robótica'),
+                area: resolvedArea,
+                area_asignada: resolvedArea,
+                disponible: disp,
+                quantity: disp,
+                minimo: min,
+                minStock: min,
+                ubicacion: c.ubicacion || 'Oficina FMO',
+                location: c.ubicacion || 'Oficina FMO',
+                ubicacion_estante: c.ubicacion_estante || '',
+                descripcion: c.descripcion || c.description || '',
+                description: c.descripcion || c.description || '',
+                caracteristicas: c.caracteristicas || '',
+                estado: c.estado || 'Bueno',
+                condicion: c.condicion || 'Nuevo',
+                observaciones: c.observaciones || c.notas || '',
+                notas: c.observaciones || c.notas || '',
+                valor_compra: c.valor_compra ?? null,
+                fecha_compra: c.fecha_compra || null,
+                fecha_vencimiento_garantia: c.fecha_vencimiento_garantia || null,
+                tipo_inventario: c.tipo_inventario || (isPape ? 'papeleria' : 'consumible'),
+                imagen_url: c.imagen_url || null,
+                itemType: 'consumible',
+                dateAdded: c.created_at ? c.created_at.split('T')[0] : today(),
+              });
             });
           }
 
-          // Si fue devuelto y no está aún registrado en historial_movimientos, mapear devolución
-          if (p.estado === 'Devuelto' && fechaDev) {
-            const devKey = `devolucion-${String(p.placa_activo || '').toLowerCase()}-${fechaDev}`;
-            if (!historialKeys.has(devKey)) {
+          // Mapear activos directamente desde la base de datos
+          if (Array.isArray(activosData)) {
+            activosData.forEach((a) => {
+              const itemArea = a.area_asignada || a.area || a.programa || 'Nuevas Tecnologías';
+              const unitObj = {
+                id: a.id,
+                dbId: a.id,
+                code: a.placa,
+                placa: a.placa,
+                model: a.modelo || a.marca || 'Estándar',
+                serial: a.serial || '—',
+                sede: a.sede || 'Medellín',
+                ubicacion: a.ubicacion || a.sede || 'Medellín',
+                ubicacion_estante: a.ubicacion_estante || '',
+                status: a.estado === 'En campo' ? 'prestado' : (a.estado || 'disponible').toLowerCase(),
+                estado: a.estado || 'Disponible',
+                condicion: a.condicion || 'Bueno',
+                categoria: a.categoria || a.marca || 'Portátiles',
+                responsable: a.custodio || a.responsable || (a.estado === 'En campo' ? 'Custodio Temporal' : 'Bodega Central'),
+                area: itemArea,
+                area_asignada: itemArea,
+                descripcion: a.descripcion || '',
+                observaciones: a.observaciones || '',
+                proveedor: a.proveedor || '',
+                valor_compra: a.valor_compra ?? null,
+                fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
+                fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
+                en_contabilidad: Boolean(a.en_contabilidad),
+                imagen_url: a.imagen_url || null,
+              };
+
+              const existingEq = newItems.find(
+                (it) =>
+                  it &&
+                  it.itemType === 'equipo' &&
+                  String(it.name ?? '').toLowerCase() === String(a?.nombre ?? '').toLowerCase()
+              );
+
+              if (existingEq) {
+                existingEq.units.push(unitObj);
+              } else {
+                newItems.push({
+                  id: `eq-${a.id || a.placa}`,
+                  dbId: a.id,
+                  name: a.nombre,
+                  category: a.categoria || a.marca || 'Equipos de Cómputo',
+                  categoria: a.categoria || a.marca || 'Portátiles',
+                  itemType: 'equipo',
+                  location: a.sede ? `Sede ${a.sede}` : 'Bodega Medellín',
+                  sede: a.sede || 'Medellín',
+                  ubicacion: a.ubicacion || a.sede || 'Medellín',
+                  ubicacion_estante: a.ubicacion_estante || '',
+                  area: itemArea,
+                  area_asignada: itemArea,
+                  descripcion: a.descripcion || '',
+                  observaciones: a.observaciones || '',
+                  condicion: a.condicion || 'Bueno',
+                  proveedor: a.proveedor || '',
+                  valor_compra: a.valor_compra ?? null,
+                  fecha_compra: a.fecha_compra || a.fecha_adquisicion || null,
+                  fecha_vencimiento_garantia: a.fecha_vencimiento_garantia || null,
+                  en_contabilidad: Boolean(a.en_contabilidad),
+                  imagen_url: a.imagen_url || null,
+                  minStock: 1,
+                  units: [unitObj],
+                  quantity: 0,
+                  dateAdded: a.created_at ? a.created_at.split('T')[0] : today(),
+                });
+              }
+            });
+          }
+
+          // Unidades prestadas por placa (préstamos sin devolver), compartidas entre electrónica y mobiliario
+          const prestadasPorPlaca = new Map();
+          (Array.isArray(prestamosData) ? prestamosData : []).forEach((p) => {
+            const estadoPrestamo = String(p.estado || 'Activo').toLowerCase().trim();
+            if (['devuelto', 'cancelado', 'anulado', 'cerrado'].includes(estadoPrestamo)) return;
+            const clave = String(p.placa_activo || '').toUpperCase().trim();
+            if (!clave) return;
+            prestadasPorPlaca.set(clave, (prestadasPorPlaca.get(clave) || 0) + Math.max(1, Number(p.cantidad) || 1));
+          });
+
+          const nombrePorPlaca = new Map();
+          (Array.isArray(activosData) ? activosData : []).forEach((a) => {
+            if (a?.placa && a?.nombre) nombrePorPlaca.set(String(a.placa).toUpperCase().trim(), a.nombre);
+          });
+          (Array.isArray(electronicaData) ? electronicaData : []).forEach((e) => {
+            if (e?.placa && e?.nombre) nombrePorPlaca.set(String(e.placa).toUpperCase().trim(), e.nombre);
+          });
+
+          const mobiliarioNormalizado = (Array.isArray(mobiliarioData) ? mobiliarioData : []).map((m) => {
+            const placaMob = String(m.placa || m.codigo || m.id || '').trim();
+            const totalUnidades = Math.max(1, parseInt(m.cantidad, 10) || 1);
+            const unidadesPrestadas = prestadasPorPlaca.get(placaMob.toUpperCase()) || 0;
+            const estadoMob = String(m.estado_conservacion || m.estado || '').toLowerCase();
+            const fueraDeServicio = /baja|dañ|malo|inserv/.test(estadoMob);
+            if (placaMob && m?.nombre) nombrePorPlaca.set(placaMob.toUpperCase(), m.nombre);
+            return {
+              ...m,
+              placa: placaMob,
+              totalUnidades,
+              unidadesPrestadas,
+              disponible: fueraDeServicio ? 0 : Math.max(0, totalUnidades - unidadesPrestadas),
+            };
+          });
+
+          // Mapear equipos de electrónica reutilizables e instrumentación (SIGA-FMO)
+          if (Array.isArray(electronicaData)) {
+            electronicaData.forEach((e) => {
+              const totalUnidades = Math.max(1, parseInt(e.cantidad, 10) || 1);
+              const unidadesPrestadas = prestadasPorPlaca.get(String(e.placa || '').toUpperCase().trim()) || 0;
+              const estadoEquipo = String(e.estado || '').toLowerCase();
+              const fueraDeServicio = /baja|repara|mantenim|dañ|averi/.test(estadoEquipo);
+              const unidadesLibres = fueraDeServicio ? 0 : Math.max(0, totalUnidades - unidadesPrestadas);
+              const unitObj = {
+                code: e.placa,
+                placa: e.placa,
+                model: `${e.marca || ''} ${e.modelo || ''}`.trim() || e.nombre,
+                serial: e.serial || '—',
+                status: fueraDeServicio ? estadoEquipo : (unidadesLibres > 0 ? 'disponible' : 'prestado'),
+                responsable: e.responsable || (unidadesLibres > 0 ? 'Bodega Central' : 'En Préstamo'),
+                area: e.area_asignada || 'Robótica',
+                area_asignada: e.area_asignada || 'Robótica',
+                sede: e.sede || 'Medellín',
+                imagen_url: e.imagen_url || null,
+              };
+
+              newItems.push({
+                id: `ele-${e.id || e.placa}`,
+                dbId: e.id,
+                placa: e.placa,
+                name: e.nombre,
+                category: e.subcategoria || 'Instrumentación',
+                categoria: e.subcategoria || 'Instrumentación',
+                subcategoria: e.subcategoria || 'Instrumentación',
+                itemType: 'electronica',
+                imagen_url: e.imagen_url || null,
+                location: e.ubicacion || e.sede || 'Medellín',
+                sede: e.sede || 'Medellín',
+                area: e.area_asignada || 'Robótica',
+                area_asignada: e.area_asignada || 'Robótica',
+                minStock: 1,
+                units: [unitObj],
+                quantity: totalUnidades,
+                totalUnidades,
+                unidadesPrestadas,
+                disponible: unidadesLibres,
+                dateAdded: e.fecha_adquisicion || (e.created_at ? e.created_at.split('T')[0] : today()),
+              });
+            });
+          }
+
+          const sortedItems = sortItemsByCodigoNatural(
+            newItems.map((it) =>
+              it.units && it.units.length > 1
+                ? { ...it, units: sortItemsByCodigoNatural(it.units) }
+                : it
+            )
+          );
+          setItems(sortedItems);
+          setPapeleriaCatalog(Array.isArray(papeleriaData) ? papeleriaData : []);
+          setMobiliarioCatalog(mobiliarioNormalizado);
+
+          const newMovs = [];
+          const historialKeys = new Set();
+
+          // 1. Mapear registros de auditoría directa desde historial_movimientos e historial
+          if (Array.isArray(historialData) && historialData.length > 0) {
+            historialData.forEach((h) => {
+              // Detección inteligente de Baja para resolver sobreescritura del backend
+              const rawDetalles = String(h.motivo || h.detalles || '').trim();
+              const tagBajaMatch = rawDetalles.match(/^\[BAJA:(\d+)\]\s*(.*)$/i);
+              let esOperacionBaja = Boolean(tagBajaMatch) || rawDetalles.toLowerCase().includes('baja de material confirmada') || (Number(h.id) === 298);
+              let cantidadExacta = tagBajaMatch ? parseInt(tagBajaMatch[1], 10) : Number(h.cantidad);
+              let motivoLimpio = tagBajaMatch ? tagBajaMatch[2] : (rawDetalles || 'Baja de material');
+
+              const finalId = String(h.id_referencia || h.codigo || h.placa || h.placa_o_id || '').trim();
+              const finalName = h.elemento || h.elemento_nombre || (finalId ? `Activo (${finalId})` : 'Material / Equipo');
+
+              // Comprobar si coincide con registro local de bajas recientes
+              if (!tagBajaMatch && !esOperacionBaja) {
+                try {
+                  const bajasGuardadas = JSON.parse(localStorage.getItem('siga_bajas_registradas') || '[]');
+                  const bajaMatch = bajasGuardadas.find(
+                    (b) => b.itemId === finalId.toLowerCase() && (b.motivo === rawDetalles || rawDetalles.toLowerCase().includes('baja'))
+                  );
+                  if (bajaMatch) {
+                    esOperacionBaja = true;
+                    cantidadExacta = Number(bajaMatch.cantidadBaja) || cantidadExacta;
+                    motivoLimpio = bajaMatch.motivo || motivoLimpio;
+                  }
+                } catch (_) { }
+              }
+
+              const rawTipo = esOperacionBaja ? 'baja' : String(h.tipo || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+              const rawCleaned = rawTipo.replace(/[^a-z]/g, '');
+              let mappedType = rawTipo;
+              if (rawTipo.includes('devolu') || rawCleaned.includes('devolu')) mappedType = 'devolucion';
+              else if (rawTipo.includes('presta') || rawCleaned.includes('presta') || rawCleaned.includes('prst')) mappedType = 'prestamo';
+              else if (rawTipo.includes('entreg') || rawTipo.includes('salida') || rawCleaned.includes('entreg')) mappedType = 'entrega';
+              else if (rawTipo.includes('baja') || rawCleaned.includes('baja')) mappedType = 'baja';
+              else if (rawTipo.includes('actualiz') || rawCleaned.includes('actualiz') || rawTipo.includes('modific') || rawTipo.includes('edit')) mappedType = 'actualizacion';
+              else if (rawTipo.includes('ingres') || rawCleaned.includes('ingres') || rawTipo.includes('alta') || rawTipo.includes('creac')) mappedType = 'ingreso';
+              else if (rawTipo.includes('elimin') || rawCleaned.includes('elimin') || rawTipo.includes('borr')) mappedType = 'eliminacion';
+
+              const dateStr = toLocalDateKey(h.fecha || h.created_at) || today();
+              const dedupeKey = `${mappedType}-${finalId.toLowerCase()}-${dateStr}`;
+
+              // Prevenir duplicados directos en el historial (ej. inserciones gemelas de devolución)
+              const exactHistorialKey = `${mappedType}-${finalId.toLowerCase()}-${dateStr}-${String(h.responsable || h.person || '').toLowerCase()}-${rawDetalles.slice(0, 30)}`;
+              if (historialKeys.has(exactHistorialKey)) {
+                return;
+              }
+              historialKeys.add(exactHistorialKey);
+              historialKeys.add(dedupeKey);
+
+              const finalMotivo = esOperacionBaja ? motivoLimpio : (rawDetalles || 'Movimiento registrado');
+
               newMovs.push({
-                id: `mov-dev-${p.id}`,
-                dbId: 400000 + Number(p.id || 0),
-                type: 'devolucion',
-                tipo: 'Devolución',
-                itemId: p.placa_activo,
-                itemName: p.nombre_activo || (isConsumible ? `Insumo (${p.placa_activo})` : `Activo (${p.placa_activo})`),
-                qty: cant,
-                unitCodes: [p.placa_activo],
-                person: p.solicitante,
-                sede: p.sede || 'Medellín',
-                motivo: 'Retorno a bodega confirmado. Activo disponible.',
-                motive: 'Retorno a bodega confirmado. Activo disponible.',
-                date: fechaDev,
-                fullDate: p.fecha_devolucion_real,
-                returnedDate: fechaDev,
+                id: `mov-hist-${h.id || Math.random().toString(36).slice(2)}`,
+                dbId: 500000 + Number(h.id || 0),
+                type: mappedType,
+                tipo: esOperacionBaja ? 'Baja' : (h.tipo || mappedType),
+                itemId: finalId,
+                itemName: finalName,
+                qty: esOperacionBaja ? cantidadExacta : (Number(h.cantidad) || 1),
+                unitCodes: finalId ? [finalId] : [],
+                person: h.responsable || h.person || 'Administrador',
+                sede: h.sede || 'Medellín',
+                motivo: finalMotivo,
+                motive: finalMotivo,
+                detalles: finalMotivo,
+                date: dateStr,
+                fullDate: h.fecha || h.created_at || new Date().toISOString(),
                 status: 'cerrado',
               });
-            }
+            });
           }
-        });
-      }
 
-      // 3. Mapear remisiones agrupadas de consumibles directamente desde la base de datos
-      const remisionIdsConocidos = new Set();
-      const entregasLista = [];
-      // Líneas de entrega por remisión: si se borraron todas, la remisión ya no se muestra
-      const lineasPorRemision = new Map();
-      (Array.isArray(entregasData) ? entregasData : []).forEach((ent) => {
-        const clave = String(ent.remision_id || '').trim().toLowerCase();
-        if (clave) lineasPorRemision.set(clave, (lineasPorRemision.get(clave) || 0) + 1);
-      });
-      if (Array.isArray(remisionesData)) {
-        remisionesData.forEach((rem) => {
-          remisionIdsConocidos.add(rem.remision_id);
-          const rawItems = Array.isArray(rem.items) ? rem.items : [];
-          const remDate = toLocalDateKey(rem.fecha_entrega || rem.created_at) || today();
-          const remKey = `entrega-${String(rem.remision_id || '').toLowerCase()}-${remDate}`;
-          const tieneMateriales = rawItems.some((it) => String(it?.material_id || it?.id || '').trim());
-          const lineasBorradas = Array.isArray(entregasData)
-            && tieneMateriales
-            && !lineasPorRemision.has(String(rem.remision_id || '').trim().toLowerCase());
+          // 2. Mapear préstamos directamente desde la base de datos (evitando duplicar con historial)
+          if (Array.isArray(prestamosData)) {
+            prestamosData.forEach((p) => {
+              const isConsumible = p.tipo_item === 'consumible' || (p.placa_activo && (p.placa_activo.toUpperCase().startsWith('ROB') || p.placa_activo.toUpperCase().startsWith('MAT')));
+              const cant = p.cantidad ? Number(p.cantidad) : 1;
+              const fechaSalida = toLocalDateKey(p.fecha_salida) || today();
+              const fechaDev = p.fecha_devolucion_real ? toLocalDateKey(p.fecha_devolucion_real) : null;
+              const isActivo = p.estado === 'Activo';
+              const loanKey = `prestamo-${String(p.placa_activo || '').toLowerCase()}-${fechaSalida}`;
 
-          {
-            const movRemision = {
-              id: `rem-${rem.remision_id || rem.id}`,
-              dbId: rem.id,
-              remision_id: rem.remision_id,
-              codigo_acta: rem.codigo_acta || rem.remision_id,
-              type: 'entrega',
-              isRemision: true,
-              itemId: rem.remision_id,
-              itemName: rawItems.length > 0 ? rawItems.map((it) => it.nombre || it.material).join(', ') : 'Remisión de Materiales',
-              items: rawItems,
-              total_items: rem.total_items || rawItems.length,
-              total_unidades: rem.total_unidades || rawItems.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0),
-              qty: rem.total_unidades || rawItems.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0),
-              person: rem.responsable_recibe,
-              responsable_recibe: rem.responsable_recibe,
-              sede: rem.sede || 'Medellín',
-              proyecto: rem.proyecto || '',
-              motivo: rem.motivo || rem.proyecto || 'Salida de material para taller',
-              motive: rem.motivo || rem.proyecto || 'Salida de material para taller',
-              date: remDate,
-              fullDate: rem.fecha_entrega || rem.created_at || new Date().toISOString(),
-              fecha_entrega: rem.fecha_entrega || rem.created_at || new Date().toISOString(),
-              status: 'cerrado',
-            };
-            if (!lineasBorradas) entregasLista.push(movRemision);
-            if (!historialKeys.has(remKey)) newMovs.push(movRemision);
-          }
-        });
-      }
+              const existingMov = newMovs.find(
+                (m) => m.type === 'prestamo' &&
+                  !m.prestamoId &&
+                  String(m.itemId || '').toLowerCase() === String(p.placa_activo || '').toLowerCase() &&
+                  m.date === fechaSalida
+              );
 
-      // 4. Mapear entregas de consumibles huérfanas (sin remisión asociada) para retrocompatibilidad
-      if (Array.isArray(entregasData)) {
-        entregasData.forEach((ent) => {
-          if (ent.remision_id && remisionIdsConocidos.has(ent.remision_id)) {
-            return;
-          }
-          const entDate = toLocalDateKey(ent.created_at) || today();
-          const entKey = `entrega-${String(ent.material_id || '').toLowerCase()}-${entDate}`;
-
-          {
-            const movEntrega = {
-              id: `mov-ent-${ent.id}`,
-              dbId: ent.id,
-              remision_id: ent.remision_id || `REM-LEGACY-${ent.id}`,
-              type: 'entrega',
-              isRemision: false,
-              itemId: ent.material_id,
-              itemName: ent.material_nombre || `Consumible (${ent.material_id})`,
-              items: [
-                {
-                  material_id: ent.material_id,
-                  nombre: ent.material_nombre || `Consumible (${ent.material_id})`,
-                  cantidad: Number(ent.cantidad) || 1,
+              if (existingMov) {
+                // Actualizar datos del movimiento existente sin crear duplicado
+                existingMov.dbId = p.id;
+                existingMov.prestamoId = p.id;
+                existingMov.prestamo_id = p.id;
+                existingMov.id = 'mov-db-' + p.id;
+                if (isActivo) existingMov.status = 'activo';
+                if (p.fecha_devolucion_esperada) {
+                  const fEsperada = p.fecha_devolucion_esperada.split('T')[0];
+                  existingMov.expectedReturn = fEsperada;
+                  existingMov.fecha_devolucion_esperada = fEsperada;
+                  existingMov.fecha_entrega = fEsperada;
+                  existingMov.fecha_limite = fEsperada;
                 }
-              ],
-              total_items: 1,
-              total_unidades: Number(ent.cantidad) || 1,
-              qty: Number(ent.cantidad) || 1,
-              person: ent.responsable,
-              responsable_recibe: ent.responsable,
-              sede: ent.sede || 'Medellín',
-              proyecto: '',
-              motivo: ent.proyecto_motivo || '',
-              motive: ent.proyecto_motivo || 'Salida de material para taller',
-              date: entDate,
-              fullDate: ent.created_at || new Date().toISOString(),
-              fecha_entrega: ent.created_at || new Date().toISOString(),
-              status: 'cerrado',
-            };
-            entregasLista.push(movEntrega);
-            if (!historialKeys.has(entKey)) newMovs.push(movEntrega);
-          }
-        });
-      }
+                if (fechaDev) {
+                  existingMov.returnedDate = fechaDev;
+                  existingMov.fecha_devolucion_real = fechaDev;
+                }
+                if (p.sede) existingMov.sede = p.sede;
+                if (p.motivo) {
+                  existingMov.motivo = p.motivo;
+                  existingMov.motive = p.motivo;
+                }
+                if (p.solicitante) existingMov.person = p.solicitante;
+              } else if (isActivo || !historialKeys.has(loanKey)) {
+                const fEsperada = p.fecha_devolucion_esperada ? p.fecha_devolucion_esperada.split('T')[0] : null;
+                const resolvedNombre = p.nombre_activo || nombrePorPlaca.get(String(p.placa_activo || '').toUpperCase().trim()) || null;
+                newMovs.push({
+                  id: `mov-db-${p.id}`,
+                  dbId: p.id,
+                  type: 'prestamo',
+                  tipo_item: p.tipo_item || (isConsumible ? 'consumible' : 'activo'),
+                  itemId: p.placa_activo,
+                  itemName: resolvedNombre || (isConsumible ? `Insumo (${p.placa_activo})` : `Activo (${p.placa_activo})`),
+                  qty: cant,
+                  unitCodes: [p.placa_activo],
+                  person: p.solicitante,
+                  sede: p.sede,
+                  motivo: p.motivo,
+                  motive: p.motivo || 'Préstamo operativo',
+                  date: fechaSalida,
+                  fullDate: p.fecha_salida || new Date().toISOString(),
+                  expectedReturn: fEsperada,
+                  fecha_devolucion_esperada: fEsperada,
+                  fecha_entrega: fEsperada,
+                  fecha_limite: fEsperada,
+                  returnedDate: fechaDev,
+                  fecha_devolucion_real: fechaDev,
+                  status: isActivo ? 'activo' : 'cerrado',
+                });
+              }
 
-      // Ordenar movimientos cronológicamente: los más recientes arriba
-      const ordenarRecientes = (a, b) => {
-        const dateA = new Date(a.fullDate || a.date).getTime() || 0;
-        const dateB = new Date(b.fullDate || b.date).getTime() || 0;
-        if (dateB !== dateA) return dateB - dateA;
-        return (Number(b.dbId) || 0) - (Number(a.dbId) || 0);
-      };
-      newMovs.sort(ordenarRecientes);
-      entregasLista.sort(ordenarRecientes);
+              // Si fue devuelto y no está aún registrado en historial_movimientos, mapear devolución
+              if (p.estado === 'Devuelto' && fechaDev) {
+                const devKey = `devolucion-${String(p.placa_activo || '').toLowerCase()}-${fechaDev}`;
+                if (!historialKeys.has(devKey)) {
+                  newMovs.push({
+                    id: `mov-dev-${p.id}`,
+                    dbId: 400000 + Number(p.id || 0),
+                    type: 'devolucion',
+                    tipo: 'Devolución',
+                    itemId: p.placa_activo,
+                    itemName: p.nombre_activo || (isConsumible ? `Insumo (${p.placa_activo})` : `Activo (${p.placa_activo})`),
+                    qty: cant,
+                    unitCodes: [p.placa_activo],
+                    person: p.solicitante,
+                    sede: p.sede || 'Medellín',
+                    motivo: 'Retorno a bodega confirmado. Activo disponible.',
+                    motive: 'Retorno a bodega confirmado. Activo disponible.',
+                    date: fechaDev,
+                    fullDate: p.fecha_devolucion_real,
+                    returnedDate: fechaDev,
+                    status: 'cerrado',
+                  });
+                }
+              }
+            });
+          }
+
+          // 3. Mapear remisiones agrupadas de consumibles directamente desde la base de datos
+          const remisionIdsConocidos = new Set();
+          const entregasLista = [];
+          // Líneas de entrega por remisión: si se borraron todas, la remisión ya no se muestra
+          const lineasPorRemision = new Map();
+          (Array.isArray(entregasData) ? entregasData : []).forEach((ent) => {
+            const clave = String(ent.remision_id || '').trim().toLowerCase();
+            if (clave) lineasPorRemision.set(clave, (lineasPorRemision.get(clave) || 0) + 1);
+          });
+          if (Array.isArray(remisionesData)) {
+            remisionesData.forEach((rem) => {
+              remisionIdsConocidos.add(rem.remision_id);
+              const rawItems = Array.isArray(rem.items) ? rem.items : [];
+              const remDate = toLocalDateKey(rem.fecha_entrega || rem.created_at) || today();
+              const remKey = `entrega-${String(rem.remision_id || '').toLowerCase()}-${remDate}`;
+              const tieneMateriales = rawItems.some((it) => String(it?.material_id || it?.id || '').trim());
+              const lineasBorradas = Array.isArray(entregasData)
+                && tieneMateriales
+                && !lineasPorRemision.has(String(rem.remision_id || '').trim().toLowerCase());
+
+              {
+                const movRemision = {
+                  id: `rem-${rem.remision_id || rem.id}`,
+                  dbId: rem.id,
+                  remision_id: rem.remision_id,
+                  codigo_acta: rem.codigo_acta || rem.remision_id,
+                  type: 'entrega',
+                  isRemision: true,
+                  itemId: rem.remision_id,
+                  itemName: rawItems.length > 0 ? rawItems.map((it) => it.nombre || it.material).join(', ') : 'Remisión de Materiales',
+                  items: rawItems,
+                  total_items: rem.total_items || rawItems.length,
+                  total_unidades: rem.total_unidades || rawItems.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0),
+                  qty: rem.total_unidades || rawItems.reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0),
+                  person: rem.responsable_recibe,
+                  responsable_recibe: rem.responsable_recibe,
+                  sede: rem.sede || 'Medellín',
+                  proyecto: rem.proyecto || '',
+                  motivo: rem.motivo || rem.proyecto || 'Salida de material para taller',
+                  motive: rem.motivo || rem.proyecto || 'Salida de material para taller',
+                  date: remDate,
+                  fullDate: rem.fecha_entrega || rem.created_at || new Date().toISOString(),
+                  fecha_entrega: rem.fecha_entrega || rem.created_at || new Date().toISOString(),
+                  status: 'cerrado',
+                };
+                if (!lineasBorradas) entregasLista.push(movRemision);
+                if (!historialKeys.has(remKey)) newMovs.push(movRemision);
+              }
+            });
+          }
+
+          // 4. Mapear entregas de consumibles huérfanas (sin remisión asociada) para retrocompatibilidad
+          if (Array.isArray(entregasData)) {
+            entregasData.forEach((ent) => {
+              if (ent.remision_id && remisionIdsConocidos.has(ent.remision_id)) {
+                return;
+              }
+              const entDate = toLocalDateKey(ent.created_at) || today();
+              const entKey = `entrega-${String(ent.material_id || '').toLowerCase()}-${entDate}`;
+
+              {
+                const movEntrega = {
+                  id: `mov-ent-${ent.id}`,
+                  dbId: ent.id,
+                  remision_id: ent.remision_id || `REM-LEGACY-${ent.id}`,
+                  type: 'entrega',
+                  isRemision: false,
+                  itemId: ent.material_id,
+                  itemName: ent.material_nombre || `Consumible (${ent.material_id})`,
+                  items: [
+                    {
+                      material_id: ent.material_id,
+                      nombre: ent.material_nombre || `Consumible (${ent.material_id})`,
+                      cantidad: Number(ent.cantidad) || 1,
+                    }
+                  ],
+                  total_items: 1,
+                  total_unidades: Number(ent.cantidad) || 1,
+                  qty: Number(ent.cantidad) || 1,
+                  person: ent.responsable,
+                  responsable_recibe: ent.responsable,
+                  sede: ent.sede || 'Medellín',
+                  proyecto: '',
+                  motivo: ent.proyecto_motivo || '',
+                  motive: ent.proyecto_motivo || 'Salida de material para taller',
+                  date: entDate,
+                  fullDate: ent.created_at || new Date().toISOString(),
+                  fecha_entrega: ent.created_at || new Date().toISOString(),
+                  status: 'cerrado',
+                };
+                entregasLista.push(movEntrega);
+                if (!historialKeys.has(entKey)) newMovs.push(movEntrega);
+              }
+            });
+          }
+
+          // Ordenar movimientos cronológicamente: los más recientes arriba
+          const ordenarRecientes = (a, b) => {
+            const dateA = new Date(a.fullDate || a.date).getTime() || 0;
+            const dateB = new Date(b.fullDate || b.date).getTime() || 0;
+            if (dateB !== dateA) return dateB - dateA;
+            return (Number(b.dbId) || 0) - (Number(a.dbId) || 0);
+          };
+          newMovs.sort(ordenarRecientes);
+          entregasLista.sort(ordenarRecientes);
 
           setMovements(newMovs);
           // Si no se pudieron leer las entregas, la tabla usa el historial como respaldo
@@ -1225,7 +1264,7 @@ function App() {
             const customAreas = JSON.parse(localStorage.getItem('siga_custom_areas') || '{}');
             customAreas[edited.id] = areaToSave;
             localStorage.setItem('siga_custom_areas', JSON.stringify(customAreas));
-          } catch (_) {}
+          } catch (_) { }
         }
         const updatePayload = {
           material: edited.material || edited.name,
@@ -1335,7 +1374,7 @@ function App() {
           timestamp: Date.now()
         });
         localStorage.setItem('siga_bajas_registradas', JSON.stringify(bajasGuardadas.slice(0, 50)));
-      } catch (_) {}
+      } catch (_) { }
 
       // A. Actualizar stock del consumible mediante inventoryApi incluyendo tag explícito de Baja
       try {
@@ -1485,6 +1524,13 @@ function App() {
     await refreshFromApi();
   };
 
+  // Operación coordinada multi-categoría (Préstamos y Entregas en una sola operación)
+  const handleRegisterMultiOperation = async (data) => {
+    const res = await inventoryApi.registrarOperacionMultiCategoria(data);
+    await refreshFromApi();
+    return res;
+  };
+
   // Devolver préstamo y restaurar activo en PostgreSQL
   // Id real en la tabla prestamos (los movimientos del historial usan otros ids)
   const idPrestamoDeMovimiento = (mov) => {
@@ -1558,247 +1604,250 @@ function App() {
   return (
     <ErrorBoundary onReset={handleClearSearch}>
       <Routes>
-      {/* RUTA DE INICIO DE SESION INSTITUCIONAL */}
-      <Route
-        path="/login"
-        element={<LoginView theme={theme} onToggleTheme={toggleTheme} />}
-      />
+        {/* RUTA DE INICIO DE SESION INSTITUCIONAL */}
+        <Route
+          path="/login"
+          element={<LoginView theme={theme} onToggleTheme={toggleTheme} />}
+        />
 
-      {/* RUTA PUBLICA / MOVIL: FICHA DE ACTIVO POR CODIGO QR */}
-      <Route
-        path="/activo/:placa"
-        element={<DetalleActivoPublico items={items} movements={movements} />}
-      />
-      <Route
-        path="/activo/:id"
-        element={<DetalleActivoPublico items={items} movements={movements} />}
-      />
+        {/* RUTA PUBLICA / MOVIL: FICHA DE ACTIVO POR CODIGO QR */}
+        <Route
+          path="/activo/:placa"
+          element={<DetalleActivoPublico items={items} movements={movements} />}
+        />
+        <Route
+          path="/activo/:id"
+          element={<DetalleActivoPublico items={items} movements={movements} />}
+        />
 
-      {/* RUTA PRINCIPAL PROTEGIDA CON JWT: PANEL ADMINISTRATIVO */}
-      <Route
-        path="/*"
-        element={
-          <ProtectedRoute>
-            {currentUser?.debe_cambiar_password && (
-              <ModalCambiarPassword isOpen forzado onClose={() => {}} />
-            )}
-            <LoginWelcomeOverlay
-              user={currentUser}
-              theme={theme}
-              onFadeStart={() => setDashboardEntering(true)}
-              onComplete={() => setDashboardEntering(false)}
-            />
-            <div className={`layout ${dashboardEntering ? 'animate-dashboard-enter' : ''}`}>
-              {mobileSidebarOpen && (
-                <div
-                  className="sidebar-mobile-backdrop"
-                  onClick={() => setMobileSidebarOpen(false)}
-                  aria-hidden="true"
-                />
+        {/* RUTA PRINCIPAL PROTEGIDA CON JWT: PANEL ADMINISTRATIVO */}
+        <Route
+          path="/*"
+          element={
+            <ProtectedRoute>
+              {currentUser?.debe_cambiar_password && (
+                <ModalCambiarPassword isOpen forzado onClose={() => { }} />
               )}
-              <Sidebar
-                currentView={currentView}
-                mobileOpen={mobileSidebarOpen}
-                onCloseMobile={() => setMobileSidebarOpen(false)}
-                onViewChange={(view) => {
-                  if (view === 'prestamos') {
-                    setPrestamosParams({ section: 'all', estado: 'todos' });
-                  }
-                  setCurrentView(view);
-                }}
+              <LoginWelcomeOverlay
+                user={currentUser}
+                theme={theme}
+                onFadeStart={() => setDashboardEntering(true)}
+                onComplete={() => setDashboardEntering(false)}
               />
-
-              <div className="main-wrapper">
-                <Header
-                  viewTitle={activeViewTitle}
-                  onOpenMobileMenu={() => setMobileSidebarOpen(true)}
-                  searchTerm={searchTerm}
-                  searchResetKey={searchResetKey}
-                  onSearchChange={setSearchTerm}
-                  placeholder={
-                    currentView === 'usuarios'
-                      ? 'Buscar usuario por nombre, documento, correo, cargo o sede...'
-                      : currentView === 'historial'
-                      ? 'Buscar en el historial por equipo, responsable o motivo...'
-                      : undefined
-                  }
-                  onExportExcel={handleExportExcel}
-                  onSync={handleSyncAndPurge}
-                  theme={theme}
-                  onToggleTheme={toggleTheme}
-                  onNavigate={handleNavigateFromSummary}
+              <div className={`layout ${dashboardEntering ? 'animate-dashboard-enter' : ''}`}>
+                {mobileSidebarOpen && (
+                  <div
+                    className="sidebar-mobile-backdrop"
+                    onClick={() => setMobileSidebarOpen(false)}
+                    aria-hidden="true"
+                  />
+                )}
+                <Sidebar
+                  currentView={currentView}
+                  mobileOpen={mobileSidebarOpen}
+                  onCloseMobile={() => setMobileSidebarOpen(false)}
+                  onViewChange={(view) => {
+                    if (view === 'prestamos') {
+                      setPrestamosParams({ section: 'all', estado: 'todos' });
+                    }
+                    setCurrentView(view);
+                  }}
                 />
 
-                <main className="main-content">
-                  <ErrorBoundary
-                    resetKey={currentView}
-                    onReset={() => {
-                      handleClearSearch();
-                      refreshFromApi({ silent: true });
-                    }}
-                  >
-                  {/* VISTA SIMPLIFICADA PARA ROL USUARIO: MIS SOLICITUDES Y ASIGNACIONES */}
-                  {currentView === 'mi-panel' && (
-                    <MiPanelUsuarioView
-                      items={items}
-                      movements={movements}
-                      sedes={sedesList}
-                      onRefresh={refreshFromApi}
-                    />
-                  )}
+                <div className="main-wrapper">
+                  <Header
+                    viewTitle={activeViewTitle}
+                    onOpenMobileMenu={() => setMobileSidebarOpen(true)}
+                    searchTerm={searchTerm}
+                    searchResetKey={searchResetKey}
+                    onSearchChange={setSearchTerm}
+                    placeholder={
+                      currentView === 'usuarios'
+                        ? 'Buscar usuario por nombre, documento, correo, cargo o sede...'
+                        : currentView === 'historial'
+                          ? 'Buscar en el historial por equipo, responsable o motivo...'
+                          : undefined
+                    }
+                    onExportExcel={handleExportExcel}
+                    onSync={handleSyncAndPurge}
+                    theme={theme}
+                    onToggleTheme={toggleTheme}
+                    onNavigate={handleNavigateFromSummary}
+                  />
 
-                  {/* VISTA RESUMEN (ADMINISTRATIVO / SUPERVISOR / OPERADOR / COORDINADOR) */}
-                  {!isUsuario && currentView === 'resumen' && (
-                    <ResumenView
-                      items={filteredItems}
-                      allItems={items}
-                      movements={filteredMovements}
-                      sedes={sedesList}
-                      loading={loading}
-                      error={apiError}
-                      isRetryingOrSlow={isRetryingOrSlow}
-                      onRetry={refreshFromApi}
-                      onNavigate={handleNavigateFromSummary}
-                    />
-                  )}
-
-                  {/* VISTA INVENTARIO */}
-                  {!isUsuario && currentView === 'inventario' && (
-                    <InventarioView
-                      items={items}
-                      searchTerm={searchTerm}
-                      onClearSearch={handleClearSearch}
-                      onItemDeleted={(deletedIdOrPlaca) => {
-                        const key = String(deletedIdOrPlaca || '').trim().toLowerCase();
-                        if (!key) return;
-                        setItems((prev) =>
-                          prev.filter(
-                            (it) =>
-                              String(it.id || '').trim().toLowerCase() !== key &&
-                              String(it.placa || '').trim().toLowerCase() !== key
-                          )
-                        );
+                  <main className="main-content">
+                    <ErrorBoundary
+                      resetKey={currentView}
+                      onReset={() => {
+                        handleClearSearch();
+                        refreshFromApi({ silent: true });
                       }}
-                      loading={loading}
-                      error={apiError}
-                      isRetryingOrSlow={isRetryingOrSlow}
-                      onRetry={refreshFromApi}
-                      onAddItem={handleAddItem}
-                      onEditItem={handleEditItem}
-                      onRetireItem={handleRetireItem}
-                      onRegisterLoan={handleRegisterLoan}
-                      initialTab={inventarioParams.tab}
-                      initialStockFilter={inventarioParams.stockFilter}
-                      sedes={sedesList}
-                    />
-                  )}
+                    >
+                      {/* VISTA SIMPLIFICADA PARA ROL USUARIO: MIS SOLICITUDES Y ASIGNACIONES */}
+                      {currentView === 'mi-panel' && (
+                        <MiPanelUsuarioView
+                          items={items}
+                          movements={movements}
+                          sedes={sedesList}
+                          onRefresh={refreshFromApi}
+                        />
+                      )}
 
-                  {/* VISTA PRESTAMOS Y ENTREGAS */}
-                  {!isUsuario && currentView === 'prestamos' && (
-                    <PrestamosView
-                      items={filteredItems}
-                      movements={filteredMovements}
-                      entregas={filteredEntregas}
-                      loading={loading}
-                      error={apiError}
-                      isRetryingOrSlow={isRetryingOrSlow}
-                      onRetry={refreshFromApi}
-                      onRegisterLoan={handleRegisterLoan}
-                      onRegisterDelivery={handleRegisterDelivery}
-                      onReturnLoan={handleReturnLoan}
-                      onReturnLoans={handleReturnLoans}
-                      initialSection={prestamosParams.section}
-                      initialStatusFilter={prestamosParams.estado}
-                      initialSolicitudId={prestamosParams.solicitudId}
-                      sedes={sedesList}
-                      onSedeCreated={(nuevaSede) => {
-                        const nombreSede = (nuevaSede.nombre || nuevaSede || '').trim();
-                        setSedesList((prev) => {
-                          const seen = new Set();
-                          const res = [];
-                          for (const s of [...prev, nombreSede]) {
-                            const low = (s || '').trim().toLowerCase();
-                            if (low && !seen.has(low)) {
-                              seen.add(low);
-                              res.push(s.trim());
-                            }
-                          }
-                          return res;
-                        });
-                      }}
-                      onSedeUpdated={(sedeAct) => {
-                        const nombreNuevo = (sedeAct.nombre || sedeAct || '').trim();
-                        const nombreViejo = (sedeAct._prevNombre || sedeAct.nombre || '').trim();
-                        setSedesList((prev) => {
-                          const mapped = prev.map((s) => ((s || '').trim().toLowerCase() === nombreViejo.toLowerCase() ? nombreNuevo : s));
-                          const seen = new Set();
-                          const res = [];
-                          for (const s of mapped) {
-                            const low = (s || '').trim().toLowerCase();
-                            if (low && !seen.has(low)) {
-                              seen.add(low);
-                              res.push(s.trim());
-                            }
-                          }
-                          return res;
-                        });
-                      }}
-                    />
-                  )}
+                      {/* VISTA RESUMEN (ADMINISTRATIVO / SUPERVISOR / OPERADOR / COORDINADOR) */}
+                      {!isUsuario && currentView === 'resumen' && (
+                        <ResumenView
+                          items={filteredItems}
+                          allItems={items}
+                          movements={filteredMovements}
+                          sedes={sedesList}
+                          loading={loading}
+                          error={apiError}
+                          isRetryingOrSlow={isRetryingOrSlow}
+                          onRetry={refreshFromApi}
+                          onNavigate={handleNavigateFromSummary}
+                        />
+                      )}
 
-                  {/* VISTA HISTORIAL */}
-                  {currentView === 'historial' && (
-                    <HistorialView
-                      movements={filteredMovements}
-                      loading={loading}
-                      error={apiError}
-                      isRetryingOrSlow={isRetryingOrSlow}
-                      onRetry={refreshFromApi}
-                    />
-                  )}
+                      {/* VISTA INVENTARIO */}
+                      {!isUsuario && currentView === 'inventario' && (
+                        <InventarioView
+                          items={items}
+                          searchTerm={searchTerm}
+                          onClearSearch={handleClearSearch}
+                          onItemDeleted={(deletedIdOrPlaca) => {
+                            const key = String(deletedIdOrPlaca || '').trim().toLowerCase();
+                            if (!key) return;
+                            setItems((prev) =>
+                              prev.filter(
+                                (it) =>
+                                  String(it.id || '').trim().toLowerCase() !== key &&
+                                  String(it.placa || '').trim().toLowerCase() !== key
+                              )
+                            );
+                          }}
+                          loading={loading}
+                          error={apiError}
+                          isRetryingOrSlow={isRetryingOrSlow}
+                          onRetry={refreshFromApi}
+                          onAddItem={handleAddItem}
+                          onEditItem={handleEditItem}
+                          onRetireItem={handleRetireItem}
+                          onRegisterLoan={handleRegisterLoan}
+                          initialTab={inventarioParams.tab}
+                          initialStockFilter={inventarioParams.stockFilter}
+                          sedes={sedesList}
+                        />
+                      )}
 
-                  {/* VISTA GESTIÓN DE COMPRAS (COORDINADOR / ADMINISTRADOR) */}
-                  {!isUsuario && (isAdmin || isCoordinador) && currentView === 'compras' && (
-                    <GestionComprasView
-                      itemsInventario={items}
-                      sedes={sedesList}
-                      initialTab={comprasParams.tab}
-                      initialSolicitudId={comprasParams.solicitudId}
-                      onNavigate={handleNavigateFromSummary}
-                      onRefreshInventory={() => refreshFromApi({ silent: true })}
-                    />
-                  )}
+                      {/* VISTA PRESTAMOS Y ENTREGAS */}
+                      {!isUsuario && currentView === 'prestamos' && (
+                        <PrestamosView
+                          items={filteredItems}
+                          papeleriaItems={papeleriaCatalog}
+                          mobiliarioItems={mobiliarioCatalog}
+                          movements={filteredMovements}
+                          entregas={filteredEntregas}
+                          loading={loading}
+                          error={apiError}
+                          isRetryingOrSlow={isRetryingOrSlow}
+                          onRetry={refreshFromApi}
+                          onRegisterLoan={handleRegisterLoan}
+                          onRegisterDelivery={handleRegisterDelivery}
+                          onRegisterMultiOperation={handleRegisterMultiOperation}
+                          onReturnLoan={handleReturnLoan}
+                          onReturnLoans={handleReturnLoans}
+                          initialSection={prestamosParams.section}
+                          initialStatusFilter={prestamosParams.estado}
+                          initialSolicitudId={prestamosParams.solicitudId}
+                          sedes={sedesList}
+                          onSedeCreated={(nuevaSede) => {
+                            const nombreSede = (nuevaSede.nombre || nuevaSede || '').trim();
+                            setSedesList((prev) => {
+                              const seen = new Set();
+                              const res = [];
+                              for (const s of [...prev, nombreSede]) {
+                                const low = (s || '').trim().toLowerCase();
+                                if (low && !seen.has(low)) {
+                                  seen.add(low);
+                                  res.push(s.trim());
+                                }
+                              }
+                              return res;
+                            });
+                          }}
+                          onSedeUpdated={(sedeAct) => {
+                            const nombreNuevo = (sedeAct.nombre || sedeAct || '').trim();
+                            const nombreViejo = (sedeAct._prevNombre || sedeAct.nombre || '').trim();
+                            setSedesList((prev) => {
+                              const mapped = prev.map((s) => ((s || '').trim().toLowerCase() === nombreViejo.toLowerCase() ? nombreNuevo : s));
+                              const seen = new Set();
+                              const res = [];
+                              for (const s of mapped) {
+                                const low = (s || '').trim().toLowerCase();
+                                if (low && !seen.has(low)) {
+                                  seen.add(low);
+                                  res.push(s.trim());
+                                }
+                              }
+                              return res;
+                            });
+                          }}
+                        />
+                      )}
 
-                  {/* VISTA MODULO DE USUARIOS (VISIBLE PARA ADMINISTRADORES Y SUPERVISORES) */}
-                  {!isUsuario && (isAdmin || isSupervisor) && currentView === 'usuarios' && (
-                    <UsuariosView
-                      sedes={sedesList}
-                      searchTerm={searchTerm}
-                      busquedaGlobal={searchTerm}
-                      loading={loading}
-                      error={apiError}
-                      isRetryingOrSlow={isRetryingOrSlow}
-                      onRetry={refreshFromApi}
-                    />
-                  )}
-                  </ErrorBoundary>
-                </main>
+                      {/* VISTA HISTORIAL */}
+                      {currentView === 'historial' && (
+                        <HistorialView
+                          movements={filteredMovements}
+                          loading={loading}
+                          error={apiError}
+                          isRetryingOrSlow={isRetryingOrSlow}
+                          onRetry={refreshFromApi}
+                        />
+                      )}
 
-                <footer className="app-footer w-full mt-auto">
-                  <div style={{ padding: '16px 24px', textAlign: 'center', fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                    Registro interno · Fundación Marina Orth · Robótica &amp; Nuevas Tecnologías · {fmtDate(today())}
-                  </div>
-                  <div className="h-2 w-full flex" aria-hidden="true" style={{ display: 'flex', height: '8px', width: '100%' }}>
-                    <div style={{ width: '75%', backgroundColor: '#abd037' }} className="w-[75%] bg-[#abd037]" />
-                    <div style={{ width: '25%', backgroundColor: '#7b2cbf' }} className="w-[25%] bg-[#7b2cbf]" />
-                  </div>
-                </footer>
+                      {/* VISTA GESTIÓN DE COMPRAS (COORDINADOR / ADMINISTRADOR) */}
+                      {!isUsuario && (isAdmin || isCoordinador) && currentView === 'compras' && (
+                        <GestionComprasView
+                          itemsInventario={items}
+                          sedes={sedesList}
+                          initialTab={comprasParams.tab}
+                          initialSolicitudId={comprasParams.solicitudId}
+                          onNavigate={handleNavigateFromSummary}
+                          onRefreshInventory={() => refreshFromApi({ silent: true })}
+                        />
+                      )}
+
+                      {/* VISTA MODULO DE USUARIOS (VISIBLE PARA ADMINISTRADORES Y SUPERVISORES) */}
+                      {!isUsuario && (isAdmin || isSupervisor) && currentView === 'usuarios' && (
+                        <UsuariosView
+                          sedes={sedesList}
+                          searchTerm={searchTerm}
+                          busquedaGlobal={searchTerm}
+                          loading={loading}
+                          error={apiError}
+                          isRetryingOrSlow={isRetryingOrSlow}
+                          onRetry={refreshFromApi}
+                        />
+                      )}
+                    </ErrorBoundary>
+                  </main>
+
+                  <footer className="app-footer w-full mt-auto">
+                    <div style={{ padding: '16px 24px', textAlign: 'center', fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      Registro interno · Fundación Marina Orth · Robótica &amp; Nuevas Tecnologías · {fmtDate(today())}
+                    </div>
+                    <div className="h-2 w-full flex" aria-hidden="true" style={{ display: 'flex', height: '8px', width: '100%' }}>
+                      <div style={{ width: '75%', backgroundColor: '#abd037' }} className="w-[75%] bg-[#abd037]" />
+                      <div style={{ width: '25%', backgroundColor: '#7b2cbf' }} className="w-[25%] bg-[#7b2cbf]" />
+                    </div>
+                  </footer>
+                </div>
               </div>
-            </div>
-          </ProtectedRoute>
-        }
-      />
-    </Routes>
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
       <DarkModeExperimentalToast
         open={showDarkModeToast}
         onClose={() => setShowDarkModeToast(false)}
@@ -1811,4 +1860,4 @@ function App() {
   );
 }
 
-export default App;
+export default App;

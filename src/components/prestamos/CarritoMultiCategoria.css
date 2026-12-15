@@ -1,0 +1,483 @@
+/* ==========================================================================
+   CarritoMultiCategoria · selección mixta multi-categoría (SIGA-FMO)
+   Compatible con Modo Claro y Modo Oscuro mediante variables CSS globales.
+   ========================================================================== */
+
+.siga-cart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.siga-cart__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b91c1c;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.siga-cart__error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+[data-theme="dark"] .siga-cart__error,
+html.dark .siga-cart__error {
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.45);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.siga-cart__placas,
+.siga-cart__resumen {
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: var(--radius, 10px);
+  background: var(--surface-2, rgba(148, 163, 184, 0.06));
+  padding: 12px;
+  min-width: 0;
+}
+
+[data-theme="dark"] .siga-cart__placas,
+[data-theme="dark"] .siga-cart__resumen,
+html.dark .siga-cart__placas,
+html.dark .siga-cart__resumen {
+  background: rgba(24, 16, 42, 0.65);
+  border-color: #352654;
+}
+
+.siga-cart__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.siga-cart__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.siga-cart__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.siga-cart__count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--copper, #84cc16);
+  color: #020617;
+}
+
+.siga-cart__cats-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(123, 44, 191, 0.12);
+  color: #6b21a8;
+  border: 1px solid rgba(123, 44, 191, 0.3);
+}
+
+[data-theme="dark"] .siga-cart__cats-pill,
+html.dark .siga-cart__cats-pill {
+  background: rgba(168, 85, 247, 0.22);
+  color: #e9d5ff;
+  border-color: rgba(192, 132, 252, 0.42);
+}
+
+.siga-cart__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.siga-cart__link:hover {
+  border-color: var(--copper, #84cc16);
+}
+
+.siga-cart__link.is-danger {
+  color: var(--red, #dc2626);
+}
+
+.siga-cart__link.is-danger:hover {
+  border-color: var(--red, #dc2626);
+}
+
+.siga-cart__warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--amber, #b45309);
+  background: var(--amber-bg, rgba(245, 158, 11, 0.12));
+  border: 1px solid var(--amber-border, rgba(245, 158, 11, 0.35));
+}
+
+/* Placas para Equipos Tecnológicos */
+.siga-cart__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.siga-cart__tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.siga-cart__tile:hover {
+  border-color: var(--copper, #84cc16);
+}
+
+.siga-cart__tile.is-on {
+  border-color: var(--copper, #84cc16);
+  background: var(--green-bg, rgba(132, 204, 22, 0.12));
+}
+
+.siga-cart__tick {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.5px solid var(--line-strong, var(--line));
+  border-radius: 5px;
+  background: var(--surface);
+  color: #020617;
+}
+
+.siga-cart__tile.is-on .siga-cart__tick {
+  border-color: var(--copper, #84cc16);
+  background: var(--copper, #84cc16);
+}
+
+.siga-cart__tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.siga-cart__tile-placa {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent, #9d4edd);
+  overflow-wrap: anywhere;
+}
+
+.siga-cart__tile-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Lista del carrito unificado */
+.siga-cart__empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.siga-cart__empty svg {
+  flex-shrink: 0;
+}
+
+.siga-cart__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.siga-cart__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.siga-cart__group:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.siga-cart__group-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.siga-cart__group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.siga-cart__group-name {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.siga-cart__group-name:not(.is-static):hover,
+.siga-cart__group-name.is-current {
+  color: var(--copper, #84cc16);
+}
+
+.siga-cart__group-name.is-static {
+  cursor: default;
+}
+
+.siga-cart__op-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+}
+
+.siga-cart__op-tag.is-prestamo {
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+}
+
+.siga-cart__op-tag.is-entrega {
+  background: rgba(132, 204, 22, 0.15);
+  color: #4d7c0f;
+}
+
+[data-theme="dark"] .siga-cart__op-tag.is-prestamo,
+html.dark .siga-cart__op-tag.is-prestamo {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .siga-cart__op-tag.is-entrega,
+html.dark .siga-cart__op-tag.is-entrega {
+  background: rgba(132, 204, 22, 0.2);
+  color: #bef264;
+}
+
+.siga-cart__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.siga-cart__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 9px;
+  border: 1px solid var(--green-border, rgba(132, 204, 22, 0.45));
+  border-radius: 999px;
+  background: var(--green-bg, rgba(132, 204, 22, 0.1));
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.siga-cart__chip code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+}
+
+.siga-cart__chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.siga-cart__chip button:hover {
+  background: var(--red-bg, rgba(220, 38, 38, 0.12));
+  color: var(--red, #dc2626);
+}
+
+/* Fila para ítems por cantidad */
+.siga-cart__qty-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.siga-cart__qty-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.siga-cart__qty-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.siga-cart__qty-meta code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent, #9d4edd);
+}
+
+.siga-cart__qty-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.siga-cart__stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.siga-cart__stepper button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.siga-cart__stepper button:hover:not(:disabled) {
+  background: var(--surface-hover, rgba(132, 204, 22, 0.12));
+}
+
+.siga-cart__stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.siga-cart .siga-cart__stepper input {
+  width: 48px;
+  padding: 5px 4px;
+  text-align: center;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  border: none !important;
+  border-left: 1px solid var(--line) !important;
+  border-right: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -moz-appearance: textfield;
+}
+
+.siga-cart .siga-cart__stepper input::-webkit-outer-spin-button,
+.siga-cart .siga-cart__stepper input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.siga-cart__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--red, #ef4444);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.siga-cart__remove:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+
+@media (max-width: 520px) {
+  .siga-cart__grid {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  }
+}
