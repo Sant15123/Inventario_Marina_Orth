@@ -251,6 +251,11 @@ function App() {
   const [apiError, setApiError] = useState(null);
   const [isRetryingOrSlow, setIsRetryingOrSlow] = useState(false);
   const fetchAbortRef = useRef(null);
+  // Recarga global serializada: nunca se cancela una recarga en curso por otra;
+  // las peticiones que llegan mientras tanto se fusionan en una sola recarga posterior.
+  const recargaRef = useRef({ enCurso: null, pendiente: null, promesaPendiente: null });
+  // Últimos datos recibidos por colección (permite recargar solo lo que cambió)
+  const datosCacheRef = useRef(null);
 
   // Estado del inventario y movimientos (inicializados estrictamente con arreglos vacíos)
   const [items, setItems] = useState([]);
@@ -261,8 +266,10 @@ function App() {
   const [papeleriaCatalog, setPapeleriaCatalog] = useState([]);
   const [sedesList, setSedesList] = useState([]);
 
-  // Cargar datos reales desde Supabase / PostgreSQL con hasta 3 reintentos automáticos y AbortController
-  const refreshFromApi = useCallback(async ({ silent = false } = {}) => {
+  // Cargar datos reales desde Supabase / PostgreSQL con hasta 3 reintentos automáticos y AbortController.
+  // `solo`: colecciones a pedir al servidor (activos, electronica, consumibles, papeleria, prestamos,
+  // entregas, remisiones, historial, sedes); el resto se toma de la última carga completa.
+  const ejecutarRecarga = useCallback(async ({ silent = false, solo = null } = {}) => {
     // Sin sesión (p. ej. alguien que escanea un QR) no se consulta el inventario completo:
     // el servidor lo exige y respondería 401, lo que enviaría a la pantalla de login.
     try {
@@ -273,12 +280,11 @@ function App() {
     } catch (_) {
       return;
     }
-    if (fetchAbortRef.current) {
-      fetchAbortRef.current.abort();
-    }
     const controller = new AbortController();
     fetchAbortRef.current = controller;
     const signal = controller.signal;
+    const cache = datosCacheRef.current;
+    const necesita = (coleccion) => !cache || !Array.isArray(solo) || solo.includes(coleccion);
 
     const isTransientError = (err) => {
       if (!err || err.name === 'AbortError') return false;
@@ -347,35 +353,35 @@ function App() {
         try {
 
           const [activosData, electronicaData, consumiblesData, papeleriaData, prestamosData, entregasData, remisionesData, historialData, sedesData] = await Promise.all([
-            inventoryApi.getActivos({ signal }),
-            inventoryApi.getEquiposElectronica({ signal }).catch((err) => {
+            !necesita('activos') ? cache.activosData : inventoryApi.getActivos({ signal }),
+            !necesita('electronica') ? cache.electronicaData : inventoryApi.getEquiposElectronica({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudieron cargar equipos de electrónica:', err.message);
               return [];
             }),
-            inventoryApi.getConsumibles({ signal }),
-            inventoryApi.getPapeleria({ signal }).catch((err) => {
+            !necesita('consumibles') ? cache.consumiblesData : inventoryApi.getConsumibles({ signal }),
+            !necesita('papeleria') ? cache.papeleriaData : inventoryApi.getPapeleria({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudo cargar papelería:', err.message);
               return [];
             }),
-            inventoryApi.getPrestamos({ signal }),
-            inventoryApi.getEntregas({ signal }).catch((err) => {
+            !necesita('prestamos') ? cache.prestamosData : inventoryApi.getPrestamos({ signal }),
+            !necesita('entregas') ? cache.entregasData : inventoryApi.getEntregas({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudieron cargar entregas de consumibles:', err.message);
               return null;
             }),
-            inventoryApi.getRemisiones({ signal }).catch((err) => {
+            !necesita('remisiones') ? cache.remisionesData : inventoryApi.getRemisiones({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudieron cargar remisiones:', err.message);
               return [];
             }),
-            inventoryApi.getHistorial({}, { signal }).catch((err) => {
+            !necesita('historial') ? cache.historialData : inventoryApi.getHistorial({}, { signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudo cargar historial de movimientos:', err.message);
               return [];
             }),
-            inventoryApi.getSedes({ signal }).catch((err) => {
+            !necesita('sedes') ? cache.sedesData : inventoryApi.getSedes({ signal }).catch((err) => {
               if (signal.aborted || err?.name === 'AbortError') throw err;
               console.warn('Aviso: no se pudieron cargar sedes:', err.message);
               return [];
@@ -383,6 +389,10 @@ function App() {
           ]);
 
           if (signal.aborted) return;
+          datosCacheRef.current = {
+            activosData, electronicaData, consumiblesData, papeleriaData, prestamosData,
+            entregasData, remisionesData, historialData, sedesData,
+          };
 
           if (Array.isArray(sedesData) && sedesData.length > 0) {
             const nombresApi = sedesData
@@ -912,6 +922,64 @@ function App() {
     }
   }, []);
 
+  /**
+   * Recarga de datos del servidor.
+   *  - refreshFromApi()                              → todas las colecciones
+   *  - refreshFromApi({ solo: ['papeleria'] })       → solo lo indicado (el resto sale de la última carga)
+   *  - refreshFromApi({ reiniciar: true })           → cancela la recarga en curso y empieza de cero (cambio de rol)
+   * Si ya hay una recarga en curso, no se cancela: la nueva petición se fusiona y se ejecuta una sola vez al terminar.
+   */
+  const refreshFromApi = useCallback((opciones = {}) => {
+    const estado = recargaRef.current;
+    const silent = Boolean(opciones?.silent);
+    const solo = Array.isArray(opciones?.solo) && opciones.solo.length > 0 ? opciones.solo : null;
+
+    const lanzar = (opts) => {
+      const promesa = ejecutarRecarga(opts).finally(() => {
+        if (recargaRef.current.enCurso === promesa) recargaRef.current.enCurso = null;
+      });
+      estado.enCurso = promesa;
+      return promesa;
+    };
+
+    if (opciones?.reiniciar) {
+      fetchAbortRef.current?.abort();
+      estado.pendiente = null;
+      estado.promesaPendiente = null;
+      estado.turnoPendiente = null;
+      return lanzar({ silent, solo: null });
+    }
+
+    if (!estado.enCurso) return lanzar({ silent, solo });
+
+    const pendiente = estado.pendiente || { silent: true, todo: false, colecciones: new Set() };
+    if (solo) solo.forEach((c) => pendiente.colecciones.add(c));
+    else pendiente.todo = true;
+    if (!silent) pendiente.silent = false;
+    estado.pendiente = pendiente;
+
+    if (!estado.promesaPendiente) {
+      const turno = {};
+      estado.turnoPendiente = turno;
+      estado.promesaPendiente = estado.enCurso
+        .catch(() => {})
+        .then(() => {
+          // Un reinicio (cambio de rol) descarta lo que estaba en espera
+          if (estado.turnoPendiente !== turno) return undefined;
+          estado.turnoPendiente = null;
+          const siguiente = estado.pendiente;
+          estado.pendiente = null;
+          estado.promesaPendiente = null;
+          if (!siguiente) return undefined;
+          return lanzar({
+            silent: siguiente.silent,
+            solo: siguiente.todo ? null : [...siguiente.colecciones],
+          });
+        });
+    }
+    return estado.promesaPendiente;
+  }, [ejecutarRecarga]);
+
   // Función para purgar cualquier caché local obsoleta y asegurar sincronización pura con Supabase
   const purgeLocalCache = () => {
     if (typeof window !== 'undefined') {
@@ -1028,7 +1096,7 @@ function App() {
     if (prevRoleRef.current !== activeRoleKey) {
       prevRoleRef.current = activeRoleKey;
       if (activeRoleKey) {
-        refreshFromApi();
+        refreshFromApi({ reiniciar: true });
       }
     }
   }, [activeRoleKey, refreshFromApi]);
@@ -1118,7 +1186,30 @@ function App() {
   }, [entregasRegistradas, searchTerm]);
 
   // Manejadores de acciones con sincronización a la API de PostgreSQL
+  // Colección del servidor que cambia al crear/editar un ítem (para recargar solo esa)
+  const coleccionDeItem = (data = {}) => {
+    const tipo = String(data.itemType || data.tipo_inventario || '').toLowerCase();
+    const id = String(data.id || '').toLowerCase();
+    if (tipo === 'equipo' || tipo === 'activo') return 'activos';
+    if (tipo === 'electronica') return 'electronica';
+    if (
+      tipo === 'papeleria' ||
+      String(data.subtipo || '').toLowerCase() === 'papeleria' ||
+      String(data.categoria || data.category || '') === 'Papelería' ||
+      id.startsWith('pape')
+    ) {
+      return 'papeleria';
+    }
+    return 'consumibles';
+  };
+
   const handleAddItem = async (data) => {
+    // Ya guardado por el modal: recargar solo su colección (y el historial), sin ítems provisionales.
+    // La recarga corre en el App, sin esperar: el modal puede cerrarse y no la cancela.
+    if (data?.alreadyPersisted) {
+      refreshFromApi({ solo: [coleccionDeItem(data), 'historial'], silent: true });
+      return;
+    }
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const itemType = data.itemType === 'equipo' ? 'equipo' : 'consumible';
     const newItem = {
@@ -1215,10 +1306,12 @@ function App() {
   };
 
   const handleEditItem = async (edited) => {
+    // Ya guardado por el modal: recargar solo su colección (y el historial), sin esperar
+    if (edited?.alreadyPersisted) {
+      refreshFromApi({ solo: [coleccionDeItem(edited), 'historial'], silent: true });
+      return;
+    }
     try {
-      if (edited?.alreadyPersisted) {
-        return;
-      }
       // Si es un equipo tecnológico, actualizar en PostgreSQL via updateActivo
       if (edited.itemType === 'equipo') {
         const placaToUpdate = edited.placa || (edited.units && edited.units[0]?.placa) || (edited.units && edited.units[0]?.code);
@@ -1271,7 +1364,7 @@ function App() {
     } catch (err) {
       console.warn('Error al actualizar en base de datos:', err.message);
     } finally {
-      await refreshFromApi();
+      await refreshFromApi({ solo: [coleccionDeItem(edited), 'historial'], silent: true });
     }
   };
 
@@ -1391,7 +1484,7 @@ function App() {
     } catch (errGeneral) {
       console.error('Error general al persistir baja de material:', errGeneral);
     } finally {
-      await refreshFromApi();
+      await refreshFromApi({ solo: ['activos', 'consumibles', 'papeleria', 'historial'], silent: true });
     }
   };
 

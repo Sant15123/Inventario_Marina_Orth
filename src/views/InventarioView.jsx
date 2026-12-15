@@ -359,7 +359,8 @@ export default function InventarioView({
       setLocalLoading(true);
       setLocalError(null);
       if (onRetry) {
-        await onRetry();
+        // Solo Equipos Tecnológicos y Consumibles (no las 7 colecciones globales)
+        await onRetry({ solo: ['activos', 'consumibles', 'historial'], silent: true });
         if (signal.aborted || requestId !== consumiblesFetchRef.current.requestId) return;
         setLocalItems([]);
       } else {
@@ -395,6 +396,17 @@ export default function InventarioView({
       }
     }
   }, [onRetry]);
+
+  // Recarga en el App solo las colecciones que cambiaron (y el historial), en segundo plano
+  const recargarColecciones = useCallback(
+    (colecciones = []) =>
+      typeof onRetry === 'function'
+        ? Promise.resolve(onRetry({ solo: [...colecciones, 'historial'], silent: true })).catch((err) => {
+          if (err?.name !== 'AbortError') console.warn('Aviso al recargar colecciones:', err?.message);
+        })
+        : Promise.resolve(),
+    [onRetry]
+  );
 
   // Consulta automática al montar solo si es modo autónomo o no hay carga global en curso
   useEffect(() => {
@@ -803,7 +815,8 @@ export default function InventarioView({
     cargarElectronica();
 
     const handleInventarioActualizado = () => {
-      cargarConsumibles();
+      // El App ya recarga todas sus colecciones con este mismo evento: no duplicarla aquí
+      if (typeof onRetry !== 'function') cargarConsumibles();
       cargarElectronica();
       cargarPapeleria();
       cargarMobiliario();
@@ -816,7 +829,7 @@ export default function InventarioView({
       mobiliarioFetchRef.current.controller?.abort();
       electronicaFetchRef.current.controller?.abort();
     };
-  }, [cargarConsumibles, cargarElectronica, cargarPapeleria, cargarMobiliario]);
+  }, [cargarConsumibles, cargarElectronica, cargarPapeleria, cargarMobiliario, onRetry]);
 
   const handleOpenCreateElectronica = () => {
     setElectronicaSeleccionada(null);
@@ -862,6 +875,7 @@ export default function InventarioView({
           );
           setElectronica((prev) => prev.filter((e) => (e.placa || e.id) !== placa && e.id !== item.id));
           if (typeof onItemDeleted === 'function') onItemDeleted(placa);
+          recargarColecciones(['electronica']);
           if (typeof onClearSearch === 'function') onClearSearch();
           showSuccess('Equipo eliminado', `${nombre} (${placa}) fue eliminado permanentemente del catálogo.`);
         } catch (err) {
@@ -1144,6 +1158,7 @@ export default function InventarioView({
           });
           setPapeleria((prev) => prev.filter((p) => p.id !== item.id));
           if (typeof onItemDeleted === 'function') onItemDeleted(item.id);
+          recargarColecciones(['papeleria']);
           setLocalItems((prev) => prev.filter((x) => String(x.id).toLowerCase() !== String(item.id).toLowerCase()));
           if (typeof onClearSearch === 'function') onClearSearch();
           showSuccess('Insumo eliminado', `${nombreItem} (${item.id}) fue eliminado permanentemente del catálogo.`);
@@ -1618,9 +1633,7 @@ export default function InventarioView({
           if (typeof onItemDeleted === 'function') onItemDeleted(item.id);
           if (typeof onClearSearch === 'function') onClearSearch();
           try {
-            if (onRetry) {
-              await onRetry();
-            }
+            await recargarColecciones(['consumibles']);
           } catch (refreshErr) {
             console.warn('Advertencia secundaria al refrescar tras eliminar consumible:', refreshErr);
           }
@@ -1643,7 +1656,8 @@ export default function InventarioView({
 
       try {
         if (onRetry) {
-          await onRetry();
+          // onRetireItem ya recargó Consumibles y Papelería en el App
+          if (!onRetireItem) await recargarColecciones(['consumibles', 'papeleria']);
         } else {
           const [activosData, consumiblesData] = await Promise.all([
             inventoryApi.getActivos(),
@@ -1743,7 +1757,7 @@ export default function InventarioView({
 
           try {
             if (onRetry) {
-              await onRetry();
+              await recargarColecciones(['activos', 'prestamos']);
             } else {
               const [activosData, consumiblesData] = await Promise.all([
                 inventoryApi.getActivos(),
@@ -2028,7 +2042,7 @@ export default function InventarioView({
 
       // 3. Refrescar inventario completo
       if (onRetry) {
-        await onRetry();
+        await recargarColecciones(['activos']);
         setLocalItems([]);
       } else {
         const [activosData, consumiblesData] = await Promise.all([
@@ -2618,6 +2632,7 @@ export default function InventarioView({
 
     let imagenPreparada = null;
     let guardado = false;
+    let recargaLocalEdicion = null;
     try {
       setEditConsumibleSubmitting(true);
       const categoriaFinal = esPapeleria ? 'Papelería' : (formDataEditar.categoria?.trim() || 'Robótica');
@@ -2722,7 +2737,7 @@ export default function InventarioView({
         }, false);
         await inventoryApi.updatePapeleria(idOriginal, payloadPapeleriaDb);
         guardado = true;
-        await cargarPapeleria();
+        recargaLocalEdicion = cargarPapeleria();
       } else {
         await inventoryApi.update(idOriginal, payloadConsumibleDb);
         guardado = true;
@@ -2752,6 +2767,7 @@ export default function InventarioView({
           });
         } catch (_) {}
       }
+      await recargaLocalEdicion;
 
       // 7. Registrar auditoría una sola vez con resumen legible de cambios
       try {
@@ -3031,7 +3047,7 @@ export default function InventarioView({
     if (esPapeleria) {
       cargarPapeleria().catch(() => {});
     } else if (typeof onRetry === 'function') {
-      Promise.resolve(onRetry({ silent: true })).catch(() => {});
+      recargarColecciones(['consumibles']);
     } else {
       cargarConsumibles().catch(() => {});
     }
@@ -3142,6 +3158,7 @@ export default function InventarioView({
 
     let imagenPreparada = null;
     let guardado = false;
+    let recargaLocalNuevo = null;
     try {
       setNewConsumibleSubmitting(true);
       setCodeCollisionNuevo(null);
@@ -3185,7 +3202,8 @@ export default function InventarioView({
           const sinEste = prev.filter((p) => p.id !== id);
           return sortItemsByCodigoNatural([payload, ...sinEste]);
         });
-        await cargarPapeleria();
+        // La tabla de Papelería y el App piden /papeleria a la vez: se comparte una sola petición
+        recargaLocalNuevo = cargarPapeleria();
       } else {
         const payloadConsumibleDb = pickConsumiblePayload({
           imagen_url,
@@ -3209,7 +3227,8 @@ export default function InventarioView({
         });
         await inventoryApi.createConsumible(payloadConsumibleDb);
         guardado = true;
-        await cargarConsumibles();
+        // Con App, onAddItem recarga Consumibles; sin App, recarga local
+        if (!onAddItem) await cargarConsumibles();
       }
 
       // 2. Notificar al handler padre si existe (sin duplicar petición)
@@ -3227,6 +3246,7 @@ export default function InventarioView({
           alreadyPersisted: true,
         });
       }
+      await recargaLocalNuevo;
 
       // 2.1 Registrar ingreso en auditoría una sola vez con usuario real
       try {
@@ -3338,10 +3358,9 @@ export default function InventarioView({
         });
       } catch (_) {}
 
-      // Refrescar inventario si corresponde
-      if (onRetry) {
-        await onRetry().catch(() => { });
-      }
+      // Refrescar solo la colección del ítem (Papelería o Consumibles)
+      const esItemPapeleria = item.subtipo === 'papeleria' || item.categoria === 'Papelería' || String(item.id).startsWith('Pape');
+      await recargarColecciones([esItemPapeleria ? 'papeleria' : 'consumibles']);
 
       setStockMovementModal(null);
       showInfo('Movimiento Registrado', `Se actualizó el stock de ${item.material || item.name} (${type === 'ingreso' ? `+${qty}` : `-${qty}`} unidades).`);
@@ -3438,9 +3457,9 @@ export default function InventarioView({
         });
       } catch (_) {}
 
-      // 2. Refrescar datos desde la base de datos para garantizar consistencia
+      // 2. Refrescar datos (onEditItem ya recarga la colección del ítem en el App)
       if (onRetry) {
-        await onRetry();
+        if (!onEditItem) await recargarColecciones([modalItemType === 'equipo' ? 'activos' : 'consumibles']);
         setLocalItems([]);
       } else {
         const [activosData, consumiblesData] = await Promise.all([
@@ -6855,10 +6874,8 @@ export default function InventarioView({
                   });
                 }
 
-                // Refrescar datos
-                if (onRetry) {
-                  await onRetry();
-                }
+                // Refrescar solo equipos y préstamos
+                await recargarColecciones(['activos', 'electronica', 'prestamos']);
 
                 const targetPlaca = quickLoanUnit.placa || quickLoanUnit.code;
                 const targetCustodio = loanPerson;
@@ -8983,7 +9000,7 @@ export default function InventarioView({
           sedes={sedesList}
           contenedores={contenedores}
           onOpenGestionContenedores={() => setContenedoresModalOpen(true)}
-          onCollisionRefresh={() => (typeof onRetry === 'function' ? onRetry({ silent: true }) : cargarConsumibles())}
+          onCollisionRefresh={() => (typeof onRetry === 'function' ? recargarColecciones(['activos']) : cargarConsumibles())}
           onEquipoCreated={async (nuevoEquipo) => {
             if (onAddItem) {
               await onAddItem({
@@ -9015,7 +9032,8 @@ export default function InventarioView({
               });
             }
             if (onRetry) {
-              await onRetry();
+              // onAddItem ya recargó Equipos Tecnológicos si el modal lo guardó
+              if (!onAddItem || !nuevoEquipo.alreadyPersisted) await recargarColecciones(['activos']);
             } else {
               await cargarConsumibles();
             }
@@ -9175,11 +9193,8 @@ export default function InventarioView({
           if (typeof cargarMobiliario === 'function') {
             cargarMobiliario();
           }
-          if (typeof cargarConsumibles === 'function') {
-            cargarConsumibles();
-          } else if (typeof onRetry === 'function') {
-            onRetry();
-          }
+          // Mobiliario no forma parte de las colecciones del App: solo se actualiza el historial
+          recargarColecciones([]);
           setModalRegistroMobiliarioOpen(false);
           setMuebleSeleccionado(null);
           if (typeof onClearSearch === 'function') onClearSearch();
@@ -9196,11 +9211,8 @@ export default function InventarioView({
           if (typeof cargarMobiliario === 'function') {
             cargarMobiliario();
           }
-          if (typeof cargarConsumibles === 'function') {
-            cargarConsumibles();
-          } else if (typeof onRetry === 'function') {
-            onRetry();
-          }
+          // Mobiliario no forma parte de las colecciones del App: solo se actualiza el historial
+          recargarColecciones([]);
           setModalRegistroMobiliarioOpen(false);
           setMuebleSeleccionado(null);
           if (typeof onClearSearch === 'function') onClearSearch();
@@ -9233,6 +9245,8 @@ export default function InventarioView({
           if (typeof cargarElectronica === 'function') {
             cargarElectronica();
           }
+          // Mismo momento que la tabla: el App comparte la petición de electrónica
+          recargarColecciones(['electronica']);
           setModalRegistroElectronicaOpen(false);
           setElectronicaSeleccionada(null);
           if (typeof onClearSearch === 'function') onClearSearch();
@@ -9249,6 +9263,8 @@ export default function InventarioView({
           if (typeof cargarElectronica === 'function') {
             cargarElectronica();
           }
+          // Mismo momento que la tabla: el App comparte la petición de electrónica
+          recargarColecciones(['electronica']);
           setModalRegistroElectronicaOpen(false);
           setElectronicaSeleccionada(null);
           if (typeof onClearSearch === 'function') onClearSearch();
@@ -9276,7 +9292,9 @@ export default function InventarioView({
         onContenedoresChanged={cargarContenedores}
         onInventoryNormalized={async () => {
           await Promise.allSettled([
-            typeof onRetry === 'function' ? onRetry({ silent: true }) : cargarConsumibles(),
+            typeof onRetry === 'function'
+              ? recargarColecciones(['activos', 'electronica', 'consumibles', 'papeleria'])
+              : cargarConsumibles(),
             cargarPapeleria(),
             cargarElectronica(),
             cargarMobiliario(),

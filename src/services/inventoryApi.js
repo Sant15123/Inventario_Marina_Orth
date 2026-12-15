@@ -606,7 +606,63 @@ export function getAuthToken() {
   }
 }
 
+// Lecturas (GET) en vuelo, compartidas entre quienes piden lo mismo al mismo tiempo
+// (p. ej. la tabla de un módulo y la recarga global): una sola petición de red para ambos.
+const lecturasEnCurso = new Map();
+
+const errorAbortado = () => {
+  const err = new Error('AbortError');
+  err.name = 'AbortError';
+  return err;
+};
+
+// Cada llamador recibe su propia copia (nadie altera los datos de otro)
+const copiarRespuesta = (json) => {
+  try {
+    return typeof structuredClone === 'function' ? structuredClone(json) : JSON.parse(JSON.stringify(json));
+  } catch (_) {
+    return json;
+  }
+};
+
+/**
+ * Espera una lectura compartida respetando la señal de cancelación de quien llama:
+ * si su vista se desmonta, solo ese llamador recibe AbortError; la petición de red sigue
+ * para los demás y no aparece como "(canceled)".
+ */
+const esperarLectura = (promesa, signal) => {
+  if (!signal) return promesa;
+  if (signal.aborted) return Promise.reject(errorAbortado());
+  return new Promise((resolve, reject) => {
+    const alAbortar = () => reject(errorAbortado());
+    signal.addEventListener('abort', alAbortar, { once: true });
+    promesa.then(
+      (v) => { signal.removeEventListener('abort', alAbortar); resolve(v); },
+      (e) => { signal.removeEventListener('abort', alAbortar); reject(e); }
+    );
+  });
+};
+
 async function request(path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  if (method !== 'GET' || options.body) return ejecutarPeticion(path, options);
+
+  const { signal, ...resto } = options;
+  const clave = `${getAuthToken() || ''}|${path}`;
+  let lectura = lecturasEnCurso.get(clave);
+  if (!lectura) {
+    lectura = ejecutarPeticion(path, resto).finally(() => {
+      if (lecturasEnCurso.get(clave) === lectura) lecturasEnCurso.delete(clave);
+    });
+    lectura.compartidas = 0;
+    lecturasEnCurso.set(clave, lectura);
+    return esperarLectura(lectura, signal);
+  }
+  lectura.compartidas += 1;
+  return esperarLectura(lectura.then(copiarRespuesta), signal);
+}
+
+async function ejecutarPeticion(path, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const isModifying = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
 
